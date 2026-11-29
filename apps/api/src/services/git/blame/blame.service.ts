@@ -3,6 +3,7 @@ import type { Redis } from 'ioredis';
 
 import { errorMessage } from '../../../lib/error-message.js';
 import { type Blame, blameFile } from '../../../lib/git/blame/blame-file.js';
+import { decodeBlame } from '../../../lib/git/blame/decode-blame.js';
 import { isTextBlob, readBlob } from '../../../lib/git/blob/read-blob.js';
 import { parseLfsPointer } from '../../../lib/git/lfs/lfs-pointer.js';
 import { normalizeBlobPath } from '../../../lib/git/tree/tree-path.js';
@@ -39,8 +40,9 @@ export class BlameService {
       this.logger.warn(`Blame cache read failed: ${errorMessage(error)}`);
       return null;
     });
-    // only a blameable file was ever stored, and a commit cannot change what its file was
-    if (cached) return { path: filePath, ...(JSON.parse(cached) as Blame) };
+    // only a blameable file was ever stored, and a commit cannot change what its file was; an entry that does not decode is blamed afresh and overwritten
+    const stored = cached && decodeBlame(cached);
+    if (stored) return { path: filePath, ...stored };
 
     const blob = await readBlob({ gitDir, ref: commit, path: filePath });
     if (!blob) throw new BlobNotFoundError(filePath);

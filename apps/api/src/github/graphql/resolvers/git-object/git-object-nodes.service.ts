@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import DataLoader from 'dataloader';
 
+import { blameAges } from '../../../../lib/git/blame/blame-ages.js';
 import { readSignedCommits } from '../../../../lib/git/commits/commit-signature.js';
 import {
   type Commit,
@@ -226,18 +227,13 @@ export class GitObjectNodesService {
       commit: commit.oid,
       path,
     });
-    const authored = new Map(
-      commits.map(({ sha, authoredAt }) => [sha, Date.parse(authoredAt)]),
-    );
-    const newest = Math.max(...authored.values());
-    // one commit, or several at the same instant, all read as newest
-    const span = newest - Math.min(...authored.values()) || 1;
+    const ages = blameAges(commits);
     return Object.assign(new BlameNode(), {
       ranges: ranges.map(({ sha, start, count }) =>
         Object.assign(new BlameRangeNode(), {
           repositoryGhostId: commit.repositoryGhostId,
           sha,
-          age: 1 + Math.round(((newest - authored.get(sha)!) / span) * 9),
+          age: ages.get(sha)!,
           startingLine: start,
           endingLine: start + count - 1,
         }),

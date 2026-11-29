@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -75,7 +75,7 @@ describe('BlameService', () => {
     });
 
     it('answers from the cache without running git', async () => {
-      const sha = randomUUID();
+      const sha = randomBytes(20).toString('hex');
       const cached = { ranges: [{ sha, start: 1, count: 1 }], commits: [] };
       await redis.set(`blame:${sha}:a.txt`, JSON.stringify(cached));
 
@@ -86,6 +86,21 @@ describe('BlameService', () => {
           path: 'a.txt',
         }),
       ).toEqual({ path: 'a.txt', ...cached });
+    });
+
+    it('blames afresh over an entry that does not decode, and stores the answer', async () => {
+      const key = `blame:${commit}:a.txt`;
+      for (const junk of ['{}', 'not json']) {
+        await redis.set(key, junk);
+
+        const result = await blame.blame({ gitDir, commit, path: 'a.txt' });
+
+        expect(result.ranges).toEqual([{ sha: commit, start: 1, count: 2 }]);
+        expect(JSON.parse((await redis.get(key))!)).toEqual({
+          ranges: result.ranges,
+          commits: result.commits,
+        });
+      }
     });
   });
 

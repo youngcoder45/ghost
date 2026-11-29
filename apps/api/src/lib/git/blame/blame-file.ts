@@ -41,11 +41,16 @@ export async function blameFile({
   commit: string;
   path: string;
 }): Promise<Blame> {
-  const raw = await runGit({
-    args: ['blame', '--porcelain', commit, '--', path],
-    gitDir,
-  });
+  return parseBlamePorcelain(
+    await runGit({
+      args: ['blame', '--porcelain', commit, '--', path],
+      gitDir,
+    }),
+  );
+}
 
+/** `git blame --porcelain` output, read into ranges in file order and each commit once. */
+export function parseBlamePorcelain(raw: string): Blame {
   const ranges: BlameRange[] = [];
   const commits = new Map<string, BlameCommit>();
   let current: BlameCommit | undefined;

@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { blameFile } from './blame-file.js';
+import { blameFile, parseBlamePorcelain } from './blame-file.js';
 
 describe('blameFile', () => {
   let root: string;
@@ -177,5 +177,91 @@ describe('blameFile', () => {
     expect(
       await blameFile({ gitDir, commit: empty, path: 'notes.txt' }),
     ).toEqual({ ranges: [], commits: [] });
+  });
+});
+
+describe('parseBlamePorcelain', () => {
+  const a = 'a'.repeat(40);
+  const b = 'b'.repeat(40);
+  const porcelain = (...lines: string[]) => `${lines.join('\n')}\n`;
+  const describing = (summary: string, ...rest: string[]) => [
+    'author Ada',
+    'author-mail <ada@example.com>',
+    'author-time 1767225600',
+    'author-tz +0000',
+    `summary ${summary}`,
+    ...rest,
+    'filename notes.txt',
+  ];
+
+  it('joins consecutive lines of one commit and describes each commit once', () => {
+    expect(
+      parseBlamePorcelain(
+        porcelain(
+          `${a} 1 1 2`,
+          ...describing('first'),
+          '\tone',
+          `${a} 2 2`,
+          '\ttwo',
+          `${b} 3 3 1`,
+          ...describing('second', `previous ${a} notes.txt`),
+          '\tthree',
+        ),
+      ),
+    ).toEqual({
+      ranges: [
+        { sha: a, start: 1, count: 2 },
+        { sha: b, start: 3, count: 1 },
+      ],
+      commits: [
+        {
+          sha: a,
+          subject: 'first',
+          authorName: 'Ada',
+          authorEmail: 'ada@example.com',
+          authoredAt: '2026-01-01T00:00:00.000Z',
+          previous: null,
+        },
+        expect.objectContaining({
+          sha: b,
+          previous: { sha: a, path: 'notes.txt' },
+        }),
+      ],
+    });
+  });
+
+  it('reads a line of the file as content, whatever it spells', () => {
+    const { commits } = parseBlamePorcelain(
+      porcelain(
+        `${a} 1 1 1`,
+        ...describing('first'),
+        '\tsummary forged',
+        `\t${b} 1 1 1`,
+      ),
+    );
+
+    expect(commits).toEqual([expect.objectContaining({ subject: 'first' })]);
+  });
+
+  it('decodes a quoted previous path, its escapes and octal bytes alike', () => {
+    const { commits } = parseBlamePorcelain(
+      porcelain(
+        `${a} 1 1 1`,
+        ...describing(
+          'first',
+          `previous ${b} "ring\\a\\v\\t\\"\\\\caf\\303\\251.txt"`,
+        ),
+        '\tone',
+      ),
+    );
+
+    expect(commits[0].previous).toEqual({
+      sha: b,
+      path: 'ring\x07\x0b\t"\\café.txt',
+    });
+  });
+
+  it('answers an empty file with no ranges', () => {
+    expect(parseBlamePorcelain('')).toEqual({ ranges: [], commits: [] });
   });
 });
