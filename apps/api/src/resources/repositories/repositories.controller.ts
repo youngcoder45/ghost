@@ -27,6 +27,7 @@ import {
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
@@ -42,6 +43,7 @@ import {
   GetRepositoriesResponseDTO,
 } from './dto/get-repositories.dto.js';
 import { GetRepositoryArchiveQueryDTO } from './dto/get-repository-archive.dto.js';
+import { GetRepositoryBlameResponseDTO } from './dto/get-repository-blame.dto.js';
 import {
   GetRepositoryBlobQueryDTO,
   GetRepositoryBlobResponseDTO,
@@ -484,6 +486,42 @@ export class RepositoriesController {
     @Query() query: GetRepositoryBlobQueryDTO,
   ): Promise<GetRepositoryBlobResponseDTO> {
     return this.repositoriesService.getRepositoryBlob({
+      username,
+      repo: slug,
+      path: query.path,
+      ref: query.ref,
+      requesterId: session?.user?.id,
+    });
+  }
+
+  @Get(':username/:slug/blame')
+  @ExpensiveRead()
+  @ApiTooManyRequestsResponse({ type: ErrorResponseDTO })
+  @SignInOptional()
+  @ApiOperation({
+    summary: 'Blame a file',
+    description:
+      'The commit that last changed each line of a text file, as runs of lines, at the requested ref or the default branch. Answers are cached by commit and path.',
+  })
+  @ApiOkResponse({ type: GetRepositoryBlameResponseDTO })
+  @ApiBadRequestResponse({
+    description:
+      'The `path` query parameter is not a repository-relative file.',
+    type: ErrorResponseDTO,
+  })
+  @ApiNotFoundResponse({ type: ErrorResponseDTO })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'The file is binary, stored with Git LFS, or too large to show inline.',
+    type: ErrorResponseDTO,
+  })
+  getRepositoryBlame(
+    @Param('username', TransformToLowercasePipe) username: string,
+    @Param('slug') slug: string,
+    @Session() session: UserSession | undefined,
+    @Query() query: GetRepositoryBlobQueryDTO,
+  ): Promise<GetRepositoryBlameResponseDTO> {
+    return this.repositoriesService.getRepositoryBlame({
       username,
       repo: slug,
       path: query.path,

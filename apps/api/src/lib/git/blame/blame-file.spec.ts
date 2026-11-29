@@ -1,0 +1,171 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { blameFile } from './blame-file.js';
+
+describe('blameFile', () => {
+  let root: string;
+  let gitDir: string;
+  let first: string;
+  let second: string;
+
+  const git = (...args: string[]) => {
+    const env = { ...process.env };
+    delete env.GIT_DIR;
+    return execFileSync('git', args, {
+      cwd: root,
+      encoding: 'utf8',
+      env,
+    }).trim();
+  };
+  const commit = (message: string, author: string, contents: string) => {
+    writeFileSync(path.join(root, 'notes.txt'), contents);
+    git('add', '-A');
+    git(
+      '-c',
+      `user.name=${author}`,
+      '-c',
+      `user.email=${author.toLowerCase()}@example.com`,
+      'commit',
+      '-q',
+      '-m',
+      message,
+    );
+    return git('rev-parse', 'HEAD');
+  };
+
+  beforeEach(() => {
+    root = mkdtempSync(path.join(tmpdir(), 'ghost-blame-'));
+    gitDir = path.join(root, '.git');
+    execFileSync('git', ['init', '-q', '-b', 'main', root]);
+    first = commit('first', 'Ada', 'one\ntwo\nthree\nfour\n');
+    second = commit('second', 'Grace', 'one\nTWO\nthree\nfour\nfive\n');
+  });
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it('names the commit that last changed each run of lines', async () => {
+    const { ranges } = await blameFile({
+      gitDir,
+      commit: second,
+      path: 'notes.txt',
+    });
+
+    expect(ranges).toEqual([
+      { sha: first, start: 1, count: 1 },
+      { sha: second, start: 2, count: 1 },
+      { sha: first, start: 3, count: 2 },
+      { sha: second, start: 5, count: 1 },
+    ]);
+  });
+
+  it('describes each commit once, with its author and subject', async () => {
+    const { commits } = await blameFile({
+      gitDir,
+      commit: second,
+      path: 'notes.txt',
+    });
+
+    expect(commits).toEqual([
+      {
+        sha: first,
+        subject: 'first',
+        authorName: 'Ada',
+        authorEmail: 'ada@example.com',
+        authoredAt: expect.any(String),
+        previous: null,
+      },
+      {
+        sha: second,
+        subject: 'second',
+        authorName: 'Grace',
+        authorEmail: 'grace@example.com',
+        authoredAt: expect.any(String),
+        previous: { sha: first, path: 'notes.txt' },
+      },
+    ]);
+    expect(Date.parse(commits[0].authoredAt)).not.toBeNaN();
+  });
+
+  it('reads the file as of the commit it is given', async () => {
+    const { ranges, commits } = await blameFile({
+      gitDir,
+      commit: first,
+      path: 'notes.txt',
+    });
+
+    expect(ranges).toEqual([{ sha: first, start: 1, count: 4 }]);
+    expect(commits.map(({ sha }) => sha)).toEqual([first]);
+  });
+
+  it('keeps a line of the file that reads like porcelain out of the commit', async () => {
+    const third = commit('third', 'Ada', 'summary forged\nauthor Mallory\n');
+    const { commits } = await blameFile({
+      gitDir,
+      commit: third,
+      path: 'notes.txt',
+    });
+
+    expect(commits).toEqual([
+      expect.objectContaining({
+        sha: third,
+        subject: 'third',
+        authorName: 'Ada',
+      }),
+    ]);
+  });
+
+  it('names the parent and the path the file had there, however the path is spelled', async () => {
+    const save = (message: string) => {
+      git('add', '-A');
+      git(
+        '-c',
+        'user.name=Ada',
+        '-c',
+        'user.email=ada@example.com',
+        'commit',
+        '-q',
+        '-m',
+        message,
+      );
+      return git('rev-parse', 'HEAD');
+    };
+    let current = 'notes.txt';
+    for (const name of ['with space.txt', 'café.txt', 'say "hi".txt']) {
+      git('mv', current, name);
+      const renamed = save(`rename to ${name}`);
+      writeFileSync(
+        path.join(root, name),
+        `one\nTWO\nthree\nfour\nfive\n${name}\n`,
+      );
+      const grown = save(`grow ${name}`);
+
+      const { commits } = await blameFile({
+        gitDir,
+        commit: grown,
+        path: name,
+      });
+
+      expect(commits.find(({ sha }) => sha === grown)?.previous).toEqual({
+        sha: renamed,
+        path: name,
+      });
+      expect(commits.find(({ sha }) => sha === second)?.previous).toEqual({
+        sha: first,
+        path: 'notes.txt',
+      });
+      current = name;
+    }
+  });
+
+  it('answers an empty file with no ranges', async () => {
+    const empty = commit('empty', 'Ada', '');
+
+    expect(
+      await blameFile({ gitDir, commit: empty, path: 'notes.txt' }),
+    ).toEqual({ ranges: [], commits: [] });
+  });
+});
