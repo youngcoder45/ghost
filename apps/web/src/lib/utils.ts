@@ -17,3 +17,6 @@ export function formatBytes(bytes: number) {
   }
   return unit === 0 ? `${bytes} B` : `${value.toFixed(1)} ${BYTE_UNITS[unit]}`;
 }
+
+/** A file the blob view renders as Markdown unless `?plain=1` asks for its source. */
+export const MARKDOWN_FILE = /\.(md|markdown|mdx)$/i;

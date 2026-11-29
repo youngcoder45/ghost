@@ -15,6 +15,7 @@ API routes, DB schema, web pages and auth plugins.
 ### Code browsing
 - [x] Tree, blob, raw files, README rendering
 - [x] Branch list, commit history, single commit diff and patch
+- [x] Blame (cached in Redis by commit and path) and per-file history
 - [x] Languages, contributors, stargazers, forks
 - [x] Code search (Zoekt, indexed on push), repository search
 - [x] Git submodules: pinned commit and link in the tree, pointer changes in diffs, recursive clones
@@ -128,7 +129,7 @@ API routes, DB schema, web pages and auth plugins.
 ### Tier 3: nice to have
 14. [ ] Milestones, issue templates, reactions, lock conversation
 15. [ ] Follow users, activity feed, explore/trending
-16. [ ] Web file editor, file upload, blame, per-file history
+16. [ ] Web file editor, file upload. Blame and per-file history are done.
 17. [ ] Gists, wiki, projects/kanban
 18. [ ] Repository mirroring, archive download (zip/tar). Import from GitHub
     is done: code, releases, issues and pull requests, run by `apps/importer`
@@ -167,7 +168,7 @@ Alongside, small and independent: #116 search across repositories, #117 `updateR
 Each of 13 to 15 also fills a field the compatibility layer answers empty today (`locked`, `milestone`, `reactions`).
 
 ### 4. Code browsing and editing (roadmap 16, 18)
-19. #71 Blame and per-file history.
+19. ~~#71 Blame and per-file history.~~ Done.
 20. #70 Edit, create and upload files in the browser.
 21. #66 Download source archives.
 22. #88 Delete tags from the UI.

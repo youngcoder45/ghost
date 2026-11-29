@@ -236,6 +236,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/repositories/{username}/{slug}/blame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Blame a file
+         * @description The commit that last changed each line of a text file, as runs of lines, at the requested ref or the default branch. Answers are cached by commit and path.
+         */
+        get: operations["RepositoriesController_getRepositoryBlame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/repositories/{username}/{slug}/raw": {
         parameters: {
             query?: never;
@@ -5545,6 +5565,56 @@ export interface components {
             /** @description Newest commit touching this file. */
             commit: components["schemas"]["CommitSummaryDTO"] | null;
         };
+        BlameRangeDTO: {
+            /** @description Commit that last changed these lines. */
+            sha: string;
+            /**
+             * @description First line of the range, 1-based.
+             * @example 12
+             */
+            start: number;
+            /**
+             * @description Lines in the range.
+             * @example 3
+             */
+            count: number;
+        };
+        BlamePreviousDTO: {
+            /** @description The commit's parent. */
+            sha: string;
+            /** @description Path of the file in the parent, which differs when the commit renamed it. */
+            path: string;
+        };
+        BlameCommitDTO: {
+            /** @description Full commit sha. */
+            sha: string;
+            /** @description Commit subject, the first line of the message. */
+            subject: string;
+            authorName: string;
+            authorEmail: string;
+            /** @description Author timestamp, ISO 8601. */
+            authoredAt: string;
+            /** @description Where to blame next to see the file before this commit changed it. `null` for the commit that added the file. */
+            previous: components["schemas"]["BlamePreviousDTO"] | null;
+        };
+        GetRepositoryBlameResponseDTO: {
+            /**
+             * @description Ref that was read, always fully qualified, or the sha when a commit was asked for.
+             * @example refs/heads/main
+             */
+            ref: string;
+            /** @description Commit the ref pointed at, which the blame was read as of. Read the file at this sha to line it up with the ranges. */
+            commit: string;
+            /**
+             * @description Normalized path of the file.
+             * @example src/main.ts
+             */
+            path: string;
+            /** @description Runs of lines one commit last changed, in file order, covering every line once. */
+            ranges: components["schemas"]["BlameRangeDTO"][];
+            /** @description Every commit a range names, once each. */
+            commits: components["schemas"]["BlameCommitDTO"][];
+        };
         CommitVerificationDTO: {
             /** @description True only when the signature checks out *and* the signing key belongs to an account that has verified the commit's author address. */
             verified: boolean;
@@ -9803,6 +9873,67 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    RepositoriesController_getRepositoryBlame: {
+        parameters: {
+            query: {
+                /** @description File to read, relative to the repository root. */
+                path: string;
+                /** @description Branch, tag-free ref or commit sha to read from. Accepts `main`, `refs/heads/main` or a commit sha. Omit for the default branch. */
+                ref?: string;
+            };
+            header?: never;
+            path: {
+                username: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetRepositoryBlameResponseDTO"];
+                };
+            };
+            /** @description The `path` query parameter is not a repository-relative file. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            /** @description The file is binary, stored with Git LFS, or too large to show inline. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

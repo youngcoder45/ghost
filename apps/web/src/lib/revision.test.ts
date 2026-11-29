@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { splitRevision } from "./revision";
+import { revisionHref, splitRevision } from "./revision";
 
 describe("splitRevision", () => {
   const branches = ["agent/dev-utilities", "agent", "main", "feat/a"];
@@ -39,5 +39,20 @@ describe("splitRevision", () => {
 
   it("names nothing when there are no segments", () => {
     expect(splitRevision([], branches)).toEqual({ revision: "", path: "" });
+  });
+});
+
+describe("revisionHref", () => {
+  it("keeps a branch with a slash in one segment, so the commits and blame pages split it back out", () => {
+    const branches = ["feat/a"];
+    for (const view of ["blame", "commits"] as const) {
+      const href = revisionHref("/o/r", view, "feat/a", "src/a b.ts");
+      expect(href).toBe(`/o/r/${view}/feat%2Fa/src/a%20b.ts`);
+      const segments = href.split("/").slice(4).map(decodeURIComponent);
+      expect(splitRevision(segments, branches)).toEqual({
+        revision: "feat/a",
+        path: "src/a b.ts",
+      });
+    }
   });
 });
