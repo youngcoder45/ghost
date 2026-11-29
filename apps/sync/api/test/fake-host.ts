@@ -40,6 +40,8 @@ type ReviewComment = {
   commitId: string;
   inReplyTo: number | null;
   createdAt: string;
+  /** Meaningful on a thread's first comment, which stands for the thread. */
+  resolved: boolean;
 };
 type Status = { id: number; uuid: string; sha: string; context: string; state: string; description: string | null; targetUrl: string | null; creator: string };
 type CheckRun = { id: number; uuid: string; name: string; headSha: string; status: string; conclusion: string | null; output: { title: string | null; summary: string | null; text?: string | null }; detailsUrl: string | null; app: string };
@@ -518,8 +520,30 @@ export function createFakeHost(opts: { side: Side; origin: string; root: string;
   });
 
   api.post("/graphql", async (c) => {
-    const { query, variables } = await c.req.json<{ query: string; variables: { id: string } }>();
+    const { query, variables } = await c.req.json<{ query: string; variables: { id: string; threadId: string; owner: string; name: string; number: number } }>();
     const actor = c.get("actor");
+    if (query.includes("reviewThreads")) {
+      // Ghost's PullRequestReviewComment has no databaseId; GraphQL refuses a query that asks for one.
+      if (ghost && query.includes("databaseId")) return c.json({ data: null, errors: [{ message: 'Cannot query field "databaseId" on type "PullRequestReviewComment".' }] });
+      const repo = repos.get(`${variables.owner}/${variables.name}`);
+      const nodes = (repo?.reviewComments ?? [])
+        .filter((each) => each.number === variables.number && each.inReplyTo === null)
+        .map((root) => ({ id: nodeId("PRRT", root), isResolved: root.resolved, comments: { nodes: [{ id: nodeId("PRRC", root), databaseId: root.id }] } }));
+      return c.json({ data: { repository: repo ? { pullRequest: { reviewThreads: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } : null } });
+    }
+    if (query.includes("ReviewThread(input")) {
+      const resolved = !query.includes("unresolveReviewThread");
+      for (const repo of repos.values()) {
+        const root = repo.reviewComments.find((each) => each.inReplyTo === null && nodeId("PRRT", each) === variables.threadId);
+        if (!root) continue;
+        if (root.resolved !== resolved) {
+          root.resolved = resolved;
+          emitThread(repo, root, loginOf(actor));
+        }
+        return c.json({ data: { [resolved ? "resolveReviewThread" : "unresolveReviewThread"]: { thread: { isResolved: resolved } } } });
+      }
+      return c.json({ data: null, errors: [{ message: "Could not resolve to a node" }] });
+    }
     const found = findByNodeId(variables.id);
     if (!found) return c.json({ data: null, errors: [{ message: "Could not resolve to a node" }] });
     const { repo, item } = found;
@@ -555,6 +579,7 @@ export function createFakeHost(opts: { side: Side; origin: string; root: string;
       commitId,
       inReplyTo: input.in_reply_to ?? null,
       createdAt: new Date().toISOString(),
+      resolved: false,
     };
     repo.reviewComments.push(comment);
     emitReviewComment(repo, comment, "created", author);
@@ -587,6 +612,16 @@ export function createFakeHost(opts: { side: Side; origin: string; root: string;
     emit(repo, actor, "pull_request.review_commented", "pull_request_review_comment", {
       ghost: { pullRequest: { number: comment.number }, comment: { id: comment.uuid, numericId: comment.id } },
       github: { action: verb, pull_request: { number: comment.number }, comment: { id: comment.id } },
+    });
+  }
+
+  function emitThread(repo: Repo, root: ReviewComment, actor: string) {
+    const verb = root.resolved ? "resolved" : "unresolved";
+    const replies = repo.reviewComments.filter((each) => each.inReplyTo === root.id);
+    emit(repo, actor, `pull_request_review_thread.${verb}`, "pull_request_review_thread", {
+      ghost: { pullRequest: { number: root.number }, comment: { id: root.uuid, numericId: root.id } },
+      // GitHub lists the thread's comments in no promised order.
+      github: { action: verb, pull_request: { number: root.number }, thread: { node_id: nodeId("PRRT", root), comments: [...replies, root].map((each) => ({ id: each.id, in_reply_to_id: each.inReplyTo })) } },
     });
   }
 

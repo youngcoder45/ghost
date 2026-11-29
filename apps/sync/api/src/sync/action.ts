@@ -6,6 +6,8 @@ export type SyncAction =
   | { kind: "pull"; from: Side; number: number }
   | { kind: "review"; from: Side; pullNumber: number; key: string }
   | { kind: "review_comment"; from: Side; pullNumber: number; key: string; deleted: boolean }
+  /** `key` names the thread's first comment, which stands for the thread on both hosts. */
+  | { kind: "review_thread"; from: Side; pullNumber: number; key: string; resolved: boolean }
   | { kind: "issue"; from: Side; number: number; deleted: boolean }
   | { kind: "comment"; from: Side; issueNumber: number; key: string; deleted: boolean }
   /** `previousName` when the label was renamed; GitHub reports it, Ghost does not. */

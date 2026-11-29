@@ -609,6 +609,8 @@ describe.skipIf(!CONNECTION)('webhooks', () => {
         'pull_request.review_commented',
         'pull_request.review_requested',
         'pull_request.review_request_removed',
+        'pull_request_review_thread.resolved',
+        'pull_request_review_thread.unresolved',
       ],
     });
     const team = `team_whk_${RUN}`;
@@ -696,6 +698,14 @@ describe.skipIf(!CONNECTION)('webhooks', () => {
       issueId: pullIssue.id,
       commentId: reviewComment.id,
     });
+    await send('resolved', 'pull_request_review_thread.resolved', {
+      issueId: pullIssue.id,
+      commentId: reviewComment.id,
+    });
+    await send('unresolved', 'pull_request_review_thread.unresolved', {
+      issueId: pullIssue.id,
+      commentId: reviewComment.id,
+    });
     await send('requested', 'pull_request.review_requested', {
       issueId: pullIssue.id,
       requestedUserId: MEMBER,
@@ -756,6 +766,8 @@ describe.skipIf(!CONNECTION)('webhooks', () => {
       'pull_request.review_request_removed',
       'pull_request.review_requested',
       'pull_request.reviewed',
+      'pull_request_review_thread.resolved',
+      'pull_request_review_thread.unresolved',
     ]);
     expect(bodies['issue.commented']).toMatchObject({
       sender: null,
@@ -796,6 +808,15 @@ describe.skipIf(!CONNECTION)('webhooks', () => {
         inReplyToId: null,
       },
     });
+
+    for (const event of [
+      'pull_request_review_thread.resolved',
+      'pull_request_review_thread.unresolved',
+    ])
+      expect(bodies[event]).toMatchObject({
+        pullRequest: { number: 2 },
+        comment: { id: reviewComment.id, numericId: reviewComment.numericId },
+      });
 
     // an event no endpoint chose queues nothing
     const enqueue = vi.spyOn(fanout, 'enqueue');

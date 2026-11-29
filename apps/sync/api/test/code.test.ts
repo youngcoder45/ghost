@@ -129,6 +129,49 @@ describe.skipIf(!databaseUrl)("branches and pull requests", () => {
       expect(reply?.body).toBe(withMarker("Because of #2", "ghost", "bob"));
     });
 
+    describe("conversations", () => {
+      type Threads = { repository: { pullRequest: { reviewThreads: { nodes: { id: string }[] } } } };
+      const THREADS = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100) { nodes { id } } } } }";
+      const setResolved = async (side: "ghost" | "github", fullName: string, number: number, resolved: boolean) => {
+        const host = world[side].as(side === "ghost" ? "bob" : "dave");
+        const [owner, name] = fullName.split("/");
+        const [thread] = (await host.graphql<Threads>(THREADS, { owner, name, number })).repository.pullRequest.reviewThreads.nodes;
+        const mutation = resolved ? "resolveReviewThread" : "unresolveReviewThread";
+        await host.graphql(`mutation($threadId: ID!) { ${mutation}(input: { threadId: $threadId }) { thread { isResolved } } }`, { threadId: thread?.id });
+        await world.settle();
+      };
+      const rootOf = (repo: Repo, number: number) => repo.reviewComments.find((comment) => comment.number === number && comment.inReplyTo === null);
+
+      async function commentedOnGithub() {
+        const pulls = await openOnGithub();
+        await world.github.as("coderabbitai[bot]").request("POST", `/repos/acme-gh/app/pulls/${pulls.original.number}/reviews`, {
+          event: "COMMENT",
+          body: "",
+          comments: [{ path: "src/fix.ts", line: 10, side: "RIGHT", body: "Why this?" }],
+        });
+        await world.settle();
+        return pulls;
+      }
+
+      test("resolved on GitHub resolves the Ghost copy, and reopening it reopens the copy", async () => {
+        const { original, copy } = await commentedOnGithub();
+        await setResolved("github", "acme-gh/app", original.number, true);
+        expect(rootOf(ghostRepo, copy.number)?.resolved).toBe(true);
+
+        await setResolved("github", "acme-gh/app", original.number, false);
+        expect(rootOf(ghostRepo, copy.number)?.resolved).toBe(false);
+      });
+
+      test("resolved on Ghost resolves the GitHub original, and reopening it reopens the original", async () => {
+        const { original, copy } = await commentedOnGithub();
+        await setResolved("ghost", "acme/app", copy.number, true);
+        expect(rootOf(githubRepo, original.number)?.resolved).toBe(true);
+
+        await setResolved("ghost", "acme/app", copy.number, false);
+        expect(rootOf(githubRepo, original.number)?.resolved).toBe(false);
+      });
+    });
+
     test("title, body and draft follow; merged on Ghost closes the GitHub original with a note", async () => {
       const { original, copy } = await openOnGithub();
       await world.github.as("dave").request("PATCH", `/repos/acme-gh/app/pulls/${original.number}`, { title: "Fix it properly" });

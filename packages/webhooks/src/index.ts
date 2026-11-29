@@ -81,6 +81,14 @@ export const WEBHOOK_EVENTS = {
     label: "A review request is removed from a pull request",
     permission: "pull_requests",
   },
+  "pull_request_review_thread.resolved": {
+    label: "A conversation on a pull request's code is resolved",
+    permission: "pull_requests",
+  },
+  "pull_request_review_thread.unresolved": {
+    label: "A resolved conversation on a pull request's code is reopened",
+    permission: "pull_requests",
+  },
   "pull_request.merged": {
     label: "A pull request is merged",
     permission: "pull_requests",

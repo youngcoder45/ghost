@@ -34,6 +34,10 @@ function actionOf(event: string, body: GhostPayload): SyncAction | null {
       if (verb === "reviewed" && body.review) return { kind: "review", from: "ghost", pullNumber: body.pullRequest.number, key: body.review.id };
       if (verb === "review_commented" && body.comment) return { kind: "review_comment", from: "ghost", pullNumber: body.pullRequest.number, key: body.comment.id, deleted: false };
       return PULL_EVENTS.has(verb) ? { kind: "pull", from: "ghost", number: body.pullRequest.number } : null;
+    case "pull_request_review_thread":
+      return body.pullRequest && body.comment && (verb === "resolved" || verb === "unresolved")
+        ? { kind: "review_thread", from: "ghost", pullNumber: body.pullRequest.number, key: body.comment.id, resolved: verb === "resolved" }
+        : null;
     case "issue":
       if (!thread) return null;
       if (["commented", "comment_edited", "comment_deleted"].includes(verb) && body.comment) {

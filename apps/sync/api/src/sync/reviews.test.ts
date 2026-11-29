@@ -4,7 +4,7 @@ import { fakeGit } from "../lib/fake-git.ts";
 import { writes } from "../lib/fake-rest.ts";
 import { ghostNodeId, testContext } from "../lib/test-context.ts";
 import { RestError } from "../rest.ts";
-import { deleteReviewComment, syncReview, syncReviewComment } from "./reviews.ts";
+import { deleteReviewComment, syncReview, syncReviewComment, syncThreadResolution } from "./reviews.ts";
 
 const reviewUuid = "11111111-1111-4111-8111-111111111111";
 const commentUuid = "22222222-2222-4222-8222-222222222222";
@@ -290,3 +290,68 @@ describe("review edge cases", () => {
   });
 });
 
+
+describe("syncThreadResolution", () => {
+  const otherUuid = "33333333-3333-4333-8333-333333333333";
+  const page = (nodes: unknown[], endCursor: string | null = null) => ({ repository: { pullRequest: { reviewThreads: { pageInfo: { hasNextPage: endCursor !== null, endCursor }, nodes } } } });
+  const ghostThread = (id: string, uuid: string, isResolved = false) => ({ id, isResolved, comments: { nodes: [{ id: ghostNodeId("PRRC", uuid) }] } });
+  const githubThread = (id: string, databaseId: number, isResolved = false) => ({ id, isResolved, comments: { nodes: [{ databaseId }] } });
+
+  async function linked(ctx: ReturnType<typeof testContext>) {
+    await linkedPull(ctx);
+    await ctx.store.saveLink({ syncId: ctx.sync.id, kind: "review_comment", ghostId: commentUuid, ghostRestId: "601", githubId: "501" });
+  }
+
+  test("a conversation resolved on GitHub resolves the Ghost thread that starts with its copy", async () => {
+    const ctx = testContext({
+      ghost: {
+        "GRAPHQL reviewThreads": page([ghostThread("PRRT_other", otherUuid), ghostThread("PRRT_copy", commentUuid)]),
+        "GRAPHQL resolveReviewThread": { resolveReviewThread: { thread: { isResolved: true } } },
+      },
+    });
+    await linked(ctx);
+    await syncThreadResolution(ctx, "github", 8, "501", true);
+    expect(ctx.ghost.calls.find((call) => call.path === "reviewThreads")?.body).toEqual({ owner: "acme", name: "app", number: 3, after: null });
+    expect(ctx.ghost.calls.at(-1)).toEqual({ method: "GRAPHQL", path: "resolveReviewThread", body: { threadId: "PRRT_copy" } });
+    expect(ctx.store.activity.map((a) => a.summary)).toEqual(["Resolved the copy of a conversation on GitHub #8"]);
+  });
+
+  test("a conversation reopened on Ghost reopens its GitHub copy, found on a later page", async () => {
+    const ctx = testContext({
+      github: {
+        "GRAPHQL reviewThreads": (variables: { after: string | null }) => (variables.after === null ? page([githubThread("T_other", 999, true)], "c1") : page([githubThread("T_copy", 501, true)])),
+        "GRAPHQL unresolveReviewThread": { unresolveReviewThread: { thread: { isResolved: false } } },
+      },
+    });
+    await linked(ctx);
+    await syncThreadResolution(ctx, "ghost", 3, commentUuid, false);
+    expect(ctx.github.calls.map((call) => call.body)).toEqual([
+      { owner: "acme-gh", name: "app", number: 8, after: null },
+      { owner: "acme-gh", name: "app", number: 8, after: "c1" },
+      { threadId: "T_copy" },
+    ]);
+    expect(ctx.store.activity.map((a) => a.summary)).toEqual(["Reopened the copy of a conversation on Ghost #3"]);
+  });
+
+  test("a copy already in that state is left alone, so the copy's own event does not echo", async () => {
+    const ctx = testContext({ ghost: { "GRAPHQL reviewThreads": page([ghostThread("PRRT_copy", commentUuid, true)]) } });
+    await linked(ctx);
+    await syncThreadResolution(ctx, "github", 8, "501", true);
+    expect(ctx.ghost.calls.map((call) => call.path)).toEqual(["reviewThreads"]);
+    expect(ctx.store.activity).toEqual([]);
+  });
+
+  test("a thread whose copy is gone is logged, not failed", async () => {
+    const ctx = testContext({ ghost: { "GRAPHQL reviewThreads": page([ghostThread("PRRT_other", otherUuid)]) } });
+    await linked(ctx);
+    await syncThreadResolution(ctx, "github", 8, "501", true);
+    expect(ctx.store.activity).toEqual([expect.objectContaining({ direction: "ghost", kind: "review_thread", error: expect.stringContaining("404") })]);
+  });
+
+  test("a thread whose first comment was never copied and cannot be has nothing to resolve", async () => {
+    const ctx = testContext();
+    await linkedPull(ctx);
+    await syncThreadResolution(ctx, "github", 8, "501", true);
+    expect(ctx.ghost.calls.filter((call) => call.method === "GRAPHQL")).toEqual([]);
+  });
+});

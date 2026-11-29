@@ -219,3 +219,46 @@ export async function deleteReviewComment(ctx: SyncContext, from: Side, key: str
   }
   await ctx.store.deleteLink(ctx.sync.id, "review_comment", from, key);
 }
+
+type Thread = { id: string; isResolved: boolean; comments: { nodes: { id?: string; databaseId?: number }[] } };
+type ThreadPage = { repository: { pullRequest: { reviewThreads: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: Thread[] } } | null } | null };
+
+/** Ghost's GraphQL names a comment by the same node id as its REST `node_id`, and has no `databaseId`; GitHub's links hold the REST id, which is `databaseId`. */
+const FIRST_COMMENT_ID: Record<Side, "id" | "databaseId"> = { ghost: "id", github: "databaseId" };
+
+/** The thread on `side` whose first comment is the linked comment there, found page by page. */
+async function threadOf(ctx: SyncContext, side: Side, pullNumber: number, link: { ghostId: string; githubId: string }) {
+  const field = FIRST_COMMENT_ID[side];
+  const query = `query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved comments(first: 1) { nodes { ${field} } } } } } } }`;
+  const wanted = side === "ghost" ? link.ghostId : link.githubId;
+  let after: string | null = null;
+  do {
+    const page: ThreadPage = await ctx.rest[side].graphql<ThreadPage>(query, { ...ctx.repo[side], number: pullNumber, after });
+    const threads = page.repository?.pullRequest?.reviewThreads;
+    if (!threads) return null;
+    const found = threads.nodes.find(({ comments: { nodes: [first] } }) => first && (side === "ghost" ? ghostKeyOfNodeId(first.id ?? "") : String(first.databaseId)) === wanted);
+    if (found) return found;
+    after = threads.pageInfo.hasNextPage ? threads.pageInfo.endCursor : null;
+  } while (after);
+  return null;
+}
+
+/** Resolves or reopens the copy of the thread whose first comment is `key`, copying that comment first when it has no copy yet. A copy already in that state is left alone, which also stops the copy's own event from echoing back. */
+export async function syncThreadResolution(ctx: SyncContext, from: Side, pullNumber: number, key: string, resolved: boolean) {
+  const to = other(from);
+  const find = () => ctx.store.findLink(ctx.sync.id, "review_comment", from, key);
+  let link = await find();
+  if (!link) {
+    await syncReviewComment(ctx, from, pullNumber, key);
+    link = await find();
+  }
+  const pull = await counterpartPull(ctx, from, pullNumber);
+  if (!link || !pull) return;
+  const counterpart = numberOn(to, pull);
+  const thread = await threadOf(ctx, to, counterpart, link);
+  if (!thread) return skipped(ctx, to, "review_thread", `The ${SIDE_NAME[to]} copy of a conversation on ${SIDE_NAME[from]} #${pullNumber} is gone`, "404 Not Found");
+  if (thread.isResolved === resolved) return;
+  const mutation = resolved ? "resolveReviewThread" : "unresolveReviewThread";
+  await ctx.rest[to].graphql(`mutation($threadId: ID!) { ${mutation}(input: { threadId: $threadId }) { thread { isResolved } } }`, { threadId: thread.id });
+  await done(ctx, to, "review_thread", `${resolved ? "Resolved" : "Reopened"} the copy of a conversation on ${SIDE_NAME[from]} #${pullNumber}`);
+}
