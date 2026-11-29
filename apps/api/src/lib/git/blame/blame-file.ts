@@ -44,12 +44,6 @@ export async function blameFile({
   const raw = await runGit({
     args: ['blame', '--porcelain', commit, '--', path],
     gitDir,
-    // only quotes, backslashes and control characters are escaped then, which JSON reads the same way
-    env: {
-      GIT_CONFIG_COUNT: '1',
-      GIT_CONFIG_KEY_0: 'core.quotePath',
-      GIT_CONFIG_VALUE_0: 'false',
-    },
   });
 
   const ranges: BlameRange[] = [];
@@ -88,7 +82,7 @@ export async function blameFile({
       const [, sha, quoted] = previous;
       current.previous = {
         sha,
-        path: quoted.startsWith('"') ? (JSON.parse(quoted) as string) : quoted,
+        path: quoted.startsWith('"') ? unquote(quoted) : quoted,
       };
       continue;
     }
@@ -105,4 +99,37 @@ export async function blameFile({
   }
 
   return { ranges, commits: [...commits.values()] };
+}
+
+const ESCAPES: Record<string, number> = {
+  a: 7,
+  b: 8,
+  t: 9,
+  n: 10,
+  v: 11,
+  f: 12,
+  r: 13,
+  '"': 34,
+  '\\': 92,
+};
+
+/** Reads a path git quoted as a C string, whose octal escapes are bytes of the UTF-8 name. */
+function unquote(quoted: string) {
+  const bytes: number[] = [];
+  const body = Buffer.from(quoted.slice(1, -1));
+  for (let index = 0; index < body.length; index++) {
+    if (body[index] !== 92) {
+      bytes.push(body[index]);
+      continue;
+    }
+    const octal = /^[0-7]{3}/.exec(
+      body.toString('latin1', index + 1, index + 4),
+    );
+    if (octal) {
+      bytes.push(Number.parseInt(octal[0], 8));
+      index += 3;
+    } else
+      bytes.push(ESCAPES[String.fromCharCode(body[++index])] ?? body[index]);
+  }
+  return Buffer.from(bytes).toString('utf8');
 }

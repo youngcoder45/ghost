@@ -37,6 +37,15 @@ describe("splitRevision", () => {
     });
   });
 
+  it("reads a tag with a slash as one revision, ahead of a shorter branch", () => {
+    expect(
+      splitRevision(
+        ["release", "v1", "src"],
+        [...branches, "release", "release/v1"],
+      ),
+    ).toEqual({ revision: "release/v1", path: "src" });
+  });
+
   it("names nothing when there are no segments", () => {
     expect(splitRevision([], branches)).toEqual({ revision: "", path: "" });
   });

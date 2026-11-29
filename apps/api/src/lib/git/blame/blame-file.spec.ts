@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { blameFile } from './blame-file.js';
@@ -13,7 +14,11 @@ describe('blameFile', () => {
   let second: string;
 
   const git = (...args: string[]) => {
-    const env = { ...process.env };
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_NOSYSTEM: '1',
+    };
     delete env.GIT_DIR;
     return execFileSync('git', args, {
       cwd: root,
@@ -134,7 +139,12 @@ describe('blameFile', () => {
       return git('rev-parse', 'HEAD');
     };
     let current = 'notes.txt';
-    for (const name of ['with space.txt', 'café.txt', 'say "hi".txt']) {
+    for (const name of [
+      'with space.txt',
+      'café.txt',
+      'say "hi".txt',
+      'ring\x07\x0b\\.txt',
+    ]) {
       git('mv', current, name);
       const renamed = save(`rename to ${name}`);
       writeFileSync(

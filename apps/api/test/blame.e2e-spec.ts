@@ -53,6 +53,17 @@ describe.skipIf(!hasBackends)('blame', () => {
     git('commit', '-q', '-am', 'second');
     second = git('rev-parse', 'HEAD');
     git('tag', '-a', 'v1', '-m', 'release', first);
+    git(
+      '-c',
+      'advice.nestedTag=false',
+      'tag',
+      '-a',
+      'v1-nested',
+      '-m',
+      'again',
+      'v1',
+    );
+    git('tag', '-a', 'snapshot', '-m', 'tree', 'HEAD^{tree}');
 
     // The server runs in this process, so the push must not block the event loop.
     await promisify(execFile)(
@@ -63,6 +74,8 @@ describe.skipIf(!hasBackends)('blame', () => {
         `${origin.replace('://', `://${username}:${owner.key}@`)}/${username}/notes.git`,
         'main',
         'v1',
+        'v1-nested',
+        'snapshot',
       ],
       { cwd: work, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } },
     );
@@ -178,6 +191,8 @@ describe.skipIf(!hasBackends)('blame', () => {
         parent: object(expression: "main~1") { oid }
         byOid: object(oid: "${first}") { ... on Commit { messageHeadline } }
         tag: object(expression: "v1") { __typename ... on Tag { name target { oid } } }
+        nested: object(expression: "v1-nested") { ... on Tag { commitResourcePath target { ... on Tag { name commitResourcePath target { oid } } } } }
+        ofTree: object(expression: "snapshot") { __typename }
         file: object(expression: "main:notes.txt") { oid }
         missing: object(expression: "nope") { oid }
         neither: object { oid }
@@ -189,6 +204,15 @@ describe.skipIf(!hasBackends)('blame', () => {
         parent: { oid: first },
         byOid: { messageHeadline: 'first' },
         tag: { __typename: 'Tag', name: 'v1', target: { oid: first } },
+        nested: {
+          commitResourcePath: `/${username}/notes/commit/${first}`,
+          target: {
+            name: 'v1',
+            commitResourcePath: `/${username}/notes/commit/${first}`,
+            target: { oid: first },
+          },
+        },
+        ofTree: null,
         file: null,
         missing: null,
         neither: null,

@@ -20,6 +20,8 @@ import { cn, MARKDOWN_FILE } from "@/lib/utils";
 
 import { BlameAgeLegend, BlameGutter, HEAT } from "./blame-gutter";
 
+const MAX_ROW_SPAN = 65_534;
+
 export async function generateMetadata({
   params,
 }: PageProps<"/[username]/[repo]/blame/[ref]/[[...path]]">): Promise<Metadata> {
@@ -107,8 +109,11 @@ export default async function RepositoryBlamePage({
   const content = blob.data?.content;
   if (content == null) throw new Error(`Failed to read ${filePath}`);
 
-  const text = content.replace(/\n$/, "");
-  const lines = text === "" ? [] : await highlightLines(text, filename);
+  // a file of one blank line is "\n": trimmed to "", it still highlights as one line
+  const lines =
+    content === ""
+      ? []
+      : await highlightLines(content.replace(/\n$/, ""), filename);
   const commits = new Map(
     blame.data.commits.map((commit) => [commit.sha, commit]),
   );
@@ -118,8 +123,21 @@ export default async function RepositoryBlamePage({
   const oldest = Math.min(...times);
   // one commit, or several at the same instant, all read as newest
   const span = Math.max(...times) - oldest || 1;
+  // HTML caps rowspan at 65,534, so a longer run is split into gutter cells of at most that many rows
   const rangeAt = new Map(
-    blame.data.ranges.map((range) => [range.start, range]),
+    blame.data.ranges.flatMap(({ sha, start, count }) =>
+      Array.from({ length: Math.ceil(count / MAX_ROW_SPAN) }, (_, k) => {
+        const from = start + k * MAX_ROW_SPAN;
+        return [
+          from,
+          {
+            sha,
+            start: from,
+            count: Math.min(MAX_ROW_SPAN, count - k * MAX_ROW_SPAN),
+          },
+        ] as const;
+      }),
+    ),
   );
 
   return (

@@ -167,14 +167,18 @@ export class GitObjectNodesService {
     const revision = oid ?? expression;
     // the loader's keys are split on NUL
     if (!revision || revision.includes('\0')) return null;
-    const found = await this.of(context).objects.load(
-      key(repository.ghostId, revision),
-    );
+    const objects = this.of(context).objects;
+    const found = await objects.load(key(repository.ghostId, revision));
     if (found?.type === 'commit')
       return this.commit(repository.ghostId, found.oid, context);
-    if (found?.type === 'tag')
-      return this.tag(repository.ghostId, found.oid, null, context);
-    return null;
+    if (found?.type !== 'tag') return null;
+    // `^{}` follows a chain of tags to its end; a tag that ends at a tree or blob is left out, as the refs are.
+    const peeled = await objects.load(
+      key(repository.ghostId, `${found.oid}^{}`),
+    );
+    return peeled?.type === 'commit'
+      ? this.tag(repository.ghostId, found.oid, peeled.oid, context)
+      : null;
   }
 
   /** What a tag object names: a commit, or another tag. */
