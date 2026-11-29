@@ -538,7 +538,10 @@ export class WebhookFanoutService {
       case 'issue.comment_deleted':
         body.comment = event.payload.comment;
         break;
-      case 'pull_request.review_commented': {
+      case 'pull_request.review_commented':
+      // the thread's first comment stands for the thread
+      case 'pull_request_review_thread.resolved':
+      case 'pull_request_review_thread.unresolved': {
         const [comment] = await this.db
           .select({
             id: schema.pullRequestReviewComment.id,

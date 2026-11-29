@@ -15,6 +15,7 @@ type GitHubPayload = {
   issue?: { number: number };
   comment?: { id: number };
   review?: { id: number };
+  thread?: { comments: { id: number; in_reply_to_id?: number | null }[] };
   label?: { name: string };
   changes?: { name?: { from: string } };
   check_run?: { id: number };
@@ -43,6 +44,12 @@ function actionOf(event: string, body: GitHubPayload): SyncAction | null {
       return body.pull_request && body.comment && ["created", "edited", "deleted"].includes(verb)
         ? { kind: "review_comment", from: "github", pullNumber: body.pull_request.number, key: String(body.comment.id), deleted: verb === "deleted" }
         : null;
+    case "pull_request_review_thread": {
+      const first = body.thread?.comments.find((comment) => !comment.in_reply_to_id);
+      return body.pull_request && first && (verb === "resolved" || verb === "unresolved")
+        ? { kind: "review_thread", from: "github", pullNumber: body.pull_request.number, key: String(first.id), resolved: verb === "resolved" }
+        : null;
+    }
     case "issues":
       return body.issue && ISSUE_ACTIONS.has(verb) ? { kind: "issue", from: "github", number: body.issue.number, deleted: verb === "deleted" } : null;
     case "issue_comment":

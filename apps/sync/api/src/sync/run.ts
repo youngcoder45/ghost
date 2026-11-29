@@ -5,7 +5,7 @@ import { repoPath, type SyncContext } from "./context.ts";
 import { deleteIssue, deleteLabelDefinition, syncIssue, syncLabelDefinition } from "./issues.ts";
 import { syncPull } from "./pulls.ts";
 import { syncRefs } from "./refs.ts";
-import { deleteReviewComment, syncReview, syncReviewComment } from "./reviews.ts";
+import { deleteReviewComment, syncReview, syncReviewComment, syncThreadResolution } from "./reviews.ts";
 import { syncStatuses } from "./statuses.ts";
 
 /** Opens "Sync with GitHub" on a Ghost commit, syncs every ref, and fails the check when a ref at that commit could not be synced. */
@@ -45,6 +45,9 @@ export async function runAction(ctx: SyncContext, action: SyncAction, reconcile:
       return;
     case "review_comment":
       await (action.deleted ? deleteReviewComment(ctx, action.from, action.key) : syncReviewComment(ctx, action.from, action.pullNumber, action.key));
+      return;
+    case "review_thread":
+      await syncThreadResolution(ctx, action.from, action.pullNumber, action.key, action.resolved);
       return;
     case "issue":
       await (action.deleted ? deleteIssue(ctx, action.from, action.number) : syncIssue(ctx, action.from, action.number));
