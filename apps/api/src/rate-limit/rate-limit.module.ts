@@ -7,7 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 
-import { REDIS } from '../lib/rate-limit/redis.js';
+import { REDIS } from '../lib/redis.js';
 import { RateLimiterService } from '../services/rate-limit/rate-limiter.service.js';
 import { AuthRateLimitMiddleware } from './auth-rate-limit.middleware.js';
 import { RateLimitGuard } from './rate-limit.guard.js';

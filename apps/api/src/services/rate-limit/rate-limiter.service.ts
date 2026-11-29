@@ -4,7 +4,7 @@ import type { Redis } from 'ioredis';
 import type { Budget } from '../../lib/rate-limit/budgets.js';
 import type { RateLimitDecision } from '../../lib/rate-limit/headers.js';
 import { RateLimiterUnavailableError } from '../../lib/rate-limit/rate-limit.errors.js';
-import { REDIS } from '../../lib/rate-limit/redis.js';
+import { REDIS } from '../../lib/redis.js';
 
 // KEYS are the counters; ARGV[1] the window, ARGV[2] whether to count, then one limit per key. Nothing is counted unless every counter has room.
 const CONSUME = `
