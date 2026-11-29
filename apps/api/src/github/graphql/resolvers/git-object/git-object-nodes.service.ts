@@ -8,6 +8,10 @@ import {
   readCommitsBySha,
 } from '../../../../lib/git/commits/list-commits.js';
 import {
+  type GitObjectRef,
+  readObjects,
+} from '../../../../lib/git/exec/object-types.js';
+import {
   listRefEntries,
   type RefEntry,
 } from '../../../../lib/git/refs/list-refs.js';
@@ -25,6 +29,7 @@ import {
   toUserNode,
 } from '../../../../lib/github/nodes.js';
 import { githubOrigins } from '../../../../lib/github/origins.js';
+import { BlameService } from '../../../../services/git/blame/blame.service.js';
 import { RepositoryMaterializerService } from '../../../../services/git/materializer/repository-materializer.service.js';
 import { CommitVerificationService } from '../../../../services/gpg/commit-verification.service.js';
 import { sliceConnection } from '../../connection.js';
@@ -35,6 +40,8 @@ import {
 } from '../../enums.js';
 import type { RefOrder } from '../../inputs.js';
 import {
+  BlameNode,
+  BlameRangeNode,
   GpgSignatureNode,
   SshSignatureNode,
   TagNode,
@@ -60,6 +67,7 @@ export class GitObjectNodesService {
     private readonly verification: CommitVerificationService,
     private readonly repositoryNodes: RepositoryNodesService,
     private readonly config: ConfigService,
+    private readonly blames: BlameService,
   ) {}
 
   /** `refs/heads/x` and `refs/tags/x` as given; a bare name is a branch first, then a tag, as on GitHub. */
@@ -150,6 +158,25 @@ export class GitObjectNodesService {
     return null;
   }
 
+  /** `Repository.object`: what an oid or a rev-parse expression names, when it is a commit or a tag; Ghost serves no trees or blobs over GraphQL, so those answer null. */
+  async object(
+    repository: RepositoryNode,
+    { oid, expression }: { oid?: string | null; expression?: string | null },
+    context: GraphqlContext,
+  ) {
+    const revision = oid ?? expression;
+    // the loader's keys are split on NUL
+    if (!revision || revision.includes('\0')) return null;
+    const found = await this.of(context).objects.load(
+      key(repository.ghostId, revision),
+    );
+    if (found?.type === 'commit')
+      return this.commit(repository.ghostId, found.oid, context);
+    if (found?.type === 'tag')
+      return this.tag(repository.ghostId, found.oid, null, context);
+    return null;
+  }
+
   /** What a tag object names: a commit, or another tag. */
   async tagTarget(tag: TagNode, context: GraphqlContext) {
     return tag.targetType === 'tag'
@@ -183,6 +210,35 @@ export class GitObjectNodesService {
       entry.peeledOid ?? entry.oid,
       context,
     );
+  }
+
+  /** Ranges in file order; each range's `commit` loads through the request's commit batch, so a file of many commits reads them in one git process. */
+  async blame(commit: CommitNode, path: string, context: GraphqlContext) {
+    const gitDir = await this.of(context).gitDirs.load(
+      commit.repositoryGhostId,
+    );
+    const { ranges, commits } = await this.blames.blame({
+      gitDir,
+      commit: commit.oid,
+      path,
+    });
+    const authored = new Map(
+      commits.map(({ sha, authoredAt }) => [sha, Date.parse(authoredAt)]),
+    );
+    const newest = Math.max(...authored.values());
+    // one commit, or several at the same instant, all read as newest
+    const span = newest - Math.min(...authored.values()) || 1;
+    return Object.assign(new BlameNode(), {
+      ranges: ranges.map(({ sha, start, count }) =>
+        Object.assign(new BlameRangeNode(), {
+          repositoryGhostId: commit.repositoryGhostId,
+          sha,
+          age: 1 + Math.round(((newest - authored.get(sha)!) / span) * 9),
+          startingLine: start,
+          endingLine: start + count - 1,
+        }),
+      ),
+    });
   }
 
   repository(repositoryGhostId: string, context: GraphqlContext) {
@@ -267,6 +323,7 @@ export class GitObjectNodesService {
 
     batches = {
       repositories,
+      gitDirs,
       refs: new DataLoader<string, RefEntry[]>(async (keys) =>
         Promise.all(
           keys.map(async (each) => {
@@ -284,6 +341,11 @@ export class GitObjectNodesService {
       ),
       commits: new DataLoader<string, Commit | null>(
         perRepository((gitDir, shas) => readCommitsBySha({ gitDir, shas })),
+      ),
+      objects: new DataLoader<string, GitObjectRef | null>(
+        perRepository((gitDir, revisions) =>
+          readObjects({ gitDir, revisions }),
+        ),
       ),
       tags: new DataLoader<string, TagObject | null>(
         perRepository((gitDir, shas) => readTagObjects({ gitDir, shas })),
@@ -381,9 +443,11 @@ interface SignatureKey {
 
 interface Batches {
   repositories: DataLoader<string, RepositoryNode | null>;
+  gitDirs: DataLoader<string, string>;
   refs: DataLoader<string, RefEntry[]>;
   commits: DataLoader<string, Commit | null>;
   tags: DataLoader<string, TagObject | null>;
+  objects: DataLoader<string, GitObjectRef | null>;
   signatures: DataLoader<
     SignatureKey,
     GpgSignatureNode | SshSignatureNode | null,

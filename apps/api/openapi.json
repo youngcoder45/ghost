@@ -990,6 +990,116 @@
         ]
       }
     },
+    "/api/repositories/{username}/{slug}/blame": {
+      "get": {
+        "description": "The commit that last changed each line of a text file, as runs of lines, at the requested ref or the default branch. Answers are cached by commit and path.",
+        "operationId": "RepositoriesController_getRepositoryBlame",
+        "parameters": [
+          {
+            "name": "username",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "required": true,
+            "in": "query",
+            "description": "File to read, relative to the repository root.",
+            "schema": {
+              "maxLength": 4096,
+              "example": "src/main.ts",
+              "type": "string"
+            }
+          },
+          {
+            "name": "ref",
+            "required": false,
+            "in": "query",
+            "description": "Branch, tag-free ref or commit sha to read from. Accepts `main`, `refs/heads/main` or a commit sha. Omit for the default branch.",
+            "schema": {
+              "example": "main",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetRepositoryBlameResponseDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The `path` query parameter is not a repository-relative file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The file is binary, stored with Git LFS, or too large to show inline.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Blame a file",
+        "tags": [
+          "Repositories"
+        ]
+      }
+    },
     "/api/repositories/{username}/{slug}/raw": {
       "get": {
         "description": "The raw bytes of a file. Images, audio, video and PDFs are served inline for the browser to render; everything else downloads.",
@@ -25390,6 +25500,128 @@
           "content",
           "lfs",
           "commit"
+        ]
+      },
+      "BlameRangeDTO": {
+        "type": "object",
+        "properties": {
+          "sha": {
+            "type": "string",
+            "description": "Commit that last changed these lines."
+          },
+          "start": {
+            "type": "number",
+            "description": "First line of the range, 1-based.",
+            "example": 12
+          },
+          "count": {
+            "type": "number",
+            "description": "Lines in the range.",
+            "example": 3
+          }
+        },
+        "required": [
+          "sha",
+          "start",
+          "count"
+        ]
+      },
+      "BlamePreviousDTO": {
+        "type": "object",
+        "properties": {
+          "sha": {
+            "type": "string",
+            "description": "The commit's parent."
+          },
+          "path": {
+            "type": "string",
+            "description": "Path of the file in the parent, which differs when the commit renamed it."
+          }
+        },
+        "required": [
+          "sha",
+          "path"
+        ]
+      },
+      "BlameCommitDTO": {
+        "type": "object",
+        "properties": {
+          "sha": {
+            "type": "string",
+            "description": "Full commit sha."
+          },
+          "subject": {
+            "type": "string",
+            "description": "Commit subject, the first line of the message."
+          },
+          "authorName": {
+            "type": "string"
+          },
+          "authorEmail": {
+            "type": "string"
+          },
+          "authoredAt": {
+            "type": "string",
+            "description": "Author timestamp, ISO 8601."
+          },
+          "previous": {
+            "nullable": true,
+            "description": "Where to blame next to see the file before this commit changed it. `null` for the commit that added the file.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BlamePreviousDTO"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sha",
+          "subject",
+          "authorName",
+          "authorEmail",
+          "authoredAt",
+          "previous"
+        ]
+      },
+      "GetRepositoryBlameResponseDTO": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Ref that was read, always fully qualified, or the sha when a commit was asked for.",
+            "example": "refs/heads/main"
+          },
+          "commit": {
+            "type": "string",
+            "description": "Commit the ref pointed at, which the blame was read as of. Read the file at this sha to line it up with the ranges."
+          },
+          "path": {
+            "type": "string",
+            "description": "Normalized path of the file.",
+            "example": "src/main.ts"
+          },
+          "ranges": {
+            "description": "Runs of lines one commit last changed, in file order, covering every line once.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlameRangeDTO"
+            }
+          },
+          "commits": {
+            "description": "Every commit a range names, once each.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlameCommitDTO"
+            }
+          }
+        },
+        "required": [
+          "ref",
+          "commit",
+          "path",
+          "ranges",
+          "commits"
         ]
       },
       "CommitVerificationDTO": {

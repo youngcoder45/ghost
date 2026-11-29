@@ -10,7 +10,10 @@ import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
 
 import type { GraphqlContext } from '../../../../lib/github/loaders.js';
 import { RefOrder } from '../../inputs.js';
+import { GitObjectID } from '../../scalars.js';
 import {
+  BlameNode,
+  BlameRangeNode,
   GitObject,
   GitSignature,
   TagNode,
@@ -36,6 +39,17 @@ export class RepositoryRefsResolver {
     @Context() context: GraphqlContext,
   ) {
     return this.gitObjects.ref(repository, qualifiedName, context);
+  }
+
+  @ResolveField(() => GitObject, { nullable: true })
+  object(
+    @Parent() repository: RepositoryNode,
+    @Context() context: GraphqlContext,
+    @Args('oid', { type: () => GitObjectID, nullable: true }) oid?: string,
+    @Args('expression', { type: () => String, nullable: true })
+    expression?: string,
+  ) {
+    return this.gitObjects.object(repository, { oid, expression }, context);
   }
 
   @ResolveField(() => RefConnection, { nullable: true })
@@ -98,6 +112,26 @@ export class CommitGitObjectResolver {
   @ResolveField(() => RepositoryNode)
   repository(@Parent() commit: CommitNode, @Context() context: GraphqlContext) {
     return this.gitObjects.repository(commit.repositoryGhostId, context);
+  }
+
+  @ResolveField(() => BlameNode)
+  blame(
+    @Parent() commit: CommitNode,
+    @Args('path') path: string,
+    @Context() context: GraphqlContext,
+  ) {
+    return this.gitObjects.blame(commit, path, context);
+  }
+}
+
+@Resolver(() => BlameRangeNode)
+@AllowAnonymous()
+export class BlameRangeResolver {
+  constructor(private readonly gitObjects: GitObjectNodesService) {}
+
+  @ResolveField(() => CommitNode)
+  commit(@Parent() range: BlameRangeNode, @Context() context: GraphqlContext) {
+    return this.gitObjects.commit(range.repositoryGhostId, range.sha, context);
   }
 }
 
