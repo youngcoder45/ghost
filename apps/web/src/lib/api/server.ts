@@ -5,7 +5,7 @@ import createFetchClient, { type Middleware } from "openapi-fetch";
 
 import { authClient } from "@/lib/auth-client";
 import { administers } from "@ghost/permissions";
-import { unwrap } from "@/lib/api/client";
+import { apiErrorMessage, unwrap } from "@/lib/api/client";
 import { INTERNAL_API_URL, WEB_API_SECRET } from "@/lib/env";
 import { splitRevision } from "@/lib/revision";
 import { codeownersBatches } from "@/lib/codeowners";
@@ -179,14 +179,21 @@ const getTagNames = cache(async (username: string, slug: string) => {
   const names: string[] = [];
   let cursor: string | undefined;
   do {
-    const { data } = await client.GET(
+    const { data, error, response } = await client.GET(
       "/api/repositories/{username}/{slug}/tags",
       {
         params: { path: { username, slug }, query: { limit: 100, cursor } },
       },
     );
-    names.push(...(data?.tags.map(({ name }) => name) ?? []));
-    cursor = data?.nextCursor ?? undefined;
+    // a repository hidden from the viewer lists nothing; the page's own request answers it with a 404
+    if (response.status === 404 || response.status === 401) return [];
+    // a partial list could let a branch claim a tag's segments, so a failed page fails the lookup
+    if (!data)
+      throw new Error(
+        `Failed to list tags of ${username}/${slug}: ${apiErrorMessage(error)}`,
+      );
+    names.push(...data.tags.map(({ name }) => name));
+    cursor = data.nextCursor ?? undefined;
   } while (cursor);
   return names;
 });

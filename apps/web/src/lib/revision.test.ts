@@ -46,6 +46,18 @@ describe("splitRevision", () => {
     ).toEqual({ revision: "release/v1", path: "src" });
   });
 
+  it("keeps an encoded revision whole, though a longer name starts with it and the path", () => {
+    const names = ["feat/a", "feat/a/src"];
+    expect(splitRevision(["feat/a", "src", "x.ts"], names)).toEqual({
+      revision: "feat/a",
+      path: "src/x.ts",
+    });
+    expect(splitRevision(["feat", "a", "src", "x.ts"], names)).toEqual({
+      revision: "feat/a/src",
+      path: "x.ts",
+    });
+  });
+
   it("names nothing when there are no segments", () => {
     expect(splitRevision([], branches)).toEqual({ revision: "", path: "" });
   });
