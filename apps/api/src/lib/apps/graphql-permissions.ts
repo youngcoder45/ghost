@@ -16,6 +16,8 @@ export const GRAPHQL_TYPE_PERMISSIONS: Record<string, Needs> = {
   AddLabelsToLabelablePayload: 'metadata',
   App: 'metadata',
   AutoMergeRequest: 'pull_requests',
+  Blame: 'contents',
+  BlameRange: 'contents',
   Bot: 'metadata',
   BranchProtectionRule: 'metadata',
   CheckRun: 'checks',

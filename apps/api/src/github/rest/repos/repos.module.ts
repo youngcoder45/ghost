@@ -13,6 +13,7 @@ import {
   ProjectV2ItemResolver,
 } from '../../graphql/resolvers/issue/issue.resolver.js';
 import {
+  BlameRangeResolver,
   CommitGitObjectResolver,
   RefResolver,
   RepositoryRefsResolver,
@@ -78,6 +79,7 @@ import { GithubReposService } from './repos.service.js';
     RefResolver,
     TagResolver,
     CommitGitObjectResolver,
+    BlameRangeResolver,
   ],
   exports: [
     RepositoryNodesService,

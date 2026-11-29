@@ -1,11 +1,14 @@
-import { Download, GitCommitHorizontal, TriangleAlert } from "lucide-react";
+import { Download, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { OwnersBadge } from "@/components/codeowners/owners-badge";
-import Link from "next/link";
 import { CopyButton } from "@/components/copy-button";
-import { FromNowHoverCard } from "@/components/from-now-card";
 import { Markdown } from "@/components/markdown";
+import { FileCommitBar } from "@/components/repositories/file-commit-bar";
+import {
+  FileHistoryLink,
+  FileViewNav,
+} from "@/components/repositories/file-view-nav";
 import { markdownUrlResolver } from "@/components/repositories/repository-readme";
 
 import { Alert, AlertTitle } from "@/components/ui/alert";
@@ -19,7 +22,7 @@ import {
 import { CODEOWNERS_PATHS } from "@/lib/codeowners";
 import { highlightLines } from "@/lib/highlight";
 import { ogUrl } from "@/lib/og-url";
-import { cn, formatBytes } from "@/lib/utils";
+import { cn, formatBytes, MARKDOWN_FILE } from "@/lib/utils";
 
 import { LineTarget } from "./line-target";
 import { Preview } from "./preview";
@@ -49,8 +52,6 @@ export async function generateMetadata({
     twitter: { images: [image] },
   };
 }
-
-const MARKDOWN = /\.(md|markdown|mdx)$/i;
 
 export default async function RepositoryBlobPage({
   params,
@@ -89,6 +90,7 @@ export default async function RepositoryBlobPage({
   notFoundIfHidden(blob.response);
   if (!blob.data) throw new Error(`Failed to read ${filePath}`);
 
+  const base = `/${username}/${repo}`;
   const filename = segments.at(-1) ?? "";
   const rawUrl = `/${username}/${repo}/raw/${encodeURIComponent(revision)}/${segments
     .map(encodeURIComponent)
@@ -107,7 +109,7 @@ export default async function RepositoryBlobPage({
     activeCodeowners === filePath ? (codeowners?.data?.errors ?? []) : [];
   const lineErrors = Map.groupBy(errors, ({ line }) => line);
 
-  const markdown = text !== null && MARKDOWN.test(filename);
+  const markdown = text !== null && MARKDOWN_FILE.test(filename);
   const rendered = markdown && plain !== "1";
 
   // An empty file is text with nothing to highlight; `null` is reserved for what this page cannot render.
@@ -117,54 +119,22 @@ export default async function RepositoryBlobPage({
       : text === ""
         ? []
         : await highlightLines(text, filename);
-  const blobHref = `/${username}/${repo}/blob/${encodeURIComponent(revision)}/${segments
-    .map(encodeURIComponent)
-    .join("/")}`;
-
   return (
     <div className="overflow-hidden rounded-lg border">
       {/* Two rows, so on a phone neither the last commit nor the file's own details is squeezed out by the other. */}
-      {commit && (
-        <div className="flex min-w-0 items-center gap-2 border-b bg-muted/40 px-4 py-2.5 text-sm">
-          <GitCommitHorizontal className="size-4 shrink-0 text-muted-foreground" />
-          <Link
-            href={`/${username}/${repo}/commit/${commit.sha}`}
-            className="min-w-0 truncate font-medium hover:underline"
-          >
-            {commit.subject}
-          </Link>
-          <code className="shrink-0 text-xs text-muted-foreground">
-            {commit.sha.slice(0, 7)}
-          </code>
-          <FromNowHoverCard
-            date={commit.committedAt}
-            className="ml-auto shrink-0 text-xs text-muted-foreground"
-          />
-        </div>
-      )}
+      {commit && <FileCommitBar commit={commit} base={base} />}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2 text-sm">
-        {markdown && (
-          <div className="flex rounded-md border p-0.5 text-xs">
-            <Link
-              href={blobHref}
-              className={cn(
-                "rounded px-2 py-0.5",
-                rendered ? "bg-muted font-medium" : "text-muted-foreground",
-              )}
-            >
-              Preview
-            </Link>
-            <Link
-              href={`${blobHref}?plain=1`}
-              className={cn(
-                "rounded px-2 py-0.5",
-                !rendered ? "bg-muted font-medium" : "text-muted-foreground",
-              )}
-            >
-              Code
-            </Link>
-          </div>
+        {/* a file the page cannot show as text has no lines to blame */}
+        {text !== null && (
+          <FileViewNav
+            base={base}
+            revision={revision}
+            path={filePath}
+            view={rendered ? "preview" : "code"}
+            markdown={markdown}
+          />
         )}
+        <FileHistoryLink base={base} revision={revision} path={filePath} />
         <span className="text-xs text-muted-foreground">
           {lines ? `${lines.length} lines · ` : ""}
           {formatBytes(size)}

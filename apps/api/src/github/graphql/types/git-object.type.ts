@@ -2,6 +2,7 @@ import {
   Field,
   GraphQLISODateTime,
   ID,
+  Int,
   InterfaceType,
   ObjectType,
 } from '@nestjs/graphql';
@@ -117,4 +118,29 @@ export class SshSignatureNode extends GitSignature {
 
   @Field(() => String, { nullable: true })
   keyFingerprint: string | null;
+}
+
+@ObjectType('BlameRange')
+export class BlameRangeNode {
+  repositoryGhostId: string;
+  /** The commit behind the range, resolved into `commit`. */
+  sha: string;
+
+  @Field(() => Int, {
+    description:
+      'Identifies the recency of the change, from 1 (new) to 10 (old), relative to the oldest and newest changes in the file.',
+  })
+  age: number;
+
+  @Field(() => Int)
+  startingLine: number;
+
+  @Field(() => Int)
+  endingLine: number;
+}
+
+@ObjectType('Blame')
+export class BlameNode {
+  @Field(() => [BlameRangeNode])
+  ranges: BlameRangeNode[];
 }

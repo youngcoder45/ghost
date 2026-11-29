@@ -68,11 +68,11 @@ export function RepositoryFrame({
     .filter(Boolean)
     .map(decodeURIComponent);
 
-  const hasRev = view === "tree" || view === "blob" || view === "commits";
+  const isFile = view === "blob" || view === "blame";
+  const hasRev = view === "tree" || isFile || view === "commits";
   const { revision, path } = splitRevision(hasRev ? rest : [], branches ?? []);
   const rev = revision || defaultBranch;
-  const segments =
-    (view === "tree" || view === "blob") && path ? path.split("/") : [];
+  const segments = (view === "tree" || isFile) && path ? path.split("/") : [];
   const onBranch = rev != null && (branches ?? []).includes(rev);
 
   const base = `/${username}/${slug}`;
@@ -115,7 +115,7 @@ export function RepositoryFrame({
         : "code";
   // the root of the repository only: a file or a subdirectory has nothing to say about the repository as a whole
   const showSidebar = activeTab === "code" && view === undefined;
-  const showTree = view === "blob" && rev != null;
+  const showTree = isFile && rev != null;
   const [treeCollapsed, setTreeCollapsed] = useState(fileTreeCollapsed);
   // a narrow screen has no room beside the file, so there the tree waits behind its toggle
   const [treeShown, setTreeShown] = useState(false);

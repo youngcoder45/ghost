@@ -110,3 +110,13 @@ export class ArchivesBusyError extends DomainError {
     super('Too many archives are being built; try again shortly');
   }
 }
+
+export class FileNotBlameableError extends DomainError {
+  status: number = HttpStatus.UNPROCESSABLE_ENTITY;
+
+  constructor(path: string) {
+    super(
+      `${path} cannot be blamed: it is binary, stored with Git LFS, or too large to show inline`,
+    );
+  }
+}

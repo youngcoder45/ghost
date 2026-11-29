@@ -16,6 +16,7 @@ export default function robots(): MetadataRoute.Robots {
         "/search",
         // Every ref times every path is an endless URL space; the repository, issue and pull request pages are what is worth indexing.
         "/*/*/blob/",
+        "/*/*/blame/",
         "/*/*/tree/",
         "/*/*/raw/",
         "/*/*/commit/",

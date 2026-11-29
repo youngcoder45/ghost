@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { GraphqlContext } from '../../../../lib/github/loaders.js';
 import { toRefNode } from '../../../../lib/github/nodes.js';
 import { CouldNotResolveError } from '../../../../lib/github/github.errors.js';
+import type { BlameService } from '../../../../services/git/blame/blame.service.js';
 import type { RepositoryMaterializerService } from '../../../../services/git/materializer/repository-materializer.service.js';
 import type { CommitVerificationService } from '../../../../services/gpg/commit-verification.service.js';
 import type { RepositoryNodesService } from '../repository/repository-nodes.service.js';
@@ -19,6 +20,7 @@ describe('GitObjectNodesService', () => {
         load: () => Promise.reject(new CouldNotResolveError('hidden')),
       } as unknown as RepositoryNodesService,
       new ConfigService(),
+      {} as BlameService,
     );
     const context = {
       req: { githubViewer: null },

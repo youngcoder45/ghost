@@ -74,6 +74,20 @@ Represents non-fractional signed whole numeric values. Since the value may excee
 """
 scalar BigInt
 
+type Blame {
+  ranges: [BlameRange!]!
+}
+
+type BlameRange {
+  """
+  Identifies the recency of the change, from 1 (new) to 10 (old), relative to the oldest and newest changes in the file.
+  """
+  age: Int!
+  commit: Commit!
+  endingLine: Int!
+  startingLine: Int!
+}
+
 type Bot implements Actor & Node & UniformResourceLocatable {
   avatarUrl: URI!
   id: ID!
@@ -167,6 +181,7 @@ type Commit implements GitObject & Node & UniformResourceLocatable {
   author: GitActor
   authoredDate: DateTime!
   authors(first: Int): GitActorConnection!
+  blame(path: String!): Blame!
   commitResourcePath: URI!
   commitUrl: URI!
   committedDate: DateTime!
@@ -990,6 +1005,7 @@ type Repository implements Node & UniformResourceLocatable {
   mergeCommitAllowed: Boolean!
   name: String!
   nameWithOwner: String!
+  object(expression: String, oid: GitObjectID): GitObject
   owner: RepositoryOwner!
   parent: Repository
   pullRequest(number: Int!): PullRequest

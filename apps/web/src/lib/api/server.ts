@@ -5,7 +5,7 @@ import createFetchClient, { type Middleware } from "openapi-fetch";
 
 import { authClient } from "@/lib/auth-client";
 import { administers } from "@ghost/permissions";
-import { unwrap } from "@/lib/api/client";
+import { apiErrorMessage, unwrap } from "@/lib/api/client";
 import { INTERNAL_API_URL, WEB_API_SECRET } from "@/lib/env";
 import { splitRevision } from "@/lib/revision";
 import { codeownersBatches } from "@/lib/codeowners";
@@ -173,7 +173,45 @@ export const getBranchNames = cache(async (username: string, slug: string) => {
   return data?.branches ?? [];
 });
 
-/** The revision and path a `[ref]/[[...path]]` page names, where a branch like `feat/x` spans more than one segment. Pages get params still encoded; route handlers get them decoded and call `splitRevision` themselves. */
+/** Every tag name; the API lists tags a page at a time. */
+const getTagNames = cache(async (username: string, slug: string) => {
+  const client = await createServerClient();
+  const names: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const { data, error, response } = await client.GET(
+      "/api/repositories/{username}/{slug}/tags",
+      {
+        params: { path: { username, slug }, query: { limit: 100, cursor } },
+      },
+    );
+    // a repository hidden from the viewer lists nothing; the page's own request answers it with a 404
+    if (response.status === 404 || response.status === 401) return [];
+    // a partial list could let a branch claim a tag's segments, so a failed page fails the lookup
+    if (!data)
+      throw new Error(
+        `Failed to list tags of ${username}/${slug}: ${apiErrorMessage(error)}`,
+      );
+    names.push(...data.tags.map(({ name }) => name));
+    cursor = data.nextCursor ?? undefined;
+  } while (cursor);
+  return names;
+});
+
+/** Branch and tag names a revision in a URL may be; one segment is a revision on its own, so tags are only listed when there are more. */
+export async function getRevisionNames(
+  username: string,
+  slug: string,
+  segments: number,
+) {
+  const [branches, tags] = await Promise.all([
+    getBranchNames(username, slug),
+    segments > 1 ? getTagNames(username, slug) : [],
+  ]);
+  return [...branches, ...tags];
+}
+
+/** The revision and path a `[ref]/[[...path]]` page names, where a branch like `feat/x` or a tag like `release/v1` spans more than one segment. Pages get params still encoded; route handlers get them decoded and call `splitRevision` themselves. */
 export async function resolveRevisionPath(
   username: string,
   slug: string,
@@ -182,7 +220,7 @@ export async function resolveRevisionPath(
 ) {
   return splitRevision(
     [ref, ...path].map(decodeURIComponent),
-    await getBranchNames(username, slug),
+    await getRevisionNames(username, slug, path.length + 1),
   );
 }
 

@@ -20,6 +20,7 @@ import { CommitVerificationService } from '../../services/gpg/commit-verificatio
 import { CodeSearchService } from '../../services/git/code-search/code-search.service.js';
 import { LfsService } from '../../services/git/lfs/lfs.service.js';
 import { CodeownersService } from '../../services/codeowners/codeowners.service.js';
+import { BlameService } from '../../services/git/blame/blame.service.js';
 import { CodeownersController } from './codeowners.controller.js';
 import { WebhooksModule } from '../webhooks/webhooks.module.js';
 
@@ -52,7 +53,8 @@ import { WebhooksModule } from '../webhooks/webhooks.module.js';
     LfsService,
     PushTransactionService,
     CodeownersService,
+    BlameService,
   ],
-  exports: [RepositoriesService],
+  exports: [RepositoriesService, BlameService],
 })
 export class RepositoriesModule {}

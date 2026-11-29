@@ -119,6 +119,7 @@ import { titleToSlug } from '../../lib/repositories/slug.js';
 import { ownerQualifier } from '../../lib/search/qualifiers.js';
 import { withTempDir } from '../../lib/temp-dir.js';
 import { CodeownersService } from '../../services/codeowners/codeowners.service.js';
+import { BlameService } from '../../services/git/blame/blame.service.js';
 import { CodeSearchService } from '../../services/git/code-search/code-search.service.js';
 import { RepositoryContributionService } from '../../services/git/contributions/repository-contribution.service.js';
 import { RepositoryLanguageService } from '../../services/git/languages/repository-language.service.js';
@@ -143,6 +144,7 @@ import type {
 } from './dto/codeowners.dto.js';
 import { CreateRepositoryRequestDTO } from './dto/create-repository.dto.js';
 import { GetRepositoriesQueryDTO } from './dto/get-repositories.dto.js';
+import type { GetRepositoryBlameResponseDTO } from './dto/get-repository-blame.dto.js';
 import type { GetRepositoryBlobResponseDTO } from './dto/get-repository-blob.dto.js';
 import type { GetRepositoryBranchesResponseDTO } from './dto/get-repository-branches.dto.js';
 import type {
@@ -217,6 +219,7 @@ export class RepositoriesService {
     private readonly pushTransaction: PushTransactionService,
     private readonly commitChecks: CommitChecksService,
     private readonly codeowners: CodeownersService,
+    private readonly blame: BlameService,
   ) {}
 
   /** A README, .gitignore or license asked for becomes the first commit on the default branch, as GitHub's `auto_init` and templates write it. */
@@ -1830,6 +1833,36 @@ export class RepositoriesService {
       ...mediaTypeFor(filename),
       filename,
       stream: streamBlob({ gitDir: directory, oid: blob.oid }),
+    };
+  }
+
+  async getRepositoryBlame({
+    username,
+    repo,
+    path,
+    requesterId,
+    ref: requestedRef,
+  }: {
+    username: string;
+    repo: string;
+    path: string;
+    requesterId?: string;
+    ref?: string;
+  }): Promise<GetRepositoryBlameResponseDTO> {
+    const { directory, ref } = await this.openRepository({
+      username,
+      repo,
+      requesterId,
+      ref: requestedRef,
+    });
+    // pinned once, so a push landing mid-request cannot pair the blame of one commit with the file of another
+    const commit = await resolveCommit(directory, ref);
+    if (!commit) throw new BranchNotFoundError(requestedRef ?? ref);
+
+    return {
+      ref,
+      commit,
+      ...(await this.blame.blame({ gitDir: directory, commit, path })),
     };
   }
 

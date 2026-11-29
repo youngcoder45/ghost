@@ -1,5 +1,5 @@
 import { proxyApiFile } from "@/lib/api/proxy";
-import { getBranchNames } from "@/lib/api/server";
+import { getRevisionNames } from "@/lib/api/server";
 import { INTERNAL_API_URL } from "@/lib/env";
 import { splitRevision } from "@/lib/revision";
 
@@ -11,7 +11,7 @@ export async function GET(
   // Route handlers get params already decoded, unlike pages, so `resolveRevisionPath` would decode them twice.
   const resolved = splitRevision(
     [ref, ...(path ?? [])],
-    await getBranchNames(username, repo),
+    await getRevisionNames(username, repo, (path?.length ?? 0) + 1),
   );
 
   const url = new URL(
