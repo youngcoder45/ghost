@@ -27053,6 +27053,8 @@
           "pull_request.review_commented",
           "pull_request.review_requested",
           "pull_request.review_request_removed",
+          "pull_request_review_thread.resolved",
+          "pull_request_review_thread.unresolved",
           "pull_request.merged",
           "commit_status.created",
           "check_run.created",
