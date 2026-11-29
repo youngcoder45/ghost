@@ -243,7 +243,7 @@ async function threadOf(ctx: SyncContext, side: Side, pullNumber: number, link: 
   return null;
 }
 
-/** Resolves or reopens the copy of the thread whose first comment is `key`, copying that comment first when it has no copy yet. A copy already in that state is left alone, which also stops the copy's own event from echoing back. */
+/** Resolves or reopens the copy of the thread whose first comment is `key`, copying that comment first when it has no copy yet. Nothing changes unless the thread still reads as the event said; a copy already in that state is left alone, which also stops the copy's own event from echoing back. */
 export async function syncThreadResolution(ctx: SyncContext, from: Side, pullNumber: number, key: string, resolved: boolean) {
   const to = other(from);
   const find = () => ctx.store.findLink(ctx.sync.id, "review_comment", from, key);
@@ -254,6 +254,8 @@ export async function syncThreadResolution(ctx: SyncContext, from: Side, pullNum
   }
   const pull = await counterpartPull(ctx, from, pullNumber);
   if (!link || !pull) return;
+  // A thread that has moved on since this event has a newer event of its own, which carries its state; applying this one would undo it.
+  if ((await threadOf(ctx, from, pullNumber, link))?.isResolved !== resolved) return;
   const counterpart = numberOn(to, pull);
   const thread = await threadOf(ctx, to, counterpart, link);
   if (!thread) return skipped(ctx, to, "review_thread", `The ${SIDE_NAME[to]} copy of a conversation on ${SIDE_NAME[from]} #${pullNumber} is gone`, "404 Not Found");

@@ -304,6 +304,7 @@ describe("syncThreadResolution", () => {
 
   test("a conversation resolved on GitHub resolves the Ghost thread that starts with its copy", async () => {
     const ctx = testContext({
+      github: { "GRAPHQL reviewThreads": page([githubThread("T_original", 501, true)]) },
       ghost: {
         "GRAPHQL reviewThreads": page([ghostThread("PRRT_other", otherUuid), ghostThread("PRRT_copy", commentUuid)]),
         "GRAPHQL resolveReviewThread": { resolveReviewThread: { thread: { isResolved: true } } },
@@ -318,6 +319,7 @@ describe("syncThreadResolution", () => {
 
   test("a conversation reopened on Ghost reopens its GitHub copy, found on a later page", async () => {
     const ctx = testContext({
+      ghost: { "GRAPHQL reviewThreads": page([ghostThread("PRRT_original", commentUuid, false)]) },
       github: {
         "GRAPHQL reviewThreads": (variables: { after: string | null }) => (variables.after === null ? page([githubThread("T_other", 999, true)], "c1") : page([githubThread("T_copy", 501, true)])),
         "GRAPHQL unresolveReviewThread": { unresolveReviewThread: { thread: { isResolved: false } } },
@@ -334,15 +336,27 @@ describe("syncThreadResolution", () => {
   });
 
   test("a copy already in that state is left alone, so the copy's own event does not echo", async () => {
-    const ctx = testContext({ ghost: { "GRAPHQL reviewThreads": page([ghostThread("PRRT_copy", commentUuid, true)]) } });
+    const ctx = testContext({ github: { "GRAPHQL reviewThreads": page([githubThread("T_original", 501, true)]) }, ghost: { "GRAPHQL reviewThreads": page([ghostThread("PRRT_copy", commentUuid, true)]) } });
     await linked(ctx);
     await syncThreadResolution(ctx, "github", 8, "501", true);
     expect(ctx.ghost.calls.map((call) => call.path)).toEqual(["reviewThreads"]);
     expect(ctx.store.activity).toEqual([]);
   });
 
+  test("an event the thread has since moved past is not applied, so it cannot undo the newer change", async () => {
+    // resolved on Ghost, then reopened on GitHub and that reopen already copied, before this resolve ran
+    const ctx = testContext({
+      ghost: { "GRAPHQL reviewThreads": page([ghostThread("PRRT_original", commentUuid, false)]) },
+      github: { "GRAPHQL reviewThreads": page([githubThread("T_copy", 501, false)]) },
+    });
+    await linked(ctx);
+    await syncThreadResolution(ctx, "ghost", 3, commentUuid, true);
+    expect(ctx.github.calls).toEqual([]);
+    expect(ctx.store.activity).toEqual([]);
+  });
+
   test("a thread whose copy is gone is logged, not failed", async () => {
-    const ctx = testContext({ ghost: { "GRAPHQL reviewThreads": page([ghostThread("PRRT_other", otherUuid)]) } });
+    const ctx = testContext({ github: { "GRAPHQL reviewThreads": page([githubThread("T_original", 501, true)]) }, ghost: { "GRAPHQL reviewThreads": page([ghostThread("PRRT_other", otherUuid)]) } });
     await linked(ctx);
     await syncThreadResolution(ctx, "github", 8, "501", true);
     expect(ctx.store.activity).toEqual([expect.objectContaining({ direction: "ghost", kind: "review_thread", error: expect.stringContaining("404") })]);
