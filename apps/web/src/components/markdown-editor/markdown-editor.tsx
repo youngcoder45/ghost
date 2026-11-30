@@ -85,6 +85,8 @@ export function MarkdownEditor({
   disabled = false,
   autoFocus = false,
   invalid = false,
+  required = false,
+  describedBy,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -97,6 +99,10 @@ export function MarkdownEditor({
   disabled?: boolean;
   autoFocus?: boolean;
   invalid?: boolean;
+  /** Announced as required without the browser's own check, for a form that checks on submit. */
+  required?: boolean;
+  /** Ids of the description and error that belong to the text. */
+  describedBy?: string;
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -364,6 +370,8 @@ export function MarkdownEditor({
           disabled={disabled}
           autoFocus={autoFocus}
           aria-invalid={invalid}
+          aria-required={required}
+          aria-describedby={describedBy}
           className={cn(
             "field-sizing-content block max-h-[60vh] w-full resize-y bg-transparent px-3 py-2 text-base outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
             // hidden rather than unmounted, so uploads finishing during a preview still find their placeholders

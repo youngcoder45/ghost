@@ -9,6 +9,7 @@ import {
 } from "@/lib/api/server";
 import { API_URL } from "@/lib/env";
 import { initialPullRequestBody } from "@/lib/pull-request-templates";
+import { searchParamsOf } from "@/lib/search-params";
 
 export default async function NewPullRequestPage({
   params,
@@ -16,9 +17,10 @@ export default async function NewPullRequestPage({
 }: PageProps<"/[username]/[repo]/pulls/new">) {
   const { username, repo } = await params;
   const selected = await searchParams;
+  const query = searchParamsOf(selected);
 
   const [viewer, client] = await Promise.all([
-    requireViewer(`/${username}/${repo}/pulls/new`),
+    requireViewer(`/${username}/${repo}/pulls/new`, query),
     createServerClient(),
   ]);
 

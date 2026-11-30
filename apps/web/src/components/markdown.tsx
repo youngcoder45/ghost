@@ -75,15 +75,19 @@ export function Markdown({
   className,
   resolveUrl,
   repository,
+  inline = false,
 }: {
   children: string;
   className?: string;
   resolveUrl?: (url: string, key: string) => string;
   /** Where issue and pull request text lives; set, `#1`, `owner/repo#1` and `@user` become links. */
   repository?: { username: string; repo: string };
+  /** One line of text inside other phrasing, such as a label: no paragraph wraps it. */
+  inline?: boolean;
 }) {
+  const Root = inline ? "span" : "div";
   return (
-    <div className={cn("markdown", className)}>
+    <Root className={cn("markdown", className)}>
       <ReactMarkdown
         remarkPlugins={
           // Issue, pull request and comment text breaks lines on every newline, as on GitHub; a README does not.
@@ -123,6 +127,7 @@ export function Markdown({
             );
           },
           p({ node, className, children, ...props }) {
+            if (inline) return children;
             const Icon =
               className === "markdown-alert-title" &&
               ALERT_ICONS[children as (typeof ALERTS)[keyof typeof ALERTS]];
@@ -144,7 +149,7 @@ export function Markdown({
       >
         {children}
       </ReactMarkdown>
-    </div>
+    </Root>
   );
 }
 

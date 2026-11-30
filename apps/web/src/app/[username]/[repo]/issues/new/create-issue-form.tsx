@@ -29,6 +29,7 @@ import { createIssue } from "@/components/issues/actions";
 import {
   type CreateIssueInput,
   createIssueSchema,
+  MAX_ISSUE_BODY,
 } from "@/components/issues/common";
 
 export function CreateIssueForm({
@@ -67,6 +68,7 @@ export function CreateIssueForm({
   const [assignees, setAssignees] = useState(initial.assignees);
   const [answers, setAnswers] = useState(initial.answers);
   const [missing, setMissing] = useState<number[]>([]);
+  const [tooLong, setTooLong] = useState(false);
   const form = template?.kind === "form" ? template : null;
 
   const { execute, isExecuting, result } = useAction(createIssue);
@@ -91,9 +93,14 @@ export function CreateIssueForm({
             return;
           }
         }
+        // A form's body is written from its answers, so its length is only known here.
+        const body = form ? issueFormBody(form.body, answers) : input.body;
+        const overflowing = (body ?? "").length > MAX_ISSUE_BODY;
+        setTooLong(overflowing);
+        if (overflowing) return;
         execute({
           ...input,
-          body: form ? issueFormBody(form.body, answers) : input.body,
+          body,
           username,
           repo,
           labels: selected,
@@ -164,6 +171,12 @@ export function CreateIssueForm({
             </Field>
           )}
 
+          {tooLong && (
+            <FieldError>
+              The answers come to more than {MAX_ISSUE_BODY} characters. Shorten
+              them to open the issue.
+            </FieldError>
+          )}
           {result.serverError && <FieldError>{result.serverError}</FieldError>}
         </FieldGroup>
 

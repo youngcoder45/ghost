@@ -22,6 +22,8 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
+  FieldLegend,
+  FieldSet,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -70,20 +72,34 @@ export function IssueFormFields({
           element.type === "checkboxes"
             ? element.options.some((option) => option.required)
             : element.required;
-        return (
-          <Field key={index} data-invalid={invalid || undefined}>
-            <FieldLabel htmlFor={id}>
-              {element.label}
-              {required && <span className="text-destructive">*</span>}
-            </FieldLabel>
+        const descriptionId = element.description
+          ? `${id}-description`
+          : undefined;
+        const errorId = invalid ? `${id}-error` : undefined;
+        const describedBy =
+          [descriptionId, errorId].filter(Boolean).join(" ") || undefined;
+        const label = (
+          <>
+            {element.label}
+            {required && (
+              <span aria-hidden className="text-destructive">
+                *
+              </span>
+            )}
+          </>
+        );
+        const rest = (
+          <>
             {element.description && (
               // A description is Markdown, whose paragraphs and lists cannot sit in FieldDescription's <p>.
-              <Markdown
-                className="text-sm text-muted-foreground"
-                repository={repository}
-              >
-                {element.description}
-              </Markdown>
+              <div id={descriptionId}>
+                <Markdown
+                  className="text-sm text-muted-foreground"
+                  repository={repository}
+                >
+                  {element.description}
+                </Markdown>
+              </div>
             )}
             <IssueFormField
               id={id}
@@ -91,10 +107,34 @@ export function IssueFormFields({
               answer={answers[index]}
               onChange={(answer) => onChange(index, answer)}
               invalid={invalid}
+              describedBy={describedBy}
               disabled={disabled}
               repository={repository}
             />
-            {invalid && <FieldError>This field is required.</FieldError>}
+            {invalid && (
+              <FieldError id={errorId}>This field is required.</FieldError>
+            )}
+          </>
+        );
+        // A group of checkboxes is named by its legend, and is what the submit check focuses when an option it requires is unticked.
+        return element.type === "checkboxes" ? (
+          <FieldSet
+            key={index}
+            id={id}
+            tabIndex={-1}
+            aria-describedby={describedBy}
+            data-invalid={invalid || undefined}
+            className="gap-3 outline-none"
+          >
+            <FieldLegend variant="label" className="mb-0 flex gap-2">
+              {label}
+            </FieldLegend>
+            {rest}
+          </FieldSet>
+        ) : (
+          <Field key={index} data-invalid={invalid || undefined}>
+            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            {rest}
           </Field>
         );
       })}
@@ -108,6 +148,7 @@ function IssueFormField({
   answer,
   onChange,
   invalid,
+  describedBy,
   disabled,
   repository,
 }: {
@@ -116,6 +157,8 @@ function IssueFormField({
   answer: IssueFormAnswer;
   onChange: (answer: IssueFormAnswer) => void;
   invalid: boolean;
+  /** Ids of the field's description and error. */
+  describedBy: string | undefined;
   disabled: boolean;
   repository: { username: string; repo: string };
 }) {
@@ -128,6 +171,8 @@ function IssueFormField({
           onChange={(event) => onChange(event.target.value)}
           placeholder={element.placeholder}
           aria-invalid={invalid}
+          aria-required={element.required}
+          aria-describedby={describedBy}
           disabled={disabled}
         />
       );
@@ -139,6 +184,8 @@ function IssueFormField({
           onChange={(event) => onChange(event.target.value)}
           placeholder={element.placeholder}
           aria-invalid={invalid}
+          aria-required={element.required}
+          aria-describedby={describedBy}
           disabled={disabled}
           rows={6}
           className="font-mono text-xs"
@@ -152,6 +199,8 @@ function IssueFormField({
           rows={6}
           placeholder={element.placeholder}
           invalid={invalid}
+          required={element.required}
+          describedBy={describedBy}
           disabled={disabled}
         />
       );
@@ -162,6 +211,9 @@ function IssueFormField({
           options={element.options}
           value={answer as number[]}
           onChange={onChange}
+          invalid={invalid}
+          required={element.required}
+          describedBy={describedBy}
           disabled={disabled}
         />
       ) : (
@@ -172,7 +224,13 @@ function IssueFormField({
           }
           disabled={disabled}
         >
-          <SelectTrigger id={id} aria-invalid={invalid} className="w-full">
+          <SelectTrigger
+            id={id}
+            aria-invalid={invalid}
+            aria-required={element.required}
+            aria-describedby={describedBy}
+            className="w-full"
+          >
             <SelectValue placeholder="Select an option" />
           </SelectTrigger>
           <SelectContent>
@@ -187,7 +245,7 @@ function IssueFormField({
       );
     case "checkboxes":
       return (
-        <div id={id} className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2">
           {element.options.map((option, position) => (
             <label
               key={option.label}
@@ -203,11 +261,18 @@ function IssueFormField({
                   )
                 }
                 aria-invalid={invalid && option.required}
+                aria-required={option.required}
                 disabled={disabled}
               />
               <span>
-                {option.label}
-                {option.required && <span className="text-destructive">*</span>}
+                <Markdown inline repository={repository}>
+                  {option.label}
+                </Markdown>
+                {option.required && (
+                  <span aria-hidden className="text-destructive">
+                    *
+                  </span>
+                )}
               </span>
             </label>
           ))}
@@ -221,12 +286,18 @@ function IssueFormMultiSelect({
   options,
   value,
   onChange,
+  invalid,
+  required,
+  describedBy,
   disabled,
 }: {
   id: string;
   options: string[];
   value: number[];
   onChange: (answer: number[]) => void;
+  invalid: boolean;
+  required: boolean;
+  describedBy: string | undefined;
   disabled: boolean;
 }) {
   const anchor = useComboboxAnchor();
@@ -254,6 +325,9 @@ function IssueFormMultiSelect({
               ))}
               <ComboboxChipsInput
                 id={id}
+                aria-invalid={invalid}
+                aria-required={required}
+                aria-describedby={describedBy}
                 placeholder={selected.length ? "" : "Select options"}
               />
             </Fragment>

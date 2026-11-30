@@ -18,12 +18,21 @@ export function IssueTemplateChooser({
   username,
   repo,
   chooser,
+  query,
 }: {
   username: string;
   repo: string;
   chooser: Chooser;
+  /** The page's own query, whose prefills carry over to whichever choice is made. */
+  query: URLSearchParams;
 }) {
-  const newIssue = `/${username}/${repo}/issues/new`;
+  const hrefWith = (key: "template" | "blank", value: string) => {
+    const next = new URLSearchParams(query);
+    next.delete("template");
+    next.delete("blank");
+    next.set(key, value);
+    return `/${username}/${repo}/issues/new?${next}`;
+  };
   const rows = [
     ...chooser.templates.map((template) => {
       // A Markdown template describes itself in `about`, a form in `description`.
@@ -37,9 +46,7 @@ export function IssueTemplateChooser({
           </ItemContent>
           <ItemActions>
             <Button size="sm" asChild>
-              <Link
-                href={`${newIssue}?${new URLSearchParams({ template: template.file })}`}
-              >
+              <Link href={hrefWith("template", template.file)}>
                 Get started
               </Link>
             </Button>
@@ -79,7 +86,7 @@ export function IssueTemplateChooser({
         <p className="text-sm text-muted-foreground">
           Don&apos;t see your issue here?{" "}
           <Link
-            href={`${newIssue}?blank=1`}
+            href={hrefWith("blank", "1")}
             className="text-primary hover:underline"
           >
             Open a blank issue.
