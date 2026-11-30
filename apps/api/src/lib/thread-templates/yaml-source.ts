@@ -1,4 +1,12 @@
-import { isMap, isScalar, LineCounter, parseDocument, visit } from 'yaml';
+import {
+  isAlias,
+  isMap,
+  isNode,
+  isScalar,
+  LineCounter,
+  parseDocument,
+  visit,
+} from 'yaml';
 
 /** A problem in a template file, pinned to where it is written. */
 export type TemplateFileError = {
@@ -67,7 +75,7 @@ export function parseYamlSource(path: string, text: string, lineOffset = 0) {
   };
 }
 
-/** An alias that names no anchor, or more aliases than the resource limit allows, only fails when the document is converted; the error is pinned to the alias that does not resolve, or else the first alias. */
+/** An alias that names no anchor, or more aliases than the resource limit allows, only fails when the document is converted; the error is pinned to the first alias that does not resolve, or else the first alias. */
 function convert(
   document: ReturnType<typeof parseDocument>,
   errorAt: (offset: number, message: string) => TemplateFileError,
@@ -75,19 +83,22 @@ function convert(
   try {
     return { value: document.toJS() as unknown, errors: [] };
   } catch (error) {
-    const aliases: { offset: number; resolves: boolean }[] = [];
-    visit(document, {
-      Alias(_, alias) {
-        aliases.push({
-          offset: alias.range![0],
-          resolves: alias.resolve(document) !== undefined,
-        });
-      },
+    // One pass in document order: an alias resolves only to an anchor written before it, and Alias.resolve would walk the whole document again for every alias.
+    const anchors = new Set<string>();
+    let first: number | undefined;
+    let unresolved: number | undefined;
+    visit(document, (_, node) => {
+      if (isAlias(node)) {
+        first ??= node.range![0];
+        if (anchors.has(node.source)) return;
+        unresolved = node.range![0];
+        return visit.BREAK;
+      }
+      if (isNode(node) && node.anchor) anchors.add(node.anchor);
     });
-    const at = aliases.find((alias) => !alias.resolves) ?? aliases[0]!;
     return {
       value: undefined,
-      errors: [errorAt(at.offset, (error as Error).message)],
+      errors: [errorAt(unresolved ?? first!, (error as Error).message)],
     };
   }
 }

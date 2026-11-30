@@ -34,6 +34,12 @@ describe('parseYamlSource', () => {
     });
   });
 
+  it('passes over aliases that resolve to reach the one that does not', () => {
+    expect(
+      parseYamlSource('a.yml', 'a: &x 1\nb: *x\nc: *nope\n'),
+    ).toMatchObject({ value: undefined, errors: [{ line: 3, column: 4 }] });
+  });
+
   it('reports more aliases than the resource limit allows at the first alias', () => {
     const aliases = Array.from({ length: 200 }, () => '*a').join(', ');
     expect(
