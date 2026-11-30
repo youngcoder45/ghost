@@ -31,12 +31,10 @@ describe.skipIf(!hasBackends || !GH_E2E_HOST)('gh CLI', () => {
   let api: ReturnType<(typeof request)['agent']>;
   let token: string;
 
-  const gh = (args: string[], options: { input?: string; cwd?: string } = {}) =>
+  type GhOptions = { input?: string; cwd?: string; terminal?: boolean };
+  const gh = (args: string[], options: GhOptions = {}) =>
     runGh(args, { configDir, token, ...options });
-  const ok = async (
-    args: string[],
-    options: { input?: string; cwd?: string } = {},
-  ) => {
+  const ok = async (args: string[], options: GhOptions = {}) => {
     const result = await gh(args, options);
     expect(result, result.stderr).toMatchObject({ code: 0 });
     return result.stdout;
@@ -313,16 +311,20 @@ describe.skipIf(!hasBackends || !GH_E2E_HOST)('gh CLI', () => {
     rmSync(work, { recursive: true, force: true });
     const repo = `${GH_E2E_HOST}/${username}/templated`;
 
-    const issue = await ok([
-      'issue',
-      'create',
-      '-R',
-      repo,
-      '--title',
-      'From a template',
-      '--template',
-      'Bug report',
-    ]);
+    const issue = await ok(
+      [
+        'issue',
+        'create',
+        '-R',
+        repo,
+        '--title',
+        'From a template',
+        '--editor',
+        '--template',
+        'Bug report',
+      ],
+      { terminal: true },
+    );
     const issueNumber = issue.trim().split('/').at(-1)!;
     expect(
       JSON.parse(
@@ -330,20 +332,24 @@ describe.skipIf(!hasBackends || !GH_E2E_HOST)('gh CLI', () => {
       ).body.trim(),
     ).toBe('Steps to reproduce');
 
-    const pull = await ok([
-      'pr',
-      'create',
-      '-R',
-      repo,
-      '--title',
-      'From a template',
-      '--base',
-      'main',
-      '--head',
-      'change',
-      '--template',
-      'feature.md',
-    ]);
+    const pull = await ok(
+      [
+        'pr',
+        'create',
+        '-R',
+        repo,
+        '--title',
+        'From a template',
+        '--base',
+        'main',
+        '--head',
+        'change',
+        '--editor',
+        '--template',
+        'feature.md',
+      ],
+      { terminal: true },
+    );
     const pullNumber = pull.trim().split('/').at(-1)!;
     expect(
       JSON.parse(
