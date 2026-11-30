@@ -10,7 +10,7 @@ import {
   orNull,
 } from '../../../../lib/github/authorize.js';
 import { CouldNotResolveError } from '../../../../lib/github/github.errors.js';
-import type { Loaders } from '../../../../lib/github/loaders.js';
+import { type Loaders, loadFound } from '../../../../lib/github/loaders.js';
 import { encodeNodeId } from '../../../../lib/github/node-id.js';
 import { issueRefOf } from '../../../../lib/github/node-lookup.js';
 import {
@@ -19,7 +19,6 @@ import {
   toOrganizationNode,
   toRepositoryNode,
   toUserNode,
-  type UserRow,
 } from '../../../../lib/github/nodes.js';
 import { githubOrigins } from '../../../../lib/github/origins.js';
 import { rulesetColumns } from '../../../../lib/rulesets/ruleset-columns.js';
@@ -347,9 +346,7 @@ export class RepositoryNodesService {
     query?: string,
   ) {
     const ids = await this.assignableUserIds(repository.ghostId);
-    const rows = (await loaders.usersById.loadMany(ids)).filter(
-      (row): row is UserRow => !!row && !(row instanceof Error),
-    );
+    const rows = await loadFound(loaders.usersById, ids);
     const matching = query
       ? rows.filter((row) =>
           `${row.username} ${row.name}`

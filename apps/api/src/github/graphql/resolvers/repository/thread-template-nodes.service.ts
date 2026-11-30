@@ -1,12 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import type { Loaders } from '../../../../lib/github/loaders.js';
-import {
-  toLabelNode,
-  toUserNode,
-  type UserRow,
-} from '../../../../lib/github/nodes.js';
+import { type Loaders, loadFound } from '../../../../lib/github/loaders.js';
+import { toLabelNode, toUserNode } from '../../../../lib/github/nodes.js';
 import { githubOrigins } from '../../../../lib/github/origins.js';
 import { IssuesService } from '../../../../resources/issues/issues.service.js';
 import type { GetIssueTemplatesResponseDTO } from '../../../../resources/thread-templates/dto/thread-templates.dto.js';
@@ -124,9 +120,7 @@ export class ThreadTemplateNodesService {
     last?: number,
     after?: string,
   ) {
-    const rows = (
-      await loaders.usersByLogin.loadMany(template.assigneeLogins)
-    ).filter((row): row is UserRow => !!row && !(row instanceof Error));
+    const rows = await loadFound(loaders.usersByLogin, template.assigneeLogins);
     return sliceConnection(
       rows.map((row) => toUserNode(row, githubOrigins(this.config))),
       { first, last, after },

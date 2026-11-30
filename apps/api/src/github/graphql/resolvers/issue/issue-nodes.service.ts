@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 
 import { DATABASE } from '../../../../database/database.module.js';
 import { CouldNotResolveError } from '../../../../lib/github/github.errors.js';
-import type { Loaders } from '../../../../lib/github/loaders.js';
+import { type Loaders, loadFound } from '../../../../lib/github/loaders.js';
 import { pullRequestRowsOf } from '../../../../lib/github/node-lookup.js';
 import {
   toActorNode,
@@ -13,7 +13,6 @@ import {
   toLabelNode,
   toPullRequestNode,
   toUserNode,
-  type UserRow,
 } from '../../../../lib/github/nodes.js';
 import { githubOrigins } from '../../../../lib/github/origins.js';
 import { IssueNotFoundError } from '../../../../lib/issues/issues.errors.js';
@@ -81,9 +80,7 @@ export class IssueNodesService {
     loaders: Loaders,
     first?: number,
   ) {
-    const rows = (
-      await loaders.usersByLogin.loadMany(issue.assigneeLogins)
-    ).filter((row): row is UserRow => !!row && !(row instanceof Error));
+    const rows = await loadFound(loaders.usersByLogin, issue.assigneeLogins);
     return sliceConnection(
       rows.map((row) => toUserNode(row, githubOrigins(this.config))),
       { first },
