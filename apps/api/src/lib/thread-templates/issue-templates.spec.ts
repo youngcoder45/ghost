@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   loadIssueTemplates,
-  parseIssueTemplate,
   parseIssueTemplateConfig,
+  parseMarkdownIssueTemplate,
 } from './issue-templates.js';
 
 const bugReport = [
@@ -25,48 +25,108 @@ const bugReport = [
   '',
 ].join('\n');
 
-describe('parseIssueTemplate', () => {
+const parse = (text: string) =>
+  parseMarkdownIssueTemplate('.github/ISSUE_TEMPLATE/x.md', 'x.md', text);
+
+describe('parseMarkdownIssueTemplate', () => {
   it('reads the front matter and keeps the rest as the body', () => {
-    expect(parseIssueTemplate('bug.md', bugReport)).toEqual({
-      file: 'bug.md',
-      name: 'Bug report',
-      about: 'Something is broken',
-      title: '[Bug] ',
-      labels: ['bug', 'triage'],
-      assignees: ['octocat', 'hubot'],
-      body: '## Steps to reproduce\n',
+    expect(
+      parseMarkdownIssueTemplate(
+        '.github/ISSUE_TEMPLATE/bug.md',
+        'bug.md',
+        bugReport,
+      ),
+    ).toEqual({
+      template: {
+        kind: 'markdown',
+        file: 'bug.md',
+        name: 'Bug report',
+        about: 'Something is broken',
+        title: '[Bug] ',
+        labels: ['bug', 'triage'],
+        assignees: ['octocat', 'hubot'],
+        body: '## Steps to reproduce\n',
+      },
     });
   });
 
   it('takes labels as a YAML list and drops repeats and blanks', () => {
-    const text = '---\nname: Task\nlabels: [chore, chore, "", 3]\n---\nDo it';
-    expect(parseIssueTemplate('task.md', text)).toMatchObject({
-      about: '',
-      title: '',
-      labels: ['chore'],
-      assignees: [],
-      body: 'Do it',
+    expect(
+      parse('---\nname: Task\nlabels: [chore, chore, "", 3]\n---\nDo it'),
+    ).toMatchObject({
+      template: {
+        about: '',
+        title: '',
+        labels: ['chore'],
+        assignees: [],
+        body: 'Do it',
+      },
     });
   });
 
   it('reads CRLF front matter', () => {
-    const text = '---\r\nname: Task\r\n---\r\nBody\r\n';
-    expect(parseIssueTemplate('task.md', text)?.body).toBe('Body\r\n');
+    expect(parse('---\r\nname: Task\r\n---\r\nBody\r\n')).toMatchObject({
+      template: { body: 'Body\r\n' },
+    });
   });
 
   it.each([
-    ['no front matter', '# Just markdown'],
-    ['no name', '---\nabout: Nameless\n---\nBody'],
-    ['a blank name', '---\nname: "  "\n---\nBody'],
-    ['front matter that is not YAML', '---\nname: [unclosed\n---\nBody'],
-    ['front matter that is a list', '---\n- name\n---\nBody'],
-  ])('is null for %s', (_, text) => {
-    expect(parseIssueTemplate('x.md', text)).toBeNull();
+    [
+      'no front matter',
+      '# Just markdown',
+      1,
+      'is not an issue template: it has no front matter',
+    ],
+    ['no name', '---\nabout: Nameless\n---\nBody', 2, 'name is required'],
+    ['a blank name', '---\nname: "  "\n---\nBody', 2, 'name is required'],
+    [
+      'a list for front matter',
+      '---\n- name\n---\nBody',
+      2,
+      'front matter must be a mapping',
+    ],
+    [
+      'a scalar for front matter',
+      '---\njust words\n---\nBody',
+      2,
+      'front matter must be a mapping',
+    ],
+    [
+      'a name that is not a string',
+      '---\nname: [a]\n---\nBody',
+      2,
+      'name must be a string',
+    ],
+    [
+      'front matter that is not YAML',
+      '---\nabout: x\nname: [unclosed\n---\nBody',
+      3,
+      '',
+    ],
+  ])('reports %s on its line', (_, text, line, message) => {
+    expect(parse(text)).toEqual({
+      errors: [
+        expect.objectContaining({
+          path: '.github/ISSUE_TEMPLATE/x.md',
+          line,
+          message: expect.stringContaining(message),
+        }),
+      ],
+    });
+  });
+
+  it('reports CRLF front matter on the right line', () => {
+    expect(parse('---\r\nabout: x\r\nname: [a]\r\n---\r\nBody')).toEqual({
+      errors: [expect.objectContaining({ line: 3, source: 'name: [a]' })],
+    });
   });
 });
 
 describe('parseIssueTemplateConfig', () => {
-  it('reads blank issues and contact links', () => {
+  const config = (text: string) =>
+    parseIssueTemplateConfig('.github/ISSUE_TEMPLATE/config.yml', text);
+
+  it('reads blank issues and contact links, reporting each link it drops', () => {
     const text = [
       'blank_issues_enabled: false',
       'contact_links:',
@@ -82,27 +142,56 @@ describe('parseIssueTemplateConfig', () => {
       '  - name: Plain',
       '    url: http://example.com',
     ].join('\n');
-    expect(parseIssueTemplateConfig(text)).toEqual({
-      blankIssuesEnabled: false,
-      contactLinks: [
-        {
-          name: 'Forum',
-          url: 'https://example.com/forum',
-          about: 'Ask questions here',
-        },
-        { name: 'Plain', url: 'http://example.com', about: '' },
-      ],
-    });
+    const result = config(text);
+    expect(result.blankIssuesEnabled).toBe(false);
+    expect(result.contactLinks).toEqual([
+      {
+        name: 'Forum',
+        url: 'https://example.com/forum',
+        about: 'Ask questions here',
+      },
+      { name: 'Plain', url: 'http://example.com', about: '' },
+    ]);
+    expect(result.errors.map((error) => error.line)).toEqual([7, 9, 10, 11]);
   });
 
-  it('leaves blank issues on unless switched off', () => {
-    expect(parseIssueTemplateConfig('contact_links: nope')).toEqual({
+  it('reports a bad config and still falls back', () => {
+    const result = config(
+      'blank_issues_enabled: "no"\ncontact_links: {}\nextra: 1\n',
+    );
+    expect(result.blankIssuesEnabled).toBe(true);
+    expect(result.contactLinks).toEqual([]);
+    expect(result.errors.map((error) => error.line)).toEqual([1, 2, 3]);
+    expect(result.errors[2].message).toContain('extra');
+  });
+
+  it('reports a dropped contact link on its line', () => {
+    const result = config(
+      'contact_links:\n  - name: Ok\n    url: https://example.com\n  - name: Bad\n    url: javascript:alert(1)\n',
+    );
+    expect(result.contactLinks).toHaveLength(1);
+    expect(result.errors).toEqual([
+      expect.objectContaining({
+        line: 5,
+        message: expect.stringContaining('http'),
+      }),
+    ]);
+  });
+
+  it('reports a file that is not YAML and leaves blank issues on', () => {
+    const result = config('blank_issues_enabled: [\n');
+    expect(result).toMatchObject({
       blankIssuesEnabled: true,
       contactLinks: [],
     });
-    expect(parseIssueTemplateConfig(': : :')).toEqual({
+    expect(result.errors).toHaveLength(1);
+  });
+
+  it('reads an empty file as the defaults', () => {
+    expect(config('')).toEqual({
       blankIssuesEnabled: true,
       contactLinks: [],
+      errors: [],
     });
   });
 });
