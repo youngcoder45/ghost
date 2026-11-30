@@ -123,7 +123,7 @@ export const getServerSession = cache(
   },
 );
 
-/** The signed-in viewer's username, sending anyone signed out to sign in and back to `path`. */
+/** The signed-in viewer's username, sending anyone signed out to sign in and back to `path` with its `query`. */
 export async function requireViewer(path: string, query?: URLSearchParams) {
   const username = (await getServerSession())?.user.username;
   if (!username) {

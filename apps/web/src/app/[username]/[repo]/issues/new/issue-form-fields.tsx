@@ -157,7 +157,6 @@ function IssueFormField({
   answer: IssueFormAnswer;
   onChange: (answer: IssueFormAnswer) => void;
   invalid: boolean;
-  /** Ids of the field's description and error. */
   describedBy: string | undefined;
   disabled: boolean;
   repository: { username: string; repo: string };

@@ -101,7 +101,6 @@ export function MarkdownEditor({
   invalid?: boolean;
   /** Announced as required without the browser's own check, for a form that checks on submit. */
   required?: boolean;
-  /** Ids of the description and error that belong to the text. */
   describedBy?: string;
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);

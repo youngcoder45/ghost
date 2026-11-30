@@ -4,9 +4,8 @@ import { fakeApi } from "@/lib/api/fake-api";
 
 mock.module("next/headers", () => ({ headers: async () => new Headers() }));
 
-const { createServerClient, fetchApi, notFoundIfHidden } = await import(
-  "./server"
-);
+const { createServerClient, fetchApi, notFoundIfHidden, requireViewer } =
+  await import("./server");
 
 describe("notFoundIfHidden", () => {
   it("404s a missing resource, and a private one asked for anonymously", () => {
@@ -23,6 +22,30 @@ describe("notFoundIfHidden", () => {
         notFoundIfHidden(new Response(null, { status })),
       ).not.toThrow();
     }
+  });
+});
+
+describe("requireViewer", () => {
+  const redirectedTo = (query?: URLSearchParams) =>
+    requireViewer("/me/app/issues/new", query).then(
+      () => null,
+      (error: { digest: string }) =>
+        decodeURIComponent(
+          error.digest.split(";")[2]!.split("redirectTo=")[1]!,
+        ),
+    );
+
+  it("sends someone signed out back to the page with its query, empty values included", async () => {
+    expect(
+      await redirectedTo(new URLSearchParams("template=bug.md&title=")),
+    ).toBe("/me/app/issues/new?template=bug.md&title=");
+  });
+
+  it("sends them back to the bare path when there is no query", async () => {
+    expect(await redirectedTo(new URLSearchParams())).toBe(
+      "/me/app/issues/new",
+    );
+    expect(await redirectedTo()).toBe("/me/app/issues/new");
   });
 });
 
