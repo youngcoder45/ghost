@@ -107,6 +107,7 @@ describe.skipIf(!hasBackends)('issue and pull request templates', () => {
       directory: '.github/ISSUE_TEMPLATE',
       templates: [
         {
+          kind: 'markdown',
           file: 'bug.md',
           name: 'Bug report',
           about: 'Something is broken',
