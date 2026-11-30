@@ -134,10 +134,11 @@ export function CreateIssueForm({
                     position === index ? answer : other,
                   ),
                 );
-                // An answered field stops being reported until the next submit checks it again.
+                // An answered field, and the answers' length, stop being reported until the next submit checks them again.
                 setMissing((current) =>
                   current.filter((position) => position !== index),
                 );
+                setTooLong(false);
               }}
               missing={missing}
               disabled={isExecuting}

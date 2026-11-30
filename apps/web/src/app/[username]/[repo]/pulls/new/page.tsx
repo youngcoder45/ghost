@@ -65,8 +65,14 @@ export default async function NewPullRequestPage({
       ? selected.head
       : "";
 
+  // An empty list would let a pull request go out without the template the repository asks for, so a failed read fails the page, whose error page offers a retry.
+  if (!template.data)
+    throw new Error(
+      `Failed to load the pull request templates of ${username}/${repo}`,
+    );
+
   // GitHub's compare links: ?template= picks a directory template, ?title= and ?body= prefill.
-  const templates = template.data ?? { defaultTemplate: null, templates: [] };
+  const templates = template.data;
   const initial = initialPullRequestBody(templates, {
     template: typeof selected.template === "string" ? selected.template : null,
     body: typeof selected.body === "string" ? selected.body : null,
