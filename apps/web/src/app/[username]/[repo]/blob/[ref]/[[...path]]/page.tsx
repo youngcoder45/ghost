@@ -20,6 +20,7 @@ import {
   resolveRevisionPath,
 } from "@/lib/api/server";
 import { CODEOWNERS_PATHS } from "@/lib/codeowners";
+import { isIssueTemplatePath } from "@/lib/thread-templates";
 import { highlightLines } from "@/lib/highlight";
 import { ogUrl } from "@/lib/og-url";
 import { cn, formatBytes, MARKDOWN_FILE } from "@/lib/utils";
@@ -72,7 +73,7 @@ export default async function RepositoryBlobPage({
 
   const client = await createServerClient();
 
-  const [blob, owners, codeowners] = await Promise.all([
+  const [blob, owners, codeowners, templates] = await Promise.all([
     client.GET("/api/repositories/{username}/{slug}/blob", {
       params: {
         path: { username, slug: repo },
@@ -85,6 +86,17 @@ export default async function RepositoryBlobPage({
           params: { path: { username, slug: repo }, query: { ref: revision } },
         })
       : null,
+    isIssueTemplatePath(filePath)
+      ? client.GET(
+          "/api/repositories/{username}/{slug}/thread-templates/errors",
+          {
+            params: {
+              path: { username, slug: repo },
+              query: { ref: revision },
+            },
+          },
+        )
+      : null,
   ]);
 
   notFoundIfHidden(blob.response);
@@ -92,7 +104,7 @@ export default async function RepositoryBlobPage({
 
   const base = `/${username}/${repo}`;
   const filename = segments.at(-1) ?? "";
-  const rawUrl = `/${username}/${repo}/raw/${encodeURIComponent(revision)}/${segments
+  const rawUrl = `${base}/raw/${encodeURIComponent(revision)}/${segments
     .map(encodeURIComponent)
     .join("/")}`;
 
@@ -103,10 +115,14 @@ export default async function RepositoryBlobPage({
       ? content.replace(/\n$/, "")
       : null;
 
-  // Only the file in effect is checked; another candidate is ignored whole.
+  // Only the file in effect is checked; another candidate is ignored whole. Template errors come for the whole directory, so this file's are picked out.
   const activeCodeowners = codeowners?.data?.path;
   const errors =
-    activeCodeowners === filePath ? (codeowners?.data?.errors ?? []) : [];
+    activeCodeowners === filePath
+      ? (codeowners?.data?.errors ?? [])
+      : (templates?.data?.errors ?? []).filter(
+          (error) => error.path === filePath,
+        );
   const lineErrors = Map.groupBy(errors, ({ line }) => line);
 
   const markdown = text !== null && MARKDOWN_FILE.test(filename);
@@ -173,8 +189,8 @@ export default async function RepositoryBlobPage({
         <Alert variant="destructive" className="rounded-none border-0 border-b">
           <TriangleAlert />
           <AlertTitle>
-            This CODEOWNERS file contains {errors.length}{" "}
-            {errors.length === 1 ? "error" : "errors"}
+            This {codeowners ? "CODEOWNERS file" : "template"} contains{" "}
+            {errors.length} {errors.length === 1 ? "error" : "errors"}
           </AlertTitle>
         </Alert>
       )}
@@ -244,5 +260,3 @@ export default async function RepositoryBlobPage({
     </div>
   );
 }
-
-// served from the raw route, so nothing here is capped by the inline size limit
