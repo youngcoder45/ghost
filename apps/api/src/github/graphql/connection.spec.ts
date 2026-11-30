@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sliceConnection } from './connection.js';
+import { keysetPageInfo, sliceConnection } from './connection.js';
 
 describe('sliceConnection', () => {
   const items = ['a', 'b', 'c', 'd', 'e'];
@@ -67,5 +67,19 @@ describe('sliceConnection', () => {
     ).toEqual(['a', 'b']);
     expect(sliceConnection(items, { first: -1 }).nodes).toEqual([]);
     expect(sliceConnection(items, { last: -1 }).nodes).toEqual([]);
+  });
+});
+
+describe('keysetPageInfo', () => {
+  it('has a previous page only after a cursor, and ends where the page says', () => {
+    expect(keysetPageInfo({ hasMore: true, nextCursor: 'n' }, null)).toEqual({
+      hasNextPage: true,
+      hasPreviousPage: false,
+      startCursor: null,
+      endCursor: 'n',
+    });
+    expect(
+      keysetPageInfo({ hasMore: false, nextCursor: null }, 'c'),
+    ).toMatchObject({ hasNextPage: false, hasPreviousPage: true });
   });
 });

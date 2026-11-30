@@ -16,7 +16,7 @@ import {
   IssuesService,
 } from '../../../../resources/issues/issues.service.js';
 import type { GithubViewer } from '../../../auth/github-request.js';
-import { issueCursor } from '../../connection.js';
+import { issueCursor, keysetPageInfo } from '../../connection.js';
 import { SearchType } from '../../enums.js';
 import type { RepositoryNode } from '../../types/repository.type.js';
 import { IssueNodesService } from '../issue/issue-nodes.service.js';
@@ -75,12 +75,7 @@ export class GithubSearchService {
         node,
         cursor: issueCursor(found.issues[index]!, 'created'),
       })),
-      pageInfo: {
-        hasNextPage: found.hasMore,
-        hasPreviousPage: !!after,
-        startCursor: null,
-        endCursor: found.nextCursor,
-      },
+      pageInfo: keysetPageInfo(found, after),
     };
   }
 

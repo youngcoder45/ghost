@@ -36,7 +36,11 @@ import { ownerNameOf } from '../../../../lib/repositories/access/repository-acce
 import { IssuesService } from '../../../../resources/issues/issues.service.js';
 import { RepositoryAccessService } from '../../../../services/git/repository-access/repository-access.service.js';
 import type { GithubViewer } from '../../../auth/github-request.js';
-import { issueCursor, sliceConnection } from '../../connection.js';
+import {
+  issueCursor,
+  keysetPageInfo,
+  sliceConnection,
+} from '../../connection.js';
 import {
   IssueOrderField,
   IssueState,
@@ -411,12 +415,7 @@ export class RepositoryNodesService {
           : state === 'closed'
             ? page.closedCount
             : page.total,
-      pageInfo: {
-        hasNextPage: page.hasMore,
-        hasPreviousPage: !!after,
-        startCursor: null,
-        endCursor: page.nextCursor,
-      },
+      pageInfo: keysetPageInfo(page, after),
     };
   }
 
@@ -425,12 +424,9 @@ export class RepositoryNodesService {
     number: number,
     viewer: GithubViewer | null,
   ) {
-    const found = await this.issueNodes
-      .fromRepository(repository, number, viewer)
-      .catch((error: unknown) => {
-        if (error instanceof CouldNotResolveError) return null;
-        throw error;
-      });
+    const found = await orNull(
+      this.issueNodes.fromRepository(repository, number, viewer),
+    );
     if (!found || found instanceof PullRequestNode)
       throw new CouldNotResolveError(
         `Could not resolve to an Issue with the number of ${number}.`,
@@ -484,12 +480,7 @@ export class RepositoryNodesService {
         cursor: issueCursor(page.issues[index]!, sort),
       })),
       totalCount: page.total,
-      pageInfo: {
-        hasNextPage: page.hasMore,
-        hasPreviousPage: !!after,
-        startCursor: null,
-        endCursor: page.nextCursor,
-      },
+      pageInfo: keysetPageInfo(page, after),
     };
   }
 
