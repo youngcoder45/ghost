@@ -2,11 +2,13 @@ import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import type { IssueFormElement } from "@/types/issue";
+import type { IssueFormElement, IssueTemplate } from "@/types/issue";
 import {
   type IssueFormAnswer,
+  type IssuePrefill,
   initialAnswers,
   issueFormBody,
+  mergePrefill,
   missingRequired,
 } from "./issue-forms";
 
@@ -227,5 +229,86 @@ describe("missingRequired", () => {
 
   it("counts blank text as missing", () => {
     expect(missingRequired([body[1]], ["   "])).toEqual([0]);
+  });
+});
+
+describe("mergePrefill", () => {
+  const markdownTemplate: IssueTemplate = {
+    kind: "markdown",
+    file: "bug.md",
+    name: "Bug",
+    about: "",
+    title: "[Bug] ",
+    labels: ["bug"],
+    assignees: ["octocat"],
+    body: "Steps",
+  };
+  const formTemplate: IssueTemplate = {
+    kind: "form",
+    file: "bug.yml",
+    name: "Bug",
+    description: "Report",
+    title: "",
+    labels: [],
+    assignees: [],
+    body: [],
+  };
+  const emptyPrefill: IssuePrefill = {
+    title: null,
+    body: null,
+    labels: [],
+    assignees: [],
+  };
+  const labels = [{ name: "bug" }, { name: "docs" }];
+
+  it("adds the link's labels and assignees to the template's, keeping only labels the repository has", () => {
+    expect(
+      mergePrefill(
+        markdownTemplate,
+        {
+          title: "Crash",
+          body: null,
+          labels: ["BUG", "docs", "nope"],
+          assignees: ["OctoCat", "hubot"],
+        },
+        labels,
+      ),
+    ).toEqual({
+      title: "Crash",
+      body: "Steps",
+      labels: ["bug", "docs"],
+      assignees: ["octocat", "hubot"],
+    });
+  });
+
+  it("starts from the template's title when the link gives none", () => {
+    expect(mergePrefill(markdownTemplate, emptyPrefill, labels).title).toBe(
+      "[Bug] ",
+    );
+  });
+
+  it("takes the link's body over a Markdown template's", () => {
+    expect(
+      mergePrefill(markdownTemplate, { ...emptyPrefill, body: "Mine" }, labels)
+        .body,
+    ).toBe("Mine");
+  });
+
+  it("never gives a form a body", () => {
+    expect(
+      mergePrefill(formTemplate, { ...emptyPrefill, body: "ignored" }, labels)
+        .body,
+    ).toBe("");
+  });
+
+  it("gives a blank issue the link's body", () => {
+    expect(
+      mergePrefill(null, { ...emptyPrefill, body: "From link" }, labels),
+    ).toEqual({
+      title: "",
+      body: "From link",
+      labels: [],
+      assignees: [],
+    });
   });
 });

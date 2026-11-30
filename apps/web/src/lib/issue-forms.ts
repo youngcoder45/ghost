@@ -1,4 +1,4 @@
-import type { IssueFormElement } from "@/types/issue";
+import type { IssueFormElement, IssueTemplate } from "@/types/issue";
 
 /** An answer by element position: text for input and textarea, chosen option indexes for a dropdown, ticks for checkboxes; markdown holds null. */
 export type IssueFormAnswer = string | number[] | boolean[] | null;
@@ -93,4 +93,40 @@ export function issueFormBody(
       }
     })
     .join("\n\n");
+}
+
+/** What a new issue link prefills: `?title=`, `?body=`, and comma-separated `?labels=` and `?assignees=`, the logins already checked to exist. */
+export type IssuePrefill = {
+  title: string | null;
+  body: string | null;
+  labels: string[];
+  assignees: string[];
+};
+
+/** The template's title, body, labels and assignees with the link's laid over them. A label the repository lacks is dropped, since opening the issue would fail on it. */
+export function mergePrefill(
+  template: IssueTemplate | null,
+  prefill: IssuePrefill,
+  repositoryLabels: { name: string }[],
+) {
+  const labelByName = new Map(
+    repositoryLabels.map((label) => [label.name.toLowerCase(), label.name]),
+  );
+  // The first spelling of a name wins, so the template's own spelling beats a link's.
+  const unique = (names: string[]) =>
+    names.filter(
+      (name, index) =>
+        names.findIndex(
+          (other) => other.toLowerCase() === name.toLowerCase(),
+        ) === index,
+    );
+  return {
+    title: prefill.title ?? template?.title ?? "",
+    body:
+      template?.kind === "form" ? "" : (prefill.body ?? template?.body ?? ""),
+    labels: unique([...(template?.labels ?? []), ...prefill.labels]).flatMap(
+      (name) => labelByName.get(name.toLowerCase()) ?? [],
+    ),
+    assignees: unique([...(template?.assignees ?? []), ...prefill.assignees]),
+  };
 }
