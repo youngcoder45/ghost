@@ -1,4 +1,4 @@
-import { LineCounter, parseDocument } from 'yaml';
+import { isMap, isScalar, LineCounter, parseDocument } from 'yaml';
 
 /** A problem in a template file, pinned to where it is written. */
 export type TemplateFileError = {
@@ -35,8 +35,23 @@ export function parseYamlSource(path: string, text: string, lineOffset = 0) {
   return {
     value: errors.length > 0 ? undefined : (document.toJS() as unknown),
     errors,
-    /** An error at the node `keyPath` names, or at its nearest ancestor that exists. */
-    at(keyPath: (string | number)[], message: string): TemplateFileError {
+    /** An error at the value `keyPath` names, or with `on: 'key'` at its key, falling back to its nearest ancestor that exists. */
+    at(
+      keyPath: (string | number)[],
+      message: string,
+      on: 'value' | 'key' = 'value',
+    ): TemplateFileError {
+      const parent =
+        keyPath.length > 1
+          ? document.getIn(keyPath.slice(0, -1), true)
+          : document.contents;
+      const key =
+        on === 'key' && isMap(parent)
+          ? parent.items.find(
+              (pair) => isScalar(pair.key) && pair.key.value === keyPath.at(-1),
+            )?.key
+          : undefined;
+      if (isScalar(key) && key.range) return errorAt(key.range[0], message);
       for (let depth = keyPath.length; depth > 0; depth--) {
         const node: unknown = document.getIn(keyPath.slice(0, depth), true);
         const range = (node as { range?: [number, number, number] } | undefined)

@@ -41,6 +41,21 @@ describe('parseYamlSource', () => {
     expect(at([], 'root')).toMatchObject({ line: 1, column: 1 });
   });
 
+  it('locates a key itself when asked', () => {
+    const { at } = parseYamlSource(
+      'a.yml',
+      'name: x\nbody:\n  - colour: red\n',
+    );
+    expect(at(['body', 0, 'colour'], 'unknown', 'key')).toMatchObject({
+      line: 3,
+      column: 5,
+    });
+    expect(at(['body', 0, 'shade'], 'missing', 'key')).toMatchObject({
+      line: 3,
+      column: 5,
+    });
+  });
+
   it('shifts lines by the offset and strips CR', () => {
     const { at } = parseYamlSource('a.md', 'name: x\r\nabout: y\r\n', 1);
     expect(at(['about'], 'm')).toMatchObject({ line: 3, source: 'about: y' });
