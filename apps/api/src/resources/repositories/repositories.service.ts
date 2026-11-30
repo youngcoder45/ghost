@@ -72,10 +72,9 @@ import {
 } from '../../lib/git/tree/list-tree.js';
 import {
   FALLBACK_REF,
-  isBranch,
   resolveCommit,
   resolveDefaultRef,
-  resolveRevision,
+  resolveRequestedRef,
   toBranchRef,
 } from '../../lib/git/tree/resolve-ref.js';
 import { rootCommit } from '../../lib/git/tree/root-commit.js';
@@ -2075,9 +2074,12 @@ export class RepositoriesService {
     });
 
     return {
-      tags: page.map(({ tagSha, taggerEmail: _, ...tag }) => ({
-        ...tag,
-        verification: (tagSha && verdicts.get(tagSha)) || null,
+      tags: page.map((tag) => ({
+        name: tag.name,
+        sha: tag.sha,
+        message: tag.message,
+        createdAt: tag.createdAt,
+        verification: (tag.tagSha && verdicts.get(tag.tagSha)) || null,
       })),
       nextCursor: hasMore ? (page.at(-1)?.name ?? null) : null,
     };
@@ -2388,30 +2390,11 @@ export class RepositoriesService {
       };
     }
 
-    // Pages almost always name a branch; one exact lookup settles that without listing every branch and tag.
-    const branch = name.replace(/^refs\/heads\//, '');
-    if (await isBranch(directory, branch)) {
-      return {
-        repository,
-        directory,
-        detached: false,
-        ref: `refs/heads/${branch}`,
-      };
-    }
-
-    const [branches, tags] = await Promise.all([
-      listBranches(directory),
-      listTags(directory),
-    ]);
-    const resolved = await resolveRevision({
-      gitDir: directory,
-      branches,
-      tags,
-      requested: name,
-    });
-    if (resolved) return { repository, directory, ...resolved };
-
-    throw new BranchNotFoundError(name);
+    return {
+      repository,
+      directory,
+      ...(await resolveRequestedRef({ gitDir: directory, requested: name })),
+    };
   }
 }
 

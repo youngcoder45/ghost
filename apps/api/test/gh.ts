@@ -33,7 +33,10 @@ export function tlsFiles() {
   };
 }
 
-/** Runs gh against the e2e host with its own config dir. Async because the server runs in this process. */
+// gh honours some flags, such as `--template`, only when it can prompt; this gives it a terminal, whose output carries stderr too.
+const inTerminal = path.resolve(import.meta.dirname, 'in-terminal.py');
+
+/** Runs gh against the e2e host with its own config dir. Async because the server runs in this process. With `terminal`, gh runs on one and its editor keeps what gh writes in it. */
 export function runGh(
   args: string[],
   {
@@ -41,10 +44,23 @@ export function runGh(
     token,
     input,
     cwd,
-  }: { configDir: string; token?: string; input?: string; cwd?: string },
+    terminal,
+  }: {
+    configDir: string;
+    token?: string;
+    input?: string;
+    cwd?: string;
+    terminal?: boolean;
+  },
 ) {
   const stopCapturing = capturing(args);
-  const child = spawn('gh', args, { env: ghEnv(configDir, token), cwd });
+  const { GH_PROMPT_DISABLED, ...env } = ghEnv(configDir, token);
+  const child = terminal
+    ? spawn('python3', [inTerminal, 'gh', ...args], {
+        env: { ...env, GH_EDITOR: 'true' },
+        cwd,
+      })
+    : spawn('gh', args, { env: { ...env, GH_PROMPT_DISABLED }, cwd });
   child.on('close', stopCapturing);
   if (input !== undefined) child.stdin.end(input);
   else child.stdin.end();

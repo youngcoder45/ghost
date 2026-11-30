@@ -1,5 +1,5 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -83,6 +83,113 @@ describe.skipIf(!hasBackends)('GitHub GraphQL', () => {
   afterAll(async () => {
     await app?.close();
     if (work) rmSync(work, { recursive: true, force: true });
+  });
+
+  it('answers the issue and pull request templates gh asks for', async () => {
+    const api = request(app.getHttpServer());
+    await api
+      .post('/api/repositories')
+      .set('cookie', owner.cookie)
+      .send({ name: 'templated', visibility: 'public' })
+      .expect(201);
+    await api
+      .post(`/api/repositories/${username}/templated/labels`)
+      .set('cookie', owner.cookie)
+      .send({ name: 'Bug', color: 'd73a4a' })
+      .expect(201);
+    const repo = mkdtempSync(path.join(tmpdir(), 'ghost-e2e-ghgql-templates-'));
+    const files: Record<string, string> = {
+      '.github/ISSUE_TEMPLATE/bug.md': `---\nname: Bug report\nabout: Something is broken\ntitle: "[Bug] "\nlabels: [bug, nope]\nassignees: [${username}, nobody${Date.now()}]\n---\nSteps\n`,
+      '.github/ISSUE_TEMPLATE/feature.yml':
+        'name: Feature\ndescription: Ask\nbody:\n  - type: input\n    attributes:\n      label: Idea\n',
+      '.github/ISSUE_TEMPLATE/config.yml':
+        'blank_issues_enabled: false\ncontact_links:\n  - name: Forum\n    url: https://example.com/forum\n    about: Questions\n',
+      '.github/PULL_REQUEST_TEMPLATE.md': '## What changed\n',
+      '.github/PULL_REQUEST_TEMPLATE/fix.md': '## The bug\n',
+      '.github/PULL_REQUEST_TEMPLATE/feature.md': '## The feature\n',
+    };
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(path.join(repo, path.dirname(file)), { recursive: true });
+      writeFileSync(path.join(repo, file), text);
+    }
+    const git = (...args: string[]) =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=E2E', '-c', 'user.email=e2e@example.com', ...args],
+        { cwd: repo },
+      );
+    git('init', '-q', '-b', 'main');
+    git('add', '.');
+    git('commit', '-q', '-m', 'templates');
+    await promisify(execFile)(
+      'git',
+      [
+        'push',
+        '-q',
+        `${origin.replace('://', `://${username}:${owner.key}@`)}/${username}/templated.git`,
+        'main',
+      ],
+      { cwd: repo, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } },
+    );
+    rmSync(repo, { recursive: true, force: true });
+
+    const { body } = await graphql(
+      `query ($owner: String!) {
+        repository(owner: $owner, name: "templated") {
+          issueTemplates {
+            name about title body filename
+            labels(first: 10) { nodes { name } }
+            assignees(first: 10) { nodes { login } }
+          }
+          pullRequestTemplates { filename body repository { name } }
+          contactLinks { name about url }
+          isBlankIssuesEnabled
+        }
+      }`,
+      { owner: username },
+    ).expect(200);
+    expect(body).toEqual({
+      data: {
+        repository: {
+          issueTemplates: [
+            {
+              name: 'Bug report',
+              about: 'Something is broken',
+              title: '[Bug] ',
+              body: 'Steps\n',
+              filename: 'bug.md',
+              labels: { nodes: [{ name: 'Bug' }] },
+              assignees: { nodes: [{ login: username }] },
+            },
+          ],
+          pullRequestTemplates: [
+            {
+              filename: 'PULL_REQUEST_TEMPLATE.md',
+              body: '## What changed\n',
+              repository: { name: 'templated' },
+            },
+            {
+              filename: 'feature.md',
+              body: '## The feature\n',
+              repository: { name: 'templated' },
+            },
+            {
+              filename: 'fix.md',
+              body: '## The bug\n',
+              repository: { name: 'templated' },
+            },
+          ],
+          contactLinks: [
+            {
+              name: 'Forum',
+              about: 'Questions',
+              url: 'https://example.com/forum',
+            },
+          ],
+          isBlankIssuesEnabled: false,
+        },
+      },
+    });
   });
 
   it('answers a query at /api/graphql', async () => {

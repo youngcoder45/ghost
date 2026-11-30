@@ -113,6 +113,19 @@ export function sliceConnection<T>(
   };
 }
 
+/** A keyset page's PageInfo: keyset pages only run forward, so a page has one before it exactly when it starts after a cursor. */
+export function keysetPageInfo(
+  { hasMore, nextCursor }: { hasMore: boolean; nextCursor: string | null },
+  after: string | null | undefined,
+): PageInfo {
+  return {
+    hasNextPage: hasMore,
+    hasPreviousPage: !!after,
+    startCursor: null,
+    endCursor: nextCursor,
+  };
+}
+
 /** The cursor that resumes an issue list after this issue, as IssuesService.getIssues pages it by `sort`. */
 export function issueCursor(
   issue: { id: string; createdAt: string; updatedAt: string },

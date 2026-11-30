@@ -154,4 +154,16 @@ describe("Markdown", () => {
     expect(html).not.toContain("issues/4");
     expect(render("see #1")).not.toContain("href");
   });
+
+  it("renders inline text without a paragraph, inside a span, for use in a label", () => {
+    expect(
+      renderToStaticMarkup(
+        <Markdown inline repository={REPOSITORY}>
+          {"I agree to the [Code of Conduct](https://example.com/coc) *now*"}
+        </Markdown>,
+      ),
+    ).toBe(
+      '<span class="markdown">I agree to the <a href="https://example.com/coc">Code of Conduct</a> <em>now</em></span>',
+    );
+  });
 });

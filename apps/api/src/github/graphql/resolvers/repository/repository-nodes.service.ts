@@ -10,7 +10,7 @@ import {
   orNull,
 } from '../../../../lib/github/authorize.js';
 import { CouldNotResolveError } from '../../../../lib/github/github.errors.js';
-import type { Loaders } from '../../../../lib/github/loaders.js';
+import { type Loaders, loadFound } from '../../../../lib/github/loaders.js';
 import { encodeNodeId } from '../../../../lib/github/node-id.js';
 import { issueRefOf } from '../../../../lib/github/node-lookup.js';
 import {
@@ -19,7 +19,6 @@ import {
   toOrganizationNode,
   toRepositoryNode,
   toUserNode,
-  type UserRow,
 } from '../../../../lib/github/nodes.js';
 import { githubOrigins } from '../../../../lib/github/origins.js';
 import { rulesetColumns } from '../../../../lib/rulesets/ruleset-columns.js';
@@ -37,7 +36,11 @@ import { ownerNameOf } from '../../../../lib/repositories/access/repository-acce
 import { IssuesService } from '../../../../resources/issues/issues.service.js';
 import { RepositoryAccessService } from '../../../../services/git/repository-access/repository-access.service.js';
 import type { GithubViewer } from '../../../auth/github-request.js';
-import { issueCursor, sliceConnection } from '../../connection.js';
+import {
+  issueCursor,
+  keysetPageInfo,
+  sliceConnection,
+} from '../../connection.js';
 import {
   IssueOrderField,
   IssueState,
@@ -347,9 +350,7 @@ export class RepositoryNodesService {
     query?: string,
   ) {
     const ids = await this.assignableUserIds(repository.ghostId);
-    const rows = (await loaders.usersById.loadMany(ids)).filter(
-      (row): row is UserRow => !!row && !(row instanceof Error),
-    );
+    const rows = await loadFound(loaders.usersById, ids);
     const matching = query
       ? rows.filter((row) =>
           `${row.username} ${row.name}`
@@ -414,12 +415,7 @@ export class RepositoryNodesService {
           : state === 'closed'
             ? page.closedCount
             : page.total,
-      pageInfo: {
-        hasNextPage: page.hasMore,
-        hasPreviousPage: !!after,
-        startCursor: null,
-        endCursor: page.nextCursor,
-      },
+      pageInfo: keysetPageInfo(page, after),
     };
   }
 
@@ -428,12 +424,9 @@ export class RepositoryNodesService {
     number: number,
     viewer: GithubViewer | null,
   ) {
-    const found = await this.issueNodes
-      .fromRepository(repository, number, viewer)
-      .catch((error: unknown) => {
-        if (error instanceof CouldNotResolveError) return null;
-        throw error;
-      });
+    const found = await orNull(
+      this.issueNodes.fromRepository(repository, number, viewer),
+    );
     if (!found || found instanceof PullRequestNode)
       throw new CouldNotResolveError(
         `Could not resolve to an Issue with the number of ${number}.`,
@@ -487,12 +480,7 @@ export class RepositoryNodesService {
         cursor: issueCursor(page.issues[index]!, sort),
       })),
       totalCount: page.total,
-      pageInfo: {
-        hasNextPage: page.hasMore,
-        hasPreviousPage: !!after,
-        startCursor: null,
-        endCursor: page.nextCursor,
-      },
+      pageInfo: keysetPageInfo(page, after),
     };
   }
 

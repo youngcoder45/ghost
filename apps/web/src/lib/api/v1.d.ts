@@ -2271,6 +2271,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/repositories/{username}/{slug}/issue-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the issue templates
+         * @description The Markdown templates in `.ghost/ISSUE_TEMPLATE` or else `.github/ISSUE_TEMPLATE` on the default branch, with the blank issue and contact link settings of the `config.yml` beside them.
+         */
+        get: operations["ThreadTemplatesController_getIssueTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/repositories/{username}/{slug}/thread-templates/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check the issue templates
+         * @description Every problem in the issue template directory in effect at a ref: Markdown templates without front matter or a name, issue forms that break GitHub's syntax, and config.yml keys that are wrong. Each is pinned to its line.
+         */
+        get: operations["ThreadTemplatesController_getThreadTemplateErrors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/repositories/{username}/{slug}/pull-request-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the pull request templates
+         * @description The default `PULL_REQUEST_TEMPLATE.md` on the default branch and the files of a `PULL_REQUEST_TEMPLATE/` directory, each looked for in `.ghost/`, `.github/`, the root and `docs/`, in that order.
+         */
+        get: operations["ThreadTemplatesController_getPullRequestTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports/github": {
         parameters: {
             query?: never;
@@ -7047,6 +7107,229 @@ export interface components {
         };
         SuggestedIssuesResponseDTO: {
             issues: components["schemas"]["SuggestedIssueDTO"][];
+        };
+        MarkdownIssueTemplateDTO: {
+            /** @enum {string} */
+            kind: "markdown";
+            /**
+             * @description File name within the template directory, the value `?template=` names it by on the new issue page.
+             * @example bug_report.md
+             */
+            file: string;
+            /** @example Bug report */
+            name: string;
+            /**
+             * @description Empty when the template does not describe itself.
+             * @example Something does not work as documented
+             */
+            about: string;
+            /**
+             * @description Title the new issue starts with; empty for none.
+             * @example [Bug]
+             */
+            title: string;
+            /**
+             * @description Labels the new issue starts with, leaving out names the repository has no label for.
+             * @example [
+             *       "bug"
+             *     ]
+             */
+            labels: string[];
+            /**
+             * @description Users the new issue starts assigned to, leaving out logins no account has.
+             * @example [
+             *       "octocat"
+             *     ]
+             */
+            assignees: string[];
+            /** @description Markdown the description starts with, after the front matter. */
+            body: string;
+        };
+        IssueFormMarkdownDTO: {
+            /** @enum {string} */
+            type: "markdown";
+            /** @description Markdown shown on the form and left out of the issue. */
+            value: string;
+        };
+        IssueFormInputDTO: {
+            /**
+             * @description Names the field in `?<id>=` prefill links; null when the form gives it none.
+             * @example version
+             */
+            id: string | null;
+            /**
+             * @description Heads the answer in the issue body.
+             * @example Version
+             */
+            label: string;
+            /** @description Markdown shown under the label; empty for none. */
+            description: string;
+            /** @enum {string} */
+            type: "input";
+            placeholder: string;
+            /** @description Text the field starts with. */
+            value: string;
+            required: boolean;
+        };
+        IssueFormTextareaDTO: {
+            /**
+             * @description Names the field in `?<id>=` prefill links; null when the form gives it none.
+             * @example version
+             */
+            id: string | null;
+            /**
+             * @description Heads the answer in the issue body.
+             * @example Version
+             */
+            label: string;
+            /** @description Markdown shown under the label; empty for none. */
+            description: string;
+            /** @enum {string} */
+            type: "textarea";
+            placeholder: string;
+            /** @description Text the field starts with. */
+            value: string;
+            /**
+             * @description Language the answer is fenced as code in; null for Markdown.
+             * @example shell
+             */
+            render: string | null;
+            required: boolean;
+        };
+        IssueFormDropdownDTO: {
+            /**
+             * @description Names the field in `?<id>=` prefill links; null when the form gives it none.
+             * @example version
+             */
+            id: string | null;
+            /**
+             * @description Heads the answer in the issue body.
+             * @example Version
+             */
+            label: string;
+            /** @description Markdown shown under the label; empty for none. */
+            description: string;
+            /** @enum {string} */
+            type: "dropdown";
+            /**
+             * @example [
+             *       "Firefox",
+             *       "Chrome"
+             *     ]
+             */
+            options: string[];
+            /** @description Whether several options may be chosen. */
+            multiple: boolean;
+            /** @description Index of the option chosen to start with; null for none. */
+            default: number | null;
+            required: boolean;
+        };
+        IssueFormCheckboxOptionDTO: {
+            /** @example I agree to follow the Code of Conduct */
+            label: string;
+            /** @description Whether the box must be ticked before the issue is opened. */
+            required: boolean;
+        };
+        IssueFormCheckboxesDTO: {
+            /**
+             * @description Names the field in `?<id>=` prefill links; null when the form gives it none.
+             * @example version
+             */
+            id: string | null;
+            /**
+             * @description Heads the answer in the issue body.
+             * @example Version
+             */
+            label: string;
+            /** @description Markdown shown under the label; empty for none. */
+            description: string;
+            /** @enum {string} */
+            type: "checkboxes";
+            options: components["schemas"]["IssueFormCheckboxOptionDTO"][];
+        };
+        IssueFormDTO: {
+            /** @enum {string} */
+            kind: "form";
+            /**
+             * @description File name within the template directory, the value `?template=` names it by on the new issue page.
+             * @example bug_report.yml
+             */
+            file: string;
+            /** @example Bug report */
+            name: string;
+            /** @example File a bug report */
+            description: string;
+            /** @description Title the new issue starts with; empty for none. */
+            title: string;
+            /** @description Labels the new issue starts with, leaving out names the repository has no label for. */
+            labels: string[];
+            /** @description Users the new issue starts assigned to, leaving out logins no account has. */
+            assignees: string[];
+            /** @description The form, in file order. */
+            body: (components["schemas"]["IssueFormMarkdownDTO"] | components["schemas"]["IssueFormInputDTO"] | components["schemas"]["IssueFormTextareaDTO"] | components["schemas"]["IssueFormDropdownDTO"] | components["schemas"]["IssueFormCheckboxesDTO"])[];
+        };
+        IssueContactLinkDTO: {
+            /** @example Ask a question */
+            name: string;
+            /**
+             * @description Always an http or https URL.
+             * @example https://example.com/discussions
+             */
+            url: string;
+            /** @example Questions are answered in the forum, not the issue tracker. */
+            about: string;
+        };
+        GetIssueTemplatesResponseDTO: {
+            /**
+             * @description The template directory in effect on the default branch, or null when there is none.
+             * @example .github/ISSUE_TEMPLATE
+             */
+            directory: string | null;
+            /** @description Markdown templates and issue forms that are valid, sorted by file name. A broken file is left out and reported by the template errors endpoint. */
+            templates: (components["schemas"]["MarkdownIssueTemplateDTO"] | components["schemas"]["IssueFormDTO"])[];
+            /**
+             * @description False when `config.yml` sets `blank_issues_enabled: false`.
+             * @example true
+             */
+            blankIssuesEnabled: boolean;
+            /** @description The valid `contact_links` of `config.yml`. */
+            contactLinks: components["schemas"]["IssueContactLinkDTO"][];
+        };
+        TemplateFileErrorDTO: {
+            /** @example .github/ISSUE_TEMPLATE/bug.yml */
+            path: string;
+            /** @example 4 */
+            line: number;
+            /** @example 5 */
+            column: number;
+            /** @example type must be one of markdown, input, textarea, dropdown, checkboxes */
+            message: string;
+            /**
+             * @description The whole line as written.
+             * @example - type: slider
+             */
+            source: string;
+        };
+        GetThreadTemplateErrorsResponseDTO: {
+            /** @description Every problem in the template files that count at the ref, by path, then line. */
+            errors: components["schemas"]["TemplateFileErrorDTO"][];
+        };
+        PullRequestTemplateDTO: {
+            /**
+             * @description The file's name, the value `?template=` names a directory template by on the new pull request page.
+             * @example feature.md
+             */
+            filename: string;
+            /** @example .github/PULL_REQUEST_TEMPLATE/feature.md */
+            path: string;
+            /** @description Markdown a new pull request description starts with. */
+            body: string;
+        };
+        GetPullRequestTemplatesResponseDTO: {
+            /** @description The template a new pull request starts with, from the first `PULL_REQUEST_TEMPLATE.md` found in `.ghost/`, `.github/`, the root and `docs/`; null when there is none. */
+            defaultTemplate: components["schemas"]["PullRequestTemplateDTO"] | null;
+            /** @description The Markdown files of the first `PULL_REQUEST_TEMPLATE/` directory found in the same places, sorted by name. */
+            templates: components["schemas"]["PullRequestTemplateDTO"][];
         };
         GitHubImportStatusDTO: {
             /** @description Whether this instance can import from GitHub at all. */
@@ -14911,6 +15194,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SuggestedIssuesResponseDTO"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    ThreadTemplatesController_getIssueTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetIssueTemplatesResponseDTO"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    ThreadTemplatesController_getThreadTemplateErrors: {
+        parameters: {
+            query?: {
+                /** @description Branch, tag or commit sha to check the templates of. Omit for the default branch. */
+                ref?: string;
+            };
+            header?: never;
+            path: {
+                username: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetThreadTemplateErrorsResponseDTO"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    ThreadTemplatesController_getPullRequestTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetPullRequestTemplatesResponseDTO"];
                 };
             };
             404: {

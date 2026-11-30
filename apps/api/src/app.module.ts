@@ -49,6 +49,7 @@ import { RepositoryTemplatesModule } from './resources/repository-templates/repo
 import { SshSigningKeysModule } from './resources/ssh-signing-keys/ssh-signing-keys.module.js';
 import { AppsModule } from './resources/apps/apps.module.js';
 import { InstallationsModule } from './resources/installations/installations.module.js';
+import { ThreadTemplatesModule } from './resources/thread-templates/thread-templates.module.js';
 import { AppPermissionGuard } from './auth/app-permission.guard.js';
 import { InstallationAccessService } from './services/apps/installation-access.service.js';
 import { RepositoryAccessService } from './services/git/repository-access/repository-access.service.js';
@@ -147,6 +148,7 @@ const parses = (type: string) => (req: IncomingMessage) => {
     OrganizationsModule,
     PullRequestsModule,
     IssuesModule,
+    ThreadTemplatesModule,
     ImportsModule,
     ReleasesModule,
     RulesetsModule,

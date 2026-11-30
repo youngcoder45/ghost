@@ -4,19 +4,26 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { isBranch, resolveCommit, resolveRevision } from './resolve-ref.js';
+import { BranchNotFoundError } from '../../repositories/repositories.errors.js';
+import {
+  isBranch,
+  resolveCommit,
+  resolveRequestedRef,
+  resolveRevision,
+} from './resolve-ref.js';
 
 describe('resolveRevision', () => {
   let root: string;
   let gitDir: string;
   let sha: string;
+  let git: (...args: string[]) => string;
 
   beforeEach(() => {
     root = mkdtempSync(path.join(tmpdir(), 'ghost-rev-'));
     gitDir = path.join(root, '.git');
     const env = { ...process.env };
     delete env.GIT_DIR;
-    const git = (...args: string[]) =>
+    git = (...args: string[]) =>
       execFileSync('git', args, { cwd: root, encoding: 'utf8', env });
 
     execFileSync('git', ['init', '-q', '-b', 'main', root]);
@@ -29,6 +36,31 @@ describe('resolveRevision', () => {
   });
 
   afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it('resolveRequestedRef reads a branch, with or without refs/heads/', async () => {
+    await expect(
+      resolveRequestedRef({ gitDir, requested: 'main' }),
+    ).resolves.toEqual({ ref: 'refs/heads/main', detached: false });
+    await expect(
+      resolveRequestedRef({ gitDir, requested: 'refs/heads/main' }),
+    ).resolves.toEqual({ ref: 'refs/heads/main', detached: false });
+  });
+
+  it('resolveRequestedRef reads a tag or a sha as the commit it names', async () => {
+    git('-c', 'tag.gpgSign=false', 'tag', 'v1');
+    await expect(
+      resolveRequestedRef({ gitDir, requested: 'v1' }),
+    ).resolves.toEqual({ ref: sha, detached: true });
+    await expect(
+      resolveRequestedRef({ gitDir, requested: sha.slice(0, 7) }),
+    ).resolves.toEqual({ ref: sha, detached: true });
+  });
+
+  it('resolveRequestedRef throws for a name that is nothing', async () => {
+    await expect(
+      resolveRequestedRef({ gitDir, requested: 'nope' }),
+    ).rejects.toBeInstanceOf(BranchNotFoundError);
+  });
 
   it('resolveCommit names the commit a ref points at', async () => {
     await expect(resolveCommit(gitDir, 'HEAD')).resolves.toBe(sha);

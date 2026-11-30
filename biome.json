@@ -10,7 +10,8 @@
       "!**/openapi.json",
       "!**/github.schema.gql",
       "!**/src/lib/api/v1.d.ts",
-      "!**/drizzle"
+      "!**/drizzle",
+      "!**/__fixtures__"
     ]
   },
   "formatter": {

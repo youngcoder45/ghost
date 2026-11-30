@@ -123,11 +123,13 @@ export const getServerSession = cache(
   },
 );
 
-/** The signed-in viewer's username, sending anyone signed out to sign in and back to `path`. */
-export async function requireViewer(path: string) {
+/** The signed-in viewer's username, sending anyone signed out to sign in and back to `path` with its `query`. */
+export async function requireViewer(path: string, query?: URLSearchParams) {
   const username = (await getServerSession())?.user.username;
-  if (!username)
-    redirect(`/auth/sign-in?redirectTo=${encodeURIComponent(path)}`);
+  if (!username) {
+    const back = query?.size ? `${path}?${query}` : path;
+    redirect(`/auth/sign-in?redirectTo=${encodeURIComponent(back)}`);
+  }
   return username;
 }
 

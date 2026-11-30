@@ -11,6 +11,9 @@ export type IssueFilter = (typeof issueFilters)[number];
 export const issueSorts = ["created", "updated", "comments"] as const;
 export type IssueSort = (typeof issueSorts)[number];
 
+/** The longest body an issue takes, as on GitHub. */
+export const MAX_ISSUE_BODY = 20000;
+
 export const createIssueSchema = z.object({
   title: z
     .string()
@@ -18,7 +21,10 @@ export const createIssueSchema = z.object({
     .max(200, "Titles are limited to 200 characters."),
   body: z
     .string()
-    .max(20000, "Descriptions are limited to 20000 characters.")
+    .max(
+      MAX_ISSUE_BODY,
+      `Descriptions are limited to ${MAX_ISSUE_BODY} characters.`,
+    )
     .optional(),
   labels: z.array(z.string()).max(20).optional(),
   assignees: z.array(z.string()).max(10).optional(),

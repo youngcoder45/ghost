@@ -458,6 +458,16 @@ enum IssueStateReason {
   REOPENED
 }
 
+type IssueTemplate {
+  about: String
+  assignees(after: String, first: Int, last: Int): UserConnection!
+  body: String
+  filename: String!
+  labels(after: String, first: Int, last: Int, orderBy: LabelOrder): LabelConnection
+  name: String!
+  title: String
+}
+
 type IssueType implements Node {
   color: IssueTypeColor!
   description: String
@@ -840,6 +850,12 @@ enum PullRequestState {
   OPEN
 }
 
+type PullRequestTemplate {
+  body: String
+  filename: String
+  repository: Repository!
+}
+
 enum PullRequestUpdateState {
   CLOSED
   OPEN
@@ -985,6 +1001,7 @@ type ReopenPullRequestPayload {
 
 type Repository implements Node & UniformResourceLocatable {
   assignableUsers(after: String, first: Int, query: String): UserConnection!
+  contactLinks: [RepositoryContactLink!]
   createdAt: DateTime!
   databaseId: Int
   defaultBranchRef: Ref
@@ -994,11 +1011,13 @@ type Repository implements Node & UniformResourceLocatable {
   hasWikiEnabled: Boolean!
   id: ID!
   isArchived: Boolean!
+  isBlankIssuesEnabled: Boolean!
   isEmpty: Boolean!
   isFork: Boolean!
   isPrivate: Boolean!
   issue(number: Int!): Issue
   issueOrPullRequest(number: Int!): IssueOrPullRequest
+  issueTemplates: [IssueTemplate!]
   issues(after: String, filterBy: IssueFilters, first: Int, labels: [String!], orderBy: IssueOrder, states: [IssueState!]): IssueConnection!
   label(name: String!): Label
   labels(after: String, first: Int, orderBy: LabelOrder, query: String): LabelConnection
@@ -1009,6 +1028,7 @@ type Repository implements Node & UniformResourceLocatable {
   owner: RepositoryOwner!
   parent: Repository
   pullRequest(number: Int!): PullRequest
+  pullRequestTemplates: [PullRequestTemplate!]
   pullRequests(after: String, baseRefName: String, first: Int, headRefName: String, labels: [String!], orderBy: IssueOrder, states: [PullRequestState!]): PullRequestConnection!
   pushedAt: DateTime
   rebaseMergeAllowed: Boolean!
@@ -1024,6 +1044,12 @@ type Repository implements Node & UniformResourceLocatable {
   url: URI!
   viewerPermission: RepositoryPermission
   visibility: RepositoryVisibility!
+}
+
+type RepositoryContactLink {
+  about: String!
+  name: String!
+  url: URI!
 }
 
 interface RepositoryOwner {

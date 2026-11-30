@@ -17,12 +17,19 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import type { IssueLabel } from "@/types/issue";
+import {
+  type IssueFormAnswer,
+  issueFormBody,
+  missingRequired,
+} from "@/lib/issue-forms";
 import { cn } from "@/lib/utils";
+import type { IssueLabel, IssueTemplate } from "@/types/issue";
+import { IssueFormFields } from "./issue-form-fields";
 import { createIssue } from "@/components/issues/actions";
 import {
   type CreateIssueInput,
   createIssueSchema,
+  MAX_ISSUE_BODY,
 } from "@/components/issues/common";
 
 export function CreateIssueForm({
@@ -30,11 +37,22 @@ export function CreateIssueForm({
   repo,
   labels,
   viewer,
+  template,
+  initial,
 }: {
   username: string;
   repo: string;
   labels: IssueLabel[];
   viewer: string;
+  template: IssueTemplate | null;
+  /** The title, body, labels and assignees the page starts with, and a form's starting answers. */
+  initial: {
+    title: string;
+    body: string;
+    labels: string[];
+    assignees: string[];
+    answers: IssueFormAnswer[];
+  };
 }) {
   const {
     control,
@@ -43,11 +61,15 @@ export function CreateIssueForm({
     formState: { errors },
   } = useForm<CreateIssueInput>({
     resolver: zodResolver(createIssueSchema),
-    defaultValues: { title: "", body: "" },
+    defaultValues: { title: initial.title, body: initial.body },
   });
 
-  const [selected, setSelected] = useState<string[]>([]);
-  const [assignees, setAssignees] = useState<string[]>([]);
+  const [selected, setSelected] = useState(initial.labels);
+  const [assignees, setAssignees] = useState(initial.assignees);
+  const [answers, setAnswers] = useState(initial.answers);
+  const [missing, setMissing] = useState<number[]>([]);
+  const [tooLong, setTooLong] = useState(false);
+  const form = template?.kind === "form" ? template : null;
 
   const { execute, isExecuting, result } = useAction(createIssue);
 
@@ -61,15 +83,30 @@ export function CreateIssueForm({
 
   return (
     <form
-      onSubmit={handleSubmit((input) =>
+      onSubmit={handleSubmit((input) => {
+        if (form) {
+          // Required fields are checked here only, as on GitHub: the API takes any body.
+          const unanswered = missingRequired(form.body, answers);
+          setMissing(unanswered);
+          if (unanswered.length > 0) {
+            document.getElementById(`issue-form-${unanswered[0]}`)?.focus();
+            return;
+          }
+        }
+        // A form's body is written from its answers, so its length is only known here.
+        const body = form ? issueFormBody(form.body, answers) : input.body;
+        const overflowing = (body ?? "").length > MAX_ISSUE_BODY;
+        setTooLong(overflowing);
+        if (overflowing) return;
         execute({
           ...input,
+          body,
           username,
           repo,
           labels: selected,
           assignees,
-        }),
-      )}
+        });
+      })}
       className="contents"
     >
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
@@ -87,32 +124,60 @@ export function CreateIssueForm({
             <FieldError errors={[errors.title]} />
           </Field>
 
-          <Field>
-            <FieldLabel htmlFor="issue-body">
-              Description
-              <span className="font-normal text-muted-foreground">
-                (optional)
-              </span>
-            </FieldLabel>
-            <Controller
-              control={control}
-              name="body"
-              render={({ field }) => (
-                <MarkdownEditor
-                  id="issue-body"
-                  value={field.value ?? ""}
-                  onChange={field.onChange}
-                  repository={{ username, repo }}
-                  rows={10}
-                  placeholder="Steps to reproduce, expected behavior, screenshots…"
-                  invalid={Boolean(errors.body)}
-                  disabled={isExecuting}
-                />
-              )}
+          {form ? (
+            <IssueFormFields
+              body={form.body}
+              answers={answers}
+              onChange={(index, answer) => {
+                setAnswers((current) =>
+                  current.map((other, position) =>
+                    position === index ? answer : other,
+                  ),
+                );
+                // An answered field, and the answers' length, stop being reported until the next submit checks them again.
+                setMissing((current) =>
+                  current.filter((position) => position !== index),
+                );
+                setTooLong(false);
+              }}
+              missing={missing}
+              disabled={isExecuting}
+              repository={{ username, repo }}
             />
-            <FieldError errors={[errors.body]} />
-          </Field>
+          ) : (
+            <Field>
+              <FieldLabel htmlFor="issue-body">
+                Description
+                <span className="font-normal text-muted-foreground">
+                  (optional)
+                </span>
+              </FieldLabel>
+              <Controller
+                control={control}
+                name="body"
+                render={({ field }) => (
+                  <MarkdownEditor
+                    id="issue-body"
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                    repository={{ username, repo }}
+                    rows={10}
+                    placeholder="Steps to reproduce, expected behavior, screenshots…"
+                    invalid={Boolean(errors.body)}
+                    disabled={isExecuting}
+                  />
+                )}
+              />
+              <FieldError errors={[errors.body]} />
+            </Field>
+          )}
 
+          {tooLong && (
+            <FieldError>
+              The answers come to more than {MAX_ISSUE_BODY} characters. Shorten
+              them to open the issue.
+            </FieldError>
+          )}
           {result.serverError && <FieldError>{result.serverError}</FieldError>}
         </FieldGroup>
 

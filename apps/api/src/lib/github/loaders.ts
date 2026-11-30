@@ -88,6 +88,17 @@ export function createLoaders(db: Database) {
   };
 }
 
+/** The rows a loader finds for `keys`, leaving out keys it has no row for; a key whose load failed throws rather than reading as missing. */
+export async function loadFound<Key, Row>(
+  loader: DataLoader<Key, Row | null>,
+  keys: readonly Key[],
+) {
+  const rows = await loader.loadMany(keys);
+  const failure = rows.find((row) => row instanceof Error);
+  if (failure) throw failure;
+  return rows.filter((row): row is Row => row !== null);
+}
+
 export type ReviewRow = Awaited<ReturnType<typeof reviewsOf>>[number];
 
 export type Loaders = ReturnType<typeof createLoaders>;

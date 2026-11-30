@@ -2,9 +2,10 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAction } from "next-safe-action/hooks";
-import { Controller, useForm } from "react-hook-form";
+import { useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { MarkdownEditor } from "@/components/markdown-editor/markdown-editor";
 import { BranchSelect } from "@/components/repositories/branch-select";
@@ -24,6 +25,7 @@ import {
   createPullRequestSchema,
   titleFromBranch,
 } from "@/components/pull-requests/common";
+import { PullRequestTemplatePicker } from "./pull-request-template-picker";
 
 export function CreatePullRequestForm({
   username,
@@ -32,32 +34,44 @@ export function CreatePullRequestForm({
   heads,
   defaultBase,
   defaultHead,
+  defaultTitle,
+  templates,
+  initial,
 }: CreatePullRequestFormProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const {
     control,
     register,
     handleSubmit,
     setValue,
-    watch,
     formState: { errors, dirtyFields },
   } = useForm<CreatePullRequestInput>({
     resolver: zodResolver(createPullRequestSchema),
     defaultValues: {
-      title: titleFromBranch(defaultHead),
-      body: "",
+      title: defaultTitle ?? titleFromBranch(defaultHead),
+      body: initial.body,
       base: defaultBase,
       head: defaultHead,
     },
   });
 
   const { execute, isExecuting, result } = useAction(createPullRequest);
-  const base = watch("base");
-  const head = watch("head");
+  const [base, head, body] = useWatch({
+    control,
+    name: ["base", "head", "body"],
+  });
+  // The template the description last started from, and what it started as, to tell an edited description from an untouched one.
+  const [template, setTemplate] = useState(initial.template);
+  const [started, setStarted] = useState(initial.body);
 
   // The diff is rendered on the server, so the pair being compared lives in the URL.
   function preview(next: Partial<{ base: string; head: string }>) {
-    const params = new URLSearchParams({ base, head, ...next });
+    // The link's other parameters (?title=, ?body=, ?template=) stay, so the page it re-renders still starts from them.
+    const params = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries({ base, head, ...next })) {
+      params.set(key, value);
+    }
     router.replace(`?${params}`, { scroll: false });
   }
 
@@ -103,8 +117,8 @@ export function CreatePullRequestForm({
                   value={field.value}
                   onValueChange={(value) => {
                     field.onChange(value);
-                    // the title follows the branch until someone writes their own
-                    if (!dirtyFields.title)
+                    // the title follows the branch until someone writes their own, or a link gave one
+                    if (!dirtyFields.title && defaultTitle === null)
                       setValue("title", titleFromBranch(value));
                     preview({ head: value });
                   }}
@@ -127,6 +141,25 @@ export function CreatePullRequestForm({
           />
           <FieldError errors={[errors.title]} />
         </Field>
+
+        {templates.templates.length > 0 && (
+          <Field>
+            <FieldLabel htmlFor="pull-template">Template</FieldLabel>
+            <PullRequestTemplatePicker
+              id="pull-template"
+              defaultTemplate={templates.defaultTemplate}
+              templates={templates.templates}
+              value={template}
+              onChange={(next) => {
+                setTemplate(next);
+                setStarted(next?.body ?? "");
+                setValue("body", next?.body ?? "");
+              }}
+              edited={(body ?? "") !== started}
+              disabled={isExecuting}
+            />
+          </Field>
+        )}
 
         <Field>
           <FieldLabel htmlFor="pull-body">
