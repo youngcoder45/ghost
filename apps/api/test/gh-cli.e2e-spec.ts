@@ -14,7 +14,6 @@ import { type Database, schema } from '@ghost/db';
 import type { INestApplication } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
-import TestAgent from 'supertest/lib/agent.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { DATABASE } from '../src/database/database.module.js';
