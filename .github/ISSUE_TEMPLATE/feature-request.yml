@@ -1,0 +1,56 @@
+name: Feature request
+description: Suggest something Ghost should do, or a GitHub feature it is missing.
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Ghost aims for parity with GitHub, so if the feature exists there, a link to its documentation is the quickest way to describe it.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe what you are trying to do and what gets in the way today, rather than the solution.
+      placeholder: Reviewing large pull requests is slow because I cannot mark a file as viewed and collapse it.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+      description: How it should work from your side, in the web app, over git, or through the API.
+    validations:
+      required: true
+  - type: input
+    id: github-docs
+    attributes:
+      label: GitHub equivalent
+      description: A link to GitHub's documentation for the same feature, if it has one.
+      placeholder: https://docs.github.com/en/pull-requests/...
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Web app
+        - Git over HTTP or SSH
+        - REST or GraphQL API
+        - Code search
+        - Importer or sync
+        - Webhooks and apps
+        - Self-hosting
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have considered
+      description: Workarounds you use today, or other ways this could be solved.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to work on this myself.

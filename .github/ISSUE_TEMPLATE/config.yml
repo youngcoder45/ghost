@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Contributing guide
+    url: https://web.ghost.procrastinator.fyi/ghost/ghost/blob/main/apps/learn/content/learn/contributing/index.mdx
+    about: How the codebase is laid out, how to run it, and how a feature goes from the database to the page.
+  - name: Code standards
+    url: https://web.ghost.procrastinator.fyi/ghost/ghost/blob/main/docs/code-standards.md
+    about: The rules every change is reviewed against.

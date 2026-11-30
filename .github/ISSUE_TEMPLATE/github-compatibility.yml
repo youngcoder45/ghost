@@ -1,0 +1,67 @@
+name: GitHub compatibility
+description: gh, git or a GitHub API client behaves differently against Ghost than against GitHub.
+title: "[Compat]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ghost serves GitHub's REST and GraphQL APIs so that `gh`, Actions-style tools and GitHub client libraries work against it unchanged. A difference from GitHub is a bug.
+
+        The most useful report shows the same command or request against both GitHub and Ghost.
+  - type: dropdown
+    id: client
+    attributes:
+      label: Client
+      options:
+        - gh CLI
+        - git
+        - REST API (curl, Octokit or another library)
+        - GraphQL API
+        - Other tool or integration
+    validations:
+      required: true
+  - type: input
+    id: client-version
+    attributes:
+      label: Client version
+      description: For example the output of `gh --version`, or the library and its version.
+      placeholder: gh version 2.105.0 (2026-11-17)
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command or request
+      description: Exactly what you ran, with tokens removed.
+      render: shell
+      placeholder: GH_HOST=ghost.example.com gh pr create --title "Fix" --base main --head fix
+    validations:
+      required: true
+  - type: textarea
+    id: on-github
+    attributes:
+      label: What GitHub does
+      description: The output or response from GitHub, or a link to GitHub's documentation for it.
+    validations:
+      required: true
+  - type: textarea
+    id: on-ghost
+    attributes:
+      label: What Ghost does
+      description: The output or response from Ghost. For gh, running with `GH_DEBUG=api` shows the requests and responses.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else
+      description: How this blocks you, a workaround you found, or other clients that behave the same way.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the [existing issues](https://web.ghost.procrastinator.fyi/ghost/ghost/issues) and this has not been reported.
+          required: true

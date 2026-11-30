@@ -1,0 +1,96 @@
+name: Bug report
+description: Something in Ghost does not work the way it should.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. A bug we can reproduce is a bug we can fix, so the steps below matter most.
+
+        If `gh`, `git` or a GitHub API client behaves differently against Ghost than against GitHub, use the **GitHub compatibility** template instead.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Where does the problem show up?
+      options:
+        - Web app (browsing, issues, pull requests, settings)
+        - Git over HTTP or SSH (clone, fetch, push)
+        - Code search
+        - Importer (bringing a repository over from GitHub)
+        - Sync (mirroring to or from another remote)
+        - Webhooks and apps
+        - Self-hosting (Docker, setup scripts, Caddy)
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe what you saw. Include the full error message if there was one.
+      placeholder: Merging the pull request shows "Something went wrong" and the branch stays unmerged.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      placeholder: The pull request is merged and the branch shows the merge commit.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps that shows the problem, starting from a fresh repository if you can.
+      placeholder: |
+        1. Create a repository and push a `main` branch
+        2. Push a branch `fix` with one commit and open a pull request
+        3. Click **Merge pull request**
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Where are you running Ghost?
+      options:
+        - web.ghost.procrastinator.fyi
+        - Self-hosted with Docker Compose
+        - Local development (bun run dev)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: For a self-hosted or local install, the image tag or `git rev-parse --short HEAD`.
+      placeholder: 2056982e
+  - type: dropdown
+    id: browsers
+    attributes:
+      label: Browsers
+      description: Only for problems in the web app.
+      multiple: true
+      options:
+        - Chrome or Chromium
+        - Firefox
+        - Safari
+        - Edge
+        - Other
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant API or browser console output. It is rendered as code, so there is no need for backticks. Remove tokens and passwords first.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the [existing issues](https://web.ghost.procrastinator.fyi/ghost/ghost/issues) and this has not been reported.
+          required: true
+        - label: This is not a security vulnerability. Those should not be reported in a public issue.
+          required: true
