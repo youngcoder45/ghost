@@ -323,21 +323,36 @@ export class GetThreadTemplateErrorsResponseDTO {
   errors: TemplateFileErrorDTO[];
 }
 
-export class GetPullRequestTemplateResponseDTO {
+export class PullRequestTemplateDTO {
   @ApiProperty({
     description:
-      'The pull request template on the default branch, or null when there is none.',
-    type: String,
-    nullable: true,
-    example: '.github/PULL_REQUEST_TEMPLATE.md',
+      "The file's name, the value `?template=` names a directory template by on the new pull request page.",
+    example: 'feature.md',
   })
-  path: string | null;
+  filename: string;
+
+  @ApiProperty({ example: '.github/PULL_REQUEST_TEMPLATE/feature.md' })
+  path: string;
+
+  @ApiProperty({
+    description: 'Markdown a new pull request description starts with.',
+  })
+  body: string;
+}
+
+export class GetPullRequestTemplatesResponseDTO {
+  @ApiProperty({
+    description:
+      'The template a new pull request starts with, from the first `PULL_REQUEST_TEMPLATE.md` found in `.ghost/`, `.github/`, the root and `docs/`; null when there is none.',
+    type: PullRequestTemplateDTO,
+    nullable: true,
+  })
+  defaultTemplate: PullRequestTemplateDTO | null;
 
   @ApiProperty({
     description:
-      'Markdown a new pull request description starts with; null when there is no template.',
-    type: String,
-    nullable: true,
+      'The Markdown files of the first `PULL_REQUEST_TEMPLATE/` directory found in the same places, sorted by name.',
+    type: [PullRequestTemplateDTO],
   })
-  body: string | null;
+  templates: PullRequestTemplateDTO[];
 }

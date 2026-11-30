@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { MAX_BLOB_BYTES } from '../git/blob/read-blob.js';
-import { loadPullRequestTemplate } from './pull-request-templates.js';
+import { loadPullRequestTemplates } from './pull-request-templates.js';
 
 describe('loadPullRequestTemplate', () => {
   let root: string;
@@ -37,24 +37,26 @@ describe('loadPullRequestTemplate', () => {
   };
 
   const load = () =>
-    loadPullRequestTemplate({ gitDir, ref: 'refs/heads/main' });
+    loadPullRequestTemplates({ gitDir, ref: 'refs/heads/main' });
+  const defaultOf = async () => (await load()).defaultTemplate;
 
-  it('is null in a repository without commits', async () => {
-    expect(await load()).toBeNull();
+  it('has nothing in a repository without commits', async () => {
+    expect(await load()).toEqual({ defaultTemplate: null, templates: [] });
   });
 
-  it('is null when no template exists', async () => {
+  it('has nothing when no template exists', async () => {
     commit({ 'README.md': 'hi\n' });
-    expect(await load()).toBeNull();
+    expect(await load()).toEqual({ defaultTemplate: null, templates: [] });
   });
 
-  it('takes the first location in order', async () => {
+  it('takes the first default location in order', async () => {
     commit({
       'PULL_REQUEST_TEMPLATE.md': 'root\n',
       'docs/pull_request_template.md': 'docs\n',
       '.github/pull_request_template.md': 'github\n',
     });
-    expect(await load()).toEqual({
+    expect(await defaultOf()).toEqual({
+      filename: 'pull_request_template.md',
       path: '.github/pull_request_template.md',
       body: 'github\n',
     });
@@ -65,19 +67,83 @@ describe('loadPullRequestTemplate', () => {
       '.ghost/PULL_REQUEST_TEMPLATE.md': 'ghost\n',
       '.github/PULL_REQUEST_TEMPLATE.md': 'github\n',
     });
-    expect((await load())?.body).toBe('ghost\n');
+    expect((await defaultOf())?.body).toBe('ghost\n');
   });
 
-  it('is null when the template is binary or too large to render', async () => {
+  it('has no default when the first one is binary or too large to render', async () => {
     commit({
       '.github/PULL_REQUEST_TEMPLATE.md': Buffer.from([0, 1, 2]),
       'PULL_REQUEST_TEMPLATE.md': 'root\n',
     });
-    expect(await load()).toBeNull();
+    expect(await defaultOf()).toBeNull();
 
     commit({
       '.github/PULL_REQUEST_TEMPLATE.md': 'x'.repeat(MAX_BLOB_BYTES + 1),
     });
-    expect(await load()).toBeNull();
+    expect(await defaultOf()).toBeNull();
+  });
+
+  it('lists the Markdown files of the first template directory by name', async () => {
+    commit({
+      '.github/PULL_REQUEST_TEMPLATE/fix.md': 'fix\n',
+      '.github/PULL_REQUEST_TEMPLATE/feature.md': 'feature\n',
+      '.github/PULL_REQUEST_TEMPLATE/notes.txt': 'not a template\n',
+      '.github/PULL_REQUEST_TEMPLATE/binary.md': Buffer.from([0, 1, 2]),
+      '.github/PULL_REQUEST_TEMPLATE/nested/deep.md': 'deep\n',
+      'docs/PULL_REQUEST_TEMPLATE/other.md': 'other\n',
+    });
+    expect(await load()).toEqual({
+      defaultTemplate: null,
+      templates: [
+        {
+          filename: 'feature.md',
+          path: '.github/PULL_REQUEST_TEMPLATE/feature.md',
+          body: 'feature\n',
+        },
+        {
+          filename: 'fix.md',
+          path: '.github/PULL_REQUEST_TEMPLATE/fix.md',
+          body: 'fix\n',
+        },
+      ],
+    });
+  });
+
+  it('reads the .ghost template directory before .github', async () => {
+    commit({
+      '.ghost/PULL_REQUEST_TEMPLATE/a.md': 'ghost\n',
+      '.github/PULL_REQUEST_TEMPLATE/b.md': 'github\n',
+    });
+    expect((await load()).templates.map((template) => template.path)).toEqual([
+      '.ghost/PULL_REQUEST_TEMPLATE/a.md',
+    ]);
+  });
+
+  it('reads a template directory at the root when .ghost and .github have none', async () => {
+    commit({ 'PULL_REQUEST_TEMPLATE/a.md': 'root\n' });
+    expect((await load()).templates.map((template) => template.path)).toEqual([
+      'PULL_REQUEST_TEMPLATE/a.md',
+    ]);
+  });
+
+  it('reads the default and the directory side by side', async () => {
+    commit({
+      '.github/PULL_REQUEST_TEMPLATE.md': 'default\n',
+      '.github/PULL_REQUEST_TEMPLATE/fix.md': 'fix\n',
+    });
+    expect(await load()).toEqual({
+      defaultTemplate: {
+        filename: 'PULL_REQUEST_TEMPLATE.md',
+        path: '.github/PULL_REQUEST_TEMPLATE.md',
+        body: 'default\n',
+      },
+      templates: [
+        {
+          filename: 'fix.md',
+          path: '.github/PULL_REQUEST_TEMPLATE/fix.md',
+          body: 'fix\n',
+        },
+      ],
+    });
   });
 });

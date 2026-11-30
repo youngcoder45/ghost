@@ -1,8 +1,7 @@
 import { z } from 'zod';
 
-import { MAX_BLOB_BYTES, isTextBlob } from '../git/blob/read-blob.js';
+import { MAX_BLOB_BYTES, readTextBlob } from '../git/blob/read-blob.js';
 import { readObjects } from '../git/exec/object-types.js';
-import { runGitBuffer } from '../git/exec/run-git.js';
 import { listTree } from '../git/tree/list-tree.js';
 import { type IssueForm, parseIssueForm } from './issue-forms.js';
 import { nameList } from './name-list.js';
@@ -207,7 +206,7 @@ export async function loadIssueTemplates({
       .map(async (entry) => ({
         name: entry.name,
         path: `${directory}/${entry.name}`,
-        text: await readText(gitDir, entry.oid),
+        text: await readTextBlob({ gitDir, oid: entry.oid }),
       })),
   );
   const readable = files.flatMap((file) =>
@@ -260,14 +259,6 @@ export async function loadIssueTemplates({
         a.path.localeCompare(b.path) || a.line - b.line || a.column - b.column,
     ),
   };
-}
-
-async function readText(gitDir: string, oid: string) {
-  const content = await runGitBuffer({
-    args: ['cat-file', 'blob', oid],
-    gitDir,
-  });
-  return isTextBlob(content) ? content.toString('utf8') : null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

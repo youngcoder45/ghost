@@ -12,7 +12,7 @@ import { ErrorResponseDTO } from '../../domain/http.js';
 import { TransformToLowercasePipe } from '../../pipes/transform-to-lowercase/transform-to-lowercase.pipe.js';
 import {
   GetIssueTemplatesResponseDTO,
-  GetPullRequestTemplateResponseDTO,
+  GetPullRequestTemplatesResponseDTO,
   GetThreadTemplateErrorsQueryDTO,
   GetThreadTemplateErrorsResponseDTO,
 } from './dto/thread-templates.dto.js';
@@ -67,20 +67,20 @@ export class ThreadTemplatesController {
     });
   }
 
-  @Get(':username/:slug/pull-request-template')
+  @Get(':username/:slug/pull-request-templates')
   @SignInOptional()
   @ApiOperation({
-    summary: 'Get the pull request template',
+    summary: 'List the pull request templates',
     description:
-      'The `PULL_REQUEST_TEMPLATE.md` on the default branch, looked for in `.ghost/`, `.github/`, the root and `docs/`, in that order.',
+      'The default `PULL_REQUEST_TEMPLATE.md` on the default branch and the files of a `PULL_REQUEST_TEMPLATE/` directory, each looked for in `.ghost/`, `.github/`, the root and `docs/`, in that order.',
   })
-  @ApiOkResponse({ type: GetPullRequestTemplateResponseDTO })
+  @ApiOkResponse({ type: GetPullRequestTemplatesResponseDTO })
   @ApiNotFoundResponse({ type: ErrorResponseDTO })
-  getPullRequestTemplate(
+  getPullRequestTemplates(
     @Param('username', TransformToLowercasePipe) username: string,
     @Param('slug') slug: string,
     @Session() session: UserSession | undefined,
-  ): Promise<GetPullRequestTemplateResponseDTO> {
+  ): Promise<GetPullRequestTemplatesResponseDTO> {
     return this.templates.pullRequestTemplates({
       username,
       repo: slug,

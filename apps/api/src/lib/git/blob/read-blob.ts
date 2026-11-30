@@ -55,6 +55,21 @@ export async function readBlob(args: {
   };
 }
 
+/** A blob's text, or null when it is binary. The caller has checked its size. */
+export async function readTextBlob({
+  gitDir,
+  oid,
+}: {
+  gitDir: string;
+  oid: string;
+}): Promise<string | null> {
+  const content = await runGitBuffer({
+    args: ['cat-file', 'blob', oid],
+    gitDir,
+  });
+  return isTextBlob(content) ? content.toString('utf8') : null;
+}
+
 /** The same bytes, streamed, with no size limit. */
 export function streamBlob({
   gitDir,

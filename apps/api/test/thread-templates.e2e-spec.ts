@@ -110,6 +110,8 @@ describe.skipIf(!hasBackends)('issue and pull request templates', () => {
         '',
       ].join('\n'),
       '.github/PULL_REQUEST_TEMPLATE.md': '## What changed\n',
+      '.github/PULL_REQUEST_TEMPLATE/fix.md': '## The bug\n',
+      '.github/PULL_REQUEST_TEMPLATE/feature.md': '## The feature\n',
     });
     await push(`${ownerName}/widget`);
     git('rm', '-q', '.github/ISSUE_TEMPLATE/broken.yml');
@@ -200,20 +202,35 @@ describe.skipIf(!hasBackends)('issue and pull request templates', () => {
       .expect(404);
   });
 
-  it('reads the pull request template', async () => {
+  it('reads the default pull request template and the template directory', async () => {
     const { body } = await api()
-      .get(`/api/repositories/${ownerName}/widget/pull-request-template`)
+      .get(`/api/repositories/${ownerName}/widget/pull-request-templates`)
       .expect(200);
     expect(body).toEqual({
-      path: '.github/PULL_REQUEST_TEMPLATE.md',
-      body: '## What changed\n',
+      defaultTemplate: {
+        filename: 'PULL_REQUEST_TEMPLATE.md',
+        path: '.github/PULL_REQUEST_TEMPLATE.md',
+        body: '## What changed\n',
+      },
+      templates: [
+        {
+          filename: 'feature.md',
+          path: '.github/PULL_REQUEST_TEMPLATE/feature.md',
+          body: '## The feature\n',
+        },
+        {
+          filename: 'fix.md',
+          path: '.github/PULL_REQUEST_TEMPLATE/fix.md',
+          body: '## The bug\n',
+        },
+      ],
     });
   });
 
   it('answers empty for a repository without templates', async () => {
     const [issues, pull] = await Promise.all([
       api().get(`/api/repositories/${ownerName}/plain/issue-templates`),
-      api().get(`/api/repositories/${ownerName}/plain/pull-request-template`),
+      api().get(`/api/repositories/${ownerName}/plain/pull-request-templates`),
     ]);
     expect(issues.body).toEqual({
       directory: null,
@@ -221,7 +238,7 @@ describe.skipIf(!hasBackends)('issue and pull request templates', () => {
       blankIssuesEnabled: true,
       contactLinks: [],
     });
-    expect(pull.body).toEqual({ path: null, body: null });
+    expect(pull.body).toEqual({ defaultTemplate: null, templates: [] });
   });
 
   it('answers empty for a repository with no commits', async () => {
@@ -231,9 +248,9 @@ describe.skipIf(!hasBackends)('issue and pull request templates', () => {
       .send({ name: 'empty', visibility: 'public' })
       .expect(201);
     const { body } = await api()
-      .get(`/api/repositories/${ownerName}/empty/pull-request-template`)
+      .get(`/api/repositories/${ownerName}/empty/pull-request-templates`)
       .expect(200);
-    expect(body).toEqual({ path: null, body: null });
+    expect(body).toEqual({ defaultTemplate: null, templates: [] });
   });
 
   it('404s a repository that does not exist', async () => {

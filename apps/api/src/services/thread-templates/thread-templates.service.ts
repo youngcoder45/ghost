@@ -8,10 +8,10 @@ import {
   resolveRequestedRef,
 } from '../../lib/git/tree/resolve-ref.js';
 import { loadIssueTemplates } from '../../lib/thread-templates/issue-templates.js';
-import { loadPullRequestTemplate } from '../../lib/thread-templates/pull-request-templates.js';
+import { loadPullRequestTemplates } from '../../lib/thread-templates/pull-request-templates.js';
 import type {
   GetIssueTemplatesResponseDTO,
-  GetPullRequestTemplateResponseDTO,
+  GetPullRequestTemplatesResponseDTO,
   GetThreadTemplateErrorsResponseDTO,
 } from '../../resources/thread-templates/dto/thread-templates.dto.js';
 import { RepositoryAccessService } from '../git/repository-access/repository-access.service.js';
@@ -115,15 +115,14 @@ export class ThreadTemplatesService {
     username: string;
     repo: string;
     requesterId?: string;
-  }): Promise<GetPullRequestTemplateResponseDTO> {
+  }): Promise<GetPullRequestTemplatesResponseDTO> {
     return this.pullRequestTemplatesOf(await this.access.authorize(target));
   }
 
   async pullRequestTemplatesOf(
     repository: TemplateRepository,
-  ): Promise<GetPullRequestTemplateResponseDTO> {
-    const template = await loadPullRequestTemplate(await this.open(repository));
-    return { path: template?.path ?? null, body: template?.body ?? null };
+  ): Promise<GetPullRequestTemplatesResponseDTO> {
+    return loadPullRequestTemplates(await this.open(repository));
   }
 
   private async open(repository: TemplateRepository, requested?: string) {

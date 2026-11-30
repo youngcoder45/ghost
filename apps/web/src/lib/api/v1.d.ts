@@ -2311,7 +2311,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/repositories/{username}/{slug}/pull-request-template": {
+    "/api/repositories/{username}/{slug}/pull-request-templates": {
         parameters: {
             query?: never;
             header?: never;
@@ -2319,10 +2319,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get the pull request template
-         * @description The `PULL_REQUEST_TEMPLATE.md` on the default branch, looked for in `.ghost/`, `.github/`, the root and `docs/`, in that order.
+         * List the pull request templates
+         * @description The default `PULL_REQUEST_TEMPLATE.md` on the default branch and the files of a `PULL_REQUEST_TEMPLATE/` directory, each looked for in `.ghost/`, `.github/`, the root and `docs/`, in that order.
          */
-        get: operations["ThreadTemplatesController_getPullRequestTemplate"];
+        get: operations["ThreadTemplatesController_getPullRequestTemplates"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7314,14 +7314,22 @@ export interface components {
             /** @description Every problem in the template files that count at the ref, by path, then line. */
             errors: components["schemas"]["TemplateFileErrorDTO"][];
         };
-        GetPullRequestTemplateResponseDTO: {
+        PullRequestTemplateDTO: {
             /**
-             * @description The pull request template on the default branch, or null when there is none.
-             * @example .github/PULL_REQUEST_TEMPLATE.md
+             * @description The file's name, the value `?template=` names a directory template by on the new pull request page.
+             * @example feature.md
              */
-            path: string | null;
-            /** @description Markdown a new pull request description starts with; null when there is no template. */
-            body: string | null;
+            filename: string;
+            /** @example .github/PULL_REQUEST_TEMPLATE/feature.md */
+            path: string;
+            /** @description Markdown a new pull request description starts with. */
+            body: string;
+        };
+        GetPullRequestTemplatesResponseDTO: {
+            /** @description The template a new pull request starts with, from the first `PULL_REQUEST_TEMPLATE.md` found in `.ghost/`, `.github/`, the root and `docs/`; null when there is none. */
+            defaultTemplate: components["schemas"]["PullRequestTemplateDTO"] | null;
+            /** @description The Markdown files of the first `PULL_REQUEST_TEMPLATE/` directory found in the same places, sorted by name. */
+            templates: components["schemas"]["PullRequestTemplateDTO"][];
         };
         GitHubImportStatusDTO: {
             /** @description Whether this instance can import from GitHub at all. */
@@ -15261,7 +15269,7 @@ export interface operations {
             };
         };
     };
-    ThreadTemplatesController_getPullRequestTemplate: {
+    ThreadTemplatesController_getPullRequestTemplates: {
         parameters: {
             query?: never;
             header?: never;
@@ -15278,7 +15286,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GetPullRequestTemplateResponseDTO"];
+                    "application/json": components["schemas"]["GetPullRequestTemplatesResponseDTO"];
                 };
             };
             404: {

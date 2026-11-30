@@ -10152,10 +10152,10 @@
         ]
       }
     },
-    "/api/repositories/{username}/{slug}/pull-request-template": {
+    "/api/repositories/{username}/{slug}/pull-request-templates": {
       "get": {
-        "description": "The `PULL_REQUEST_TEMPLATE.md` on the default branch, looked for in `.ghost/`, `.github/`, the root and `docs/`, in that order.",
-        "operationId": "ThreadTemplatesController_getPullRequestTemplate",
+        "description": "The default `PULL_REQUEST_TEMPLATE.md` on the default branch and the files of a `PULL_REQUEST_TEMPLATE/` directory, each looked for in `.ghost/`, `.github/`, the root and `docs/`, in that order.",
+        "operationId": "ThreadTemplatesController_getPullRequestTemplates",
         "parameters": [
           {
             "name": "username",
@@ -10180,7 +10180,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GetPullRequestTemplateResponseDTO"
+                  "$ref": "#/components/schemas/GetPullRequestTemplatesResponseDTO"
                 }
               }
             }
@@ -10205,7 +10205,7 @@
             "session": []
           }
         ],
-        "summary": "Get the pull request template",
+        "summary": "List the pull request templates",
         "tags": [
           "Repositories"
         ]
@@ -31000,24 +31000,53 @@
           "errors"
         ]
       },
-      "GetPullRequestTemplateResponseDTO": {
+      "PullRequestTemplateDTO": {
         "type": "object",
         "properties": {
+          "filename": {
+            "type": "string",
+            "description": "The file's name, the value `?template=` names a directory template by on the new pull request page.",
+            "example": "feature.md"
+          },
           "path": {
             "type": "string",
-            "description": "The pull request template on the default branch, or null when there is none.",
-            "nullable": true,
-            "example": ".github/PULL_REQUEST_TEMPLATE.md"
+            "example": ".github/PULL_REQUEST_TEMPLATE/feature.md"
           },
           "body": {
             "type": "string",
-            "description": "Markdown a new pull request description starts with; null when there is no template.",
-            "nullable": true
+            "description": "Markdown a new pull request description starts with."
           }
         },
         "required": [
+          "filename",
           "path",
           "body"
+        ]
+      },
+      "GetPullRequestTemplatesResponseDTO": {
+        "type": "object",
+        "properties": {
+          "defaultTemplate": {
+            "description": "The template a new pull request starts with, from the first `PULL_REQUEST_TEMPLATE.md` found in `.ghost/`, `.github/`, the root and `docs/`; null when there is none.",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PullRequestTemplateDTO"
+              }
+            ]
+          },
+          "templates": {
+            "description": "The Markdown files of the first `PULL_REQUEST_TEMPLATE/` directory found in the same places, sorted by name.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PullRequestTemplateDTO"
+            }
+          }
+        },
+        "required": [
+          "defaultTemplate",
+          "templates"
         ]
       },
       "GitHubImportStatusDTO": {

@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { MAX_BLOB_BYTES, readBlob, streamBlob } from './read-blob.js';
+import {
+  MAX_BLOB_BYTES,
+  readBlob,
+  readTextBlob,
+  statBlob,
+  streamBlob,
+} from './read-blob.js';
 
 describe('readBlob', () => {
   let root: string;
@@ -36,6 +42,16 @@ describe('readBlob', () => {
 
     expect(blob?.size).toBe(20);
     expect(blob?.content?.toString('utf8')).toBe('export const x = 1;\n');
+  });
+
+  it('reads a text blob by its object id, and is null for a binary one', async () => {
+    const text = await statBlob({ gitDir, ref: 'main', path: 'src/x.ts' });
+    const binary = await statBlob({ gitDir, ref: 'main', path: 'logo.bin' });
+
+    expect(await readTextBlob({ gitDir, oid: text!.oid })).toBe(
+      'export const x = 1;\n',
+    );
+    expect(await readTextBlob({ gitDir, oid: binary!.oid })).toBeNull();
   });
 
   it('reads binary contents byte for byte', async () => {
