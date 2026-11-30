@@ -18,6 +18,34 @@ describe('parseYamlSource', () => {
     ]);
   });
 
+  it('locates an alias that names no anchor', () => {
+    expect(
+      parseYamlSource('a.yml', 'name: ok\nlabels: *missing\n'),
+    ).toMatchObject({
+      value: undefined,
+      errors: [
+        {
+          line: 2,
+          column: 9,
+          message: expect.stringContaining('missing'),
+          source: 'labels: *missing',
+        },
+      ],
+    });
+  });
+
+  it('reports more aliases than the resource limit allows at the first alias', () => {
+    const aliases = Array.from({ length: 200 }, () => '*a').join(', ');
+    expect(
+      parseYamlSource('a.yml', `a: &a [1]\nb: [${aliases}]\n`),
+    ).toMatchObject({
+      value: undefined,
+      errors: [
+        { line: 2, column: 5, message: expect.stringContaining('alias') },
+      ],
+    });
+  });
+
   it('answers the value when the YAML parses', () => {
     expect(parseYamlSource('a.yml', 'name: ok\n')).toMatchObject({
       value: { name: 'ok' },

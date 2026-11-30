@@ -1,4 +1,4 @@
-import { isMap, isScalar, LineCounter, parseDocument } from 'yaml';
+import { isMap, isScalar, LineCounter, parseDocument, visit } from 'yaml';
 
 /** A problem in a template file, pinned to where it is written. */
 export type TemplateFileError = {
@@ -31,10 +31,14 @@ export function parseYamlSource(path: string, text: string, lineOffset = 0) {
   const errors = document.errors.map((error) =>
     errorAt(Math.max(0, Math.min(error.pos[0], lastText)), error.message),
   );
+  const { value, errors: conversionErrors } =
+    errors.length > 0
+      ? { value: undefined, errors: [] }
+      : convert(document, errorAt);
 
   return {
-    value: errors.length > 0 ? undefined : (document.toJS() as unknown),
-    errors,
+    value,
+    errors: [...errors, ...conversionErrors],
     /** An error at the value `keyPath` names, or with `on: 'key'` at its key, falling back to its nearest ancestor that exists. */
     at(
       keyPath: (string | number)[],
@@ -61,4 +65,29 @@ export function parseYamlSource(path: string, text: string, lineOffset = 0) {
       return errorAt(document.contents?.range[0] ?? 0, message);
     },
   };
+}
+
+/** An alias that names no anchor, or more aliases than the resource limit allows, only fails when the document is converted; the error is pinned to the alias that does not resolve, or else the first alias. */
+function convert(
+  document: ReturnType<typeof parseDocument>,
+  errorAt: (offset: number, message: string) => TemplateFileError,
+): { value: unknown; errors: TemplateFileError[] } {
+  try {
+    return { value: document.toJS() as unknown, errors: [] };
+  } catch (error) {
+    const aliases: { offset: number; resolves: boolean }[] = [];
+    visit(document, {
+      Alias(_, alias) {
+        aliases.push({
+          offset: alias.range![0],
+          resolves: alias.resolve(document) !== undefined,
+        });
+      },
+    });
+    const at = aliases.find((alias) => !alias.resolves) ?? aliases[0]!;
+    return {
+      value: undefined,
+      errors: [errorAt(at.offset, (error as Error).message)],
+    };
+  }
 }

@@ -165,6 +165,25 @@ describe('parseIssueTemplateConfig', () => {
     expect(result.errors[2].message).toContain('extra');
   });
 
+  it('reports contact_links written with no list', () => {
+    const result = config('contact_links:\n');
+    expect(result.contactLinks).toEqual([]);
+    expect(result.errors).toEqual([
+      expect.objectContaining({
+        line: 1,
+        message: 'contact_links must be a list',
+      }),
+    ]);
+  });
+
+  it('reports an alias that names no anchor instead of failing the directory', () => {
+    const result = config('blank_issues_enabled: *missing\n');
+    expect(result.blankIssuesEnabled).toBe(true);
+    expect(result.errors).toEqual([
+      expect.objectContaining({ line: 1, column: 23 }),
+    ]);
+  });
+
   it('reports a dropped contact link on its line', () => {
     const result = config(
       'contact_links:\n  - name: Ok\n    url: https://example.com\n  - name: Bad\n    url: javascript:alert(1)\n',

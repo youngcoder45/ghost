@@ -136,7 +136,7 @@ export function parseIssueTemplateConfig(
         'blank_issues_enabled must be true or false',
       ),
     );
-  const links = config.contact_links ?? [];
+  const links = config.contact_links === undefined ? [] : config.contact_links;
   if (!Array.isArray(links))
     errors.push(yaml.at(['contact_links'], 'contact_links must be a list'));
 
@@ -200,6 +200,7 @@ export async function loadIssueTemplates({
       .filter(
         (entry) =>
           entry.type === 'blob' &&
+          /\.(md|ya?ml)$/i.test(entry.name) &&
           entry.size !== null &&
           entry.size <= MAX_BLOB_BYTES,
       )
