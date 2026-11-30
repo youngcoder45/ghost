@@ -10024,6 +10024,193 @@
         ]
       }
     },
+    "/api/repositories/{username}/{slug}/issue-templates": {
+      "get": {
+        "description": "The Markdown templates in `.ghost/ISSUE_TEMPLATE` or else `.github/ISSUE_TEMPLATE` on the default branch, with the blank issue and contact link settings of the `config.yml` beside them.",
+        "operationId": "ThreadTemplatesController_getIssueTemplates",
+        "parameters": [
+          {
+            "name": "username",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetIssueTemplatesResponseDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "List the issue templates",
+        "tags": [
+          "Repositories"
+        ]
+      }
+    },
+    "/api/repositories/{username}/{slug}/thread-templates/errors": {
+      "get": {
+        "description": "Every problem in the issue template directory in effect at a ref: Markdown templates without front matter or a name, issue forms that break GitHub's syntax, and config.yml keys that are wrong. Each is pinned to its line.",
+        "operationId": "ThreadTemplatesController_getThreadTemplateErrors",
+        "parameters": [
+          {
+            "name": "username",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ref",
+            "required": false,
+            "in": "query",
+            "description": "Branch, tag or commit sha to check the templates of. Omit for the default branch.",
+            "schema": {
+              "example": "main",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetThreadTemplateErrorsResponseDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Check the issue templates",
+        "tags": [
+          "Repositories"
+        ]
+      }
+    },
+    "/api/repositories/{username}/{slug}/pull-request-template": {
+      "get": {
+        "description": "The `PULL_REQUEST_TEMPLATE.md` on the default branch, looked for in `.ghost/`, `.github/`, the root and `docs/`, in that order.",
+        "operationId": "ThreadTemplatesController_getPullRequestTemplate",
+        "parameters": [
+          {
+            "name": "username",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetPullRequestTemplateResponseDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "summary": "Get the pull request template",
+        "tags": [
+          "Repositories"
+        ]
+      }
+    },
     "/api/imports/github": {
       "get": {
         "description": "Whether this instance imports from GitHub, and whether the signed-in user has linked the GitHub account an import reads with.",
@@ -30328,6 +30515,509 @@
         },
         "required": [
           "issues"
+        ]
+      },
+      "MarkdownIssueTemplateDTO": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "markdown"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "description": "File name within the template directory, the value `?template=` names it by on the new issue page.",
+            "example": "bug_report.md"
+          },
+          "name": {
+            "type": "string",
+            "example": "Bug report"
+          },
+          "about": {
+            "type": "string",
+            "description": "Empty when the template does not describe itself.",
+            "example": "Something does not work as documented"
+          },
+          "title": {
+            "type": "string",
+            "description": "Title the new issue starts with; empty for none.",
+            "example": "[Bug] "
+          },
+          "labels": {
+            "description": "Labels the new issue starts with, leaving out names the repository has no label for.",
+            "example": [
+              "bug"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assignees": {
+            "description": "Users the new issue starts assigned to, leaving out logins no account has.",
+            "example": [
+              "octocat"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "body": {
+            "type": "string",
+            "description": "Markdown the description starts with, after the front matter."
+          }
+        },
+        "required": [
+          "kind",
+          "file",
+          "name",
+          "about",
+          "title",
+          "labels",
+          "assignees",
+          "body"
+        ]
+      },
+      "IssueFormMarkdownDTO": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "markdown"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "description": "Markdown shown on the form and left out of the issue."
+          }
+        },
+        "required": [
+          "type",
+          "value"
+        ]
+      },
+      "IssueFormInputDTO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Names the field in `?<id>=` prefill links; null when the form gives it none.",
+            "nullable": true,
+            "example": "version"
+          },
+          "label": {
+            "type": "string",
+            "description": "Heads the answer in the issue body.",
+            "example": "Version"
+          },
+          "description": {
+            "type": "string",
+            "description": "Markdown shown under the label; empty for none."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "input"
+            ]
+          },
+          "placeholder": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "description": "Text the field starts with."
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "type",
+          "placeholder",
+          "value",
+          "required"
+        ]
+      },
+      "IssueFormTextareaDTO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Names the field in `?<id>=` prefill links; null when the form gives it none.",
+            "nullable": true,
+            "example": "version"
+          },
+          "label": {
+            "type": "string",
+            "description": "Heads the answer in the issue body.",
+            "example": "Version"
+          },
+          "description": {
+            "type": "string",
+            "description": "Markdown shown under the label; empty for none."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "textarea"
+            ]
+          },
+          "placeholder": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "description": "Text the field starts with."
+          },
+          "render": {
+            "type": "string",
+            "description": "Language the answer is fenced as code in; null for Markdown.",
+            "nullable": true,
+            "example": "shell"
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "type",
+          "placeholder",
+          "value",
+          "render",
+          "required"
+        ]
+      },
+      "IssueFormDropdownDTO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Names the field in `?<id>=` prefill links; null when the form gives it none.",
+            "nullable": true,
+            "example": "version"
+          },
+          "label": {
+            "type": "string",
+            "description": "Heads the answer in the issue body.",
+            "example": "Version"
+          },
+          "description": {
+            "type": "string",
+            "description": "Markdown shown under the label; empty for none."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "dropdown"
+            ]
+          },
+          "options": {
+            "example": [
+              "Firefox",
+              "Chrome"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "multiple": {
+            "type": "boolean",
+            "description": "Whether several options may be chosen."
+          },
+          "default": {
+            "type": "number",
+            "description": "Index of the option chosen to start with; null for none.",
+            "nullable": true
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "type",
+          "options",
+          "multiple",
+          "default",
+          "required"
+        ]
+      },
+      "IssueFormCheckboxOptionDTO": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "I agree to follow the Code of Conduct"
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether the box must be ticked before the issue is opened."
+          }
+        },
+        "required": [
+          "label",
+          "required"
+        ]
+      },
+      "IssueFormCheckboxesDTO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Names the field in `?<id>=` prefill links; null when the form gives it none.",
+            "nullable": true,
+            "example": "version"
+          },
+          "label": {
+            "type": "string",
+            "description": "Heads the answer in the issue body.",
+            "example": "Version"
+          },
+          "description": {
+            "type": "string",
+            "description": "Markdown shown under the label; empty for none."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "checkboxes"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssueFormCheckboxOptionDTO"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "type",
+          "options"
+        ]
+      },
+      "IssueFormDTO": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "form"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "description": "File name within the template directory, the value `?template=` names it by on the new issue page.",
+            "example": "bug_report.yml"
+          },
+          "name": {
+            "type": "string",
+            "example": "Bug report"
+          },
+          "description": {
+            "type": "string",
+            "example": "File a bug report"
+          },
+          "title": {
+            "type": "string",
+            "description": "Title the new issue starts with; empty for none."
+          },
+          "labels": {
+            "description": "Labels the new issue starts with, leaving out names the repository has no label for.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assignees": {
+            "description": "Users the new issue starts assigned to, leaving out logins no account has.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "body": {
+            "type": "array",
+            "description": "The form, in file order.",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/IssueFormMarkdownDTO"
+                },
+                {
+                  "$ref": "#/components/schemas/IssueFormInputDTO"
+                },
+                {
+                  "$ref": "#/components/schemas/IssueFormTextareaDTO"
+                },
+                {
+                  "$ref": "#/components/schemas/IssueFormDropdownDTO"
+                },
+                {
+                  "$ref": "#/components/schemas/IssueFormCheckboxesDTO"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "file",
+          "name",
+          "description",
+          "title",
+          "labels",
+          "assignees",
+          "body"
+        ]
+      },
+      "IssueContactLinkDTO": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Ask a question"
+          },
+          "url": {
+            "type": "string",
+            "description": "Always an http or https URL.",
+            "example": "https://example.com/discussions"
+          },
+          "about": {
+            "type": "string",
+            "example": "Questions are answered in the forum, not the issue tracker."
+          }
+        },
+        "required": [
+          "name",
+          "url",
+          "about"
+        ]
+      },
+      "GetIssueTemplatesResponseDTO": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string",
+            "description": "The template directory in effect on the default branch, or null when there is none.",
+            "nullable": true,
+            "example": ".github/ISSUE_TEMPLATE"
+          },
+          "templates": {
+            "type": "array",
+            "description": "Markdown templates and issue forms that are valid, sorted by file name. A broken file is left out and reported by the template errors endpoint.",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/MarkdownIssueTemplateDTO"
+                },
+                {
+                  "$ref": "#/components/schemas/IssueFormDTO"
+                }
+              ]
+            }
+          },
+          "blankIssuesEnabled": {
+            "type": "boolean",
+            "description": "False when `config.yml` sets `blank_issues_enabled: false`.",
+            "example": true
+          },
+          "contactLinks": {
+            "description": "The valid `contact_links` of `config.yml`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssueContactLinkDTO"
+            }
+          }
+        },
+        "required": [
+          "directory",
+          "templates",
+          "blankIssuesEnabled",
+          "contactLinks"
+        ]
+      },
+      "TemplateFileErrorDTO": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "example": ".github/ISSUE_TEMPLATE/bug.yml"
+          },
+          "line": {
+            "type": "number",
+            "example": 4
+          },
+          "column": {
+            "type": "number",
+            "example": 5
+          },
+          "message": {
+            "type": "string",
+            "example": "type must be one of markdown, input, textarea, dropdown, checkboxes"
+          },
+          "source": {
+            "type": "string",
+            "description": "The whole line as written.",
+            "example": "  - type: slider"
+          }
+        },
+        "required": [
+          "path",
+          "line",
+          "column",
+          "message",
+          "source"
+        ]
+      },
+      "GetThreadTemplateErrorsResponseDTO": {
+        "type": "object",
+        "properties": {
+          "errors": {
+            "description": "Every problem in the template files that count at the ref, by path, then line.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateFileErrorDTO"
+            }
+          }
+        },
+        "required": [
+          "errors"
+        ]
+      },
+      "GetPullRequestTemplateResponseDTO": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The pull request template on the default branch, or null when there is none.",
+            "nullable": true,
+            "example": ".github/PULL_REQUEST_TEMPLATE.md"
+          },
+          "body": {
+            "type": "string",
+            "description": "Markdown a new pull request description starts with; null when there is no template.",
+            "nullable": true
+          }
+        },
+        "required": [
+          "path",
+          "body"
         ]
       },
       "GitHubImportStatusDTO": {

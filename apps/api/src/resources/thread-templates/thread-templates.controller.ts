@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Session } from '@nestjs/common';
+import { Controller, Get, Param, Query, Session } from '@nestjs/common';
 import {
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -13,6 +13,8 @@ import { TransformToLowercasePipe } from '../../pipes/transform-to-lowercase/tra
 import {
   GetIssueTemplatesResponseDTO,
   GetPullRequestTemplateResponseDTO,
+  GetThreadTemplateErrorsQueryDTO,
+  GetThreadTemplateErrorsResponseDTO,
 } from './dto/thread-templates.dto.js';
 import { ThreadTemplatesService } from '../../services/thread-templates/thread-templates.service.js';
 
@@ -39,6 +41,29 @@ export class ThreadTemplatesController {
       username,
       repo: slug,
       requesterId: session?.user?.id,
+    });
+  }
+
+  @Get(':username/:slug/thread-templates/errors')
+  @SignInOptional()
+  @ApiOperation({
+    summary: 'Check the issue templates',
+    description:
+      "Every problem in the issue template directory in effect at a ref: Markdown templates without front matter or a name, issue forms that break GitHub's syntax, and config.yml keys that are wrong. Each is pinned to its line.",
+  })
+  @ApiOkResponse({ type: GetThreadTemplateErrorsResponseDTO })
+  @ApiNotFoundResponse({ type: ErrorResponseDTO })
+  getThreadTemplateErrors(
+    @Param('username', TransformToLowercasePipe) username: string,
+    @Param('slug') slug: string,
+    @Session() session: UserSession | undefined,
+    @Query() query: GetThreadTemplateErrorsQueryDTO,
+  ): Promise<GetThreadTemplateErrorsResponseDTO> {
+    return this.templates.templateErrors({
+      username,
+      repo: slug,
+      requesterId: session?.user?.id,
+      ref: query.ref,
     });
   }
 

@@ -28,7 +28,7 @@ describe.skipIf(!hasBackends)('issue and pull request templates', () => {
       { cwd: work, encoding: 'utf8' },
     ).trim();
   // The server runs in this process, so anything that talks to it must not block the event loop.
-  const push = (to: string) =>
+  const push = (to: string, branch = 'main') =>
     promisify(execFile)(
       'git',
       [
@@ -36,7 +36,7 @@ describe.skipIf(!hasBackends)('issue and pull request templates', () => {
         '-q',
         '-f',
         `${origin.replace('://', `://${ownerName}:${owner.key}@`)}/${to}.git`,
-        'HEAD:main',
+        `HEAD:${branch}`,
       ],
       { cwd: work, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } },
     );
@@ -89,9 +89,32 @@ describe.skipIf(!hasBackends)('issue and pull request templates', () => {
         '    about: Questions go here',
         '',
       ].join('\n'),
+      '.github/ISSUE_TEMPLATE/feature.yml': [
+        'name: Feature request',
+        'description: Ask for something new',
+        'labels: [bug, nope]',
+        'body:',
+        '  - type: input',
+        '    id: idea',
+        '    attributes:',
+        '      label: Idea',
+        '    validations:',
+        '      required: true',
+        '',
+      ].join('\n'),
+      '.github/ISSUE_TEMPLATE/broken.yml': [
+        'name: Broken',
+        'description: Not a form yet',
+        'body:',
+        '  - type: slider',
+        '',
+      ].join('\n'),
       '.github/PULL_REQUEST_TEMPLATE.md': '## What changed\n',
     });
     await push(`${ownerName}/widget`);
+    git('rm', '-q', '.github/ISSUE_TEMPLATE/broken.yml');
+    git('commit', '-q', '-m', 'fix');
+    await push(`${ownerName}/widget`, 'fixed');
   }, 120_000);
 
   afterAll(async () => {
@@ -116,6 +139,26 @@ describe.skipIf(!hasBackends)('issue and pull request templates', () => {
           assignees: [helperName],
           body: 'Steps to reproduce\n',
         },
+        {
+          kind: 'form',
+          file: 'feature.yml',
+          name: 'Feature request',
+          description: 'Ask for something new',
+          title: '',
+          labels: ['Bug'],
+          assignees: [],
+          body: [
+            {
+              type: 'input',
+              id: 'idea',
+              label: 'Idea',
+              description: '',
+              placeholder: '',
+              value: '',
+              required: true,
+            },
+          ],
+        },
       ],
       blankIssuesEnabled: false,
       contactLinks: [
@@ -126,6 +169,35 @@ describe.skipIf(!hasBackends)('issue and pull request templates', () => {
         },
       ],
     });
+  });
+
+  it('reports the broken template files on the default branch', async () => {
+    const { body } = await api()
+      .get(`/api/repositories/${ownerName}/widget/thread-templates/errors`)
+      .expect(200);
+    expect(body).toEqual({
+      errors: [
+        {
+          path: '.github/ISSUE_TEMPLATE/broken.yml',
+          line: 4,
+          column: 11,
+          message: expect.stringContaining('type must be one of'),
+          source: '  - type: slider',
+        },
+      ],
+    });
+  });
+
+  it('reports the template files on the ref asked for', async () => {
+    const { body } = await api()
+      .get(`/api/repositories/${ownerName}/widget/thread-templates/errors`)
+      .query({ ref: 'fixed' })
+      .expect(200);
+    expect(body).toEqual({ errors: [] });
+    await api()
+      .get(`/api/repositories/${ownerName}/widget/thread-templates/errors`)
+      .query({ ref: 'nope' })
+      .expect(404);
   });
 
   it('reads the pull request template', async () => {

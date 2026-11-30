@@ -3,12 +3,16 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import { DATABASE } from '../../database/database.module.js';
-import { resolveDefaultRef } from '../../lib/git/tree/resolve-ref.js';
+import {
+  resolveDefaultRef,
+  resolveRequestedRef,
+} from '../../lib/git/tree/resolve-ref.js';
 import { loadIssueTemplates } from '../../lib/thread-templates/issue-templates.js';
 import { loadPullRequestTemplate } from '../../lib/thread-templates/pull-request-templates.js';
 import type {
   GetIssueTemplatesResponseDTO,
   GetPullRequestTemplateResponseDTO,
+  GetThreadTemplateErrorsResponseDTO,
 } from '../../resources/thread-templates/dto/thread-templates.dto.js';
 import { RepositoryAccessService } from '../git/repository-access/repository-access.service.js';
 import { RepositoryMaterializerService } from '../git/materializer/repository-materializer.service.js';
@@ -35,9 +39,10 @@ export class ThreadTemplatesService {
   async issueTemplatesOf(
     repository: TemplateRepository,
   ): Promise<GetIssueTemplatesResponseDTO> {
-    const chooser = await loadIssueTemplates(await this.open(repository));
-    const labelNames = chooser.templates.flatMap((template) => template.labels);
-    const logins = chooser.templates.flatMap((template) => template.assignees);
+    const { directory, templates, blankIssuesEnabled, contactLinks } =
+      await loadIssueTemplates(await this.open(repository));
+    const labelNames = templates.flatMap((template) => template.labels);
+    const logins = templates.flatMap((template) => template.assignees);
     const [labels, users] = await Promise.all([
       labelNames.length === 0
         ? []
@@ -75,8 +80,10 @@ export class ThreadTemplatesService {
       ),
     );
     return {
-      ...chooser,
-      templates: chooser.templates.map((template) => ({
+      directory,
+      blankIssuesEnabled,
+      contactLinks,
+      templates: templates.map((template) => ({
         ...template,
         labels: template.labels.flatMap(
           (name) => labelByName.get(name.toLowerCase()) ?? [],
@@ -86,6 +93,22 @@ export class ThreadTemplatesService {
         ),
       })),
     };
+  }
+
+  async templateErrors({
+    ref,
+    ...target
+  }: {
+    username: string;
+    repo: string;
+    requesterId?: string;
+    ref?: string;
+  }): Promise<GetThreadTemplateErrorsResponseDTO> {
+    const repository = await this.access.authorize(target);
+    const { errors } = await loadIssueTemplates(
+      await this.open(repository, ref),
+    );
+    return { errors };
   }
 
   async pullRequestTemplates(target: {
@@ -103,14 +126,17 @@ export class ThreadTemplatesService {
     return { path: template?.path ?? null, body: template?.body ?? null };
   }
 
-  private async open(repository: TemplateRepository) {
+  private async open(repository: TemplateRepository, requested?: string) {
     const gitDir = await this.materializer.open(repository);
+    const name = requested?.trim();
     return {
       gitDir,
-      ref: await resolveDefaultRef({
-        gitDir,
-        defaultBranch: repository.defaultBranch,
-      }),
+      ref: name
+        ? (await resolveRequestedRef({ gitDir, requested: name })).ref
+        : await resolveDefaultRef({
+            gitDir,
+            defaultBranch: repository.defaultBranch,
+          }),
     };
   }
 }

@@ -1,10 +1,13 @@
+import { BranchNotFoundError } from '../../repositories/repositories.errors.js';
 import { runGit } from '../exec/run-git.js';
+import { listBranches } from '../refs/list-refs.js';
+import { listTags } from '../tags/list-tags.js';
 
 export const FALLBACK_REF = 'refs/heads/main';
 
-/** Accepts "main" or "refs/heads/main" and always returns the full ref. */
 export const BRANCH_PREFIX = 'refs/heads/';
 
+/** Accepts "main" or "refs/heads/main" and always returns the full ref. */
 export function toBranchRef(branch: string) {
   return branch.startsWith('refs/') ? branch : `${BRANCH_PREFIX}${branch}`;
 }
@@ -93,6 +96,29 @@ export async function resolveTargetCommit({
     ? (await resolveRevision({ gitDir, branches, tags, requested }))?.ref
     : await resolveDefaultRef({ gitDir, defaultBranch });
   return ref ? resolveCommit(gitDir, ref) : null;
+}
+
+/** A branch, tag or commit a caller named, as `resolveRevision` reads it. */
+export async function resolveRequestedRef({
+  gitDir,
+  requested,
+}: {
+  gitDir: string;
+  requested: string;
+}): Promise<{ ref: string; detached: boolean }> {
+  // Pages almost always name a branch; one exact lookup settles that without listing every branch and tag.
+  const branch = requested.replace(/^refs\/heads\//, '');
+  if (await isBranch(gitDir, branch)) {
+    return { ref: `refs/heads/${branch}`, detached: false };
+  }
+
+  const [branches, tags] = await Promise.all([
+    listBranches(gitDir),
+    listTags(gitDir),
+  ]);
+  const resolved = await resolveRevision({ gitDir, branches, tags, requested });
+  if (!resolved) throw new BranchNotFoundError(requested);
+  return resolved;
 }
 
 /** Whether `name` is exactly a branch. `show-ref --verify` takes no revision syntax, so `main~1` is not one. */

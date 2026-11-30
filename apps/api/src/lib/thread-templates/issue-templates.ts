@@ -4,6 +4,8 @@ import { MAX_BLOB_BYTES, isTextBlob } from '../git/blob/read-blob.js';
 import { readObjects } from '../git/exec/object-types.js';
 import { runGitBuffer } from '../git/exec/run-git.js';
 import { listTree } from '../git/tree/list-tree.js';
+import { type IssueForm, parseIssueForm } from './issue-forms.js';
+import { nameList } from './name-list.js';
 import { parseYamlSource, type TemplateFileError } from './yaml-source.js';
 
 /** Only the first directory present counts, the way only the first CODEOWNERS does. */
@@ -25,11 +27,12 @@ export type MarkdownIssueTemplate = {
 
 export type ContactLink = { name: string; url: string; about: string };
 
-export type IssueTemplateChooser = {
+export type IssueTemplateDirectory = {
   directory: string | null;
-  templates: MarkdownIssueTemplate[];
+  templates: (MarkdownIssueTemplate | IssueForm)[];
   blankIssuesEnabled: boolean;
   contactLinks: ContactLink[];
+  errors: TemplateFileError[];
 };
 
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
@@ -101,9 +104,10 @@ const CONTACT_LINK = z.strictObject({
 export function parseIssueTemplateConfig(
   path: string,
   text: string,
-): Pick<IssueTemplateChooser, 'blankIssuesEnabled' | 'contactLinks'> & {
-  errors: TemplateFileError[];
-} {
+): Pick<
+  IssueTemplateDirectory,
+  'blankIssuesEnabled' | 'contactLinks' | 'errors'
+> {
   const yaml = parseYamlSource(path, text);
   const config = yaml.value ?? {};
   if (yaml.errors.length > 0 || !isRecord(config)) {
@@ -162,66 +166,99 @@ export function parseIssueTemplateConfig(
   };
 }
 
-/** The issue templates of a ref, sorted by file name as GitHub sorts them. */
+/** The templates of the issue template directory in effect at a ref, sorted by file name as GitHub sorts them, and the errors of every file in it that is meant to be one. */
 export async function loadIssueTemplates({
   gitDir,
   ref,
 }: {
   gitDir: string;
   ref: string;
-}): Promise<IssueTemplateChooser> {
+}): Promise<IssueTemplateDirectory> {
   const objects = await readObjects({
     gitDir,
     revisions: ISSUE_TEMPLATE_DIRECTORIES.map((path) => `${ref}:${path}`),
   });
-  const index = ISSUE_TEMPLATE_DIRECTORIES.findIndex(
+  const directory = ISSUE_TEMPLATE_DIRECTORIES.find(
     (path) => objects.get(`${ref}:${path}`)?.type === 'tree',
   );
-  if (index === -1) {
+  if (!directory) {
     return {
       directory: null,
       templates: [],
       blankIssuesEnabled: true,
       contactLinks: [],
+      errors: [],
     };
   }
 
-  const directory = ISSUE_TEMPLATE_DIRECTORIES[index];
-  const tree = objects.get(`${ref}:${directory}`)!.oid;
-  const files = (await listTree({ gitDir, ref: tree, prefix: '' })).filter(
-    (entry) =>
-      entry.type === 'blob' &&
-      entry.size !== null &&
-      entry.size <= MAX_BLOB_BYTES,
+  const entries = await listTree({
+    gitDir,
+    ref: objects.get(`${ref}:${directory}`)!.oid,
+    prefix: '',
+  });
+  const files = await Promise.all(
+    entries
+      .filter(
+        (entry) =>
+          entry.type === 'blob' &&
+          entry.size !== null &&
+          entry.size <= MAX_BLOB_BYTES,
+      )
+      .map(async (entry) => ({
+        name: entry.name,
+        path: `${directory}/${entry.name}`,
+        text: await readText(gitDir, entry.oid),
+      })),
   );
-  const texts = await Promise.all(
-    files.map(async (entry) => ({
-      name: entry.name,
-      text: await readText(gitDir, entry.oid),
-    })),
+  const readable = files.flatMap((file) =>
+    file.text === null ? [] : [{ ...file, text: file.text }],
   );
 
-  const config = texts.find(
-    (file) => file.name === 'config.yml' || file.name === 'config.yaml',
+  // GitHub reads config.yml; config.yaml only counts without one.
+  const config =
+    readable.find((file) => file.name === 'config.yml') ??
+    readable.find((file) => file.name === 'config.yaml');
+  const settings = config
+    ? parseIssueTemplateConfig(config.path, config.text)
+    : { blankIssuesEnabled: true, contactLinks: [], errors: [] };
+
+  const parsed = readable.flatMap(
+    (
+      file,
+    ): (
+      | ReturnType<typeof parseMarkdownIssueTemplate>
+      | ReturnType<typeof parseIssueForm>
+    )[] => {
+      if (/\.md$/i.test(file.name)) {
+        return [parseMarkdownIssueTemplate(file.path, file.name, file.text)];
+      }
+      if (/\.ya?ml$/i.test(file.name) && !/^config\.ya?ml$/.test(file.name)) {
+        return [parseIssueForm(file.path, file.name, file.text)];
+      }
+      return [];
+    },
   );
-  const { blankIssuesEnabled, contactLinks } = config?.text
-    ? parseIssueTemplateConfig(`${directory}/${config.name}`, config.text)
-    : { blankIssuesEnabled: true, contactLinks: [] };
+
   return {
     directory,
-    templates: texts
-      .flatMap(({ name, text }) => {
-        if (!/\.md$/i.test(name) || text === null) return [];
-        const parsed = parseMarkdownIssueTemplate(
-          `${directory}/${name}`,
-          name,
-          text,
-        );
-        return 'template' in parsed ? [parsed.template] : [];
-      })
+    templates: parsed
+      .flatMap((result): (MarkdownIssueTemplate | IssueForm)[] =>
+        'template' in result
+          ? [result.template]
+          : 'form' in result
+            ? [result.form]
+            : [],
+      )
       .sort((a, b) => a.file.localeCompare(b.file)),
-    blankIssuesEnabled,
-    contactLinks,
+    blankIssuesEnabled: settings.blankIssuesEnabled,
+    contactLinks: settings.contactLinks,
+    errors: [
+      ...settings.errors,
+      ...parsed.flatMap((result) => ('errors' in result ? result.errors : [])),
+    ].sort(
+      (a, b) =>
+        a.path.localeCompare(b.path) || a.line - b.line || a.column - b.column,
+    ),
   };
 }
 
@@ -235,17 +272,4 @@ async function readText(gitDir: string, oid: string) {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** A YAML list of names, or one comma-separated string of them. */
-export function nameList(value: unknown): string[] {
-  const names = typeof value === 'string' ? value.split(',') : value;
-  if (!Array.isArray(names)) return [];
-  return [
-    ...new Set(
-      names.flatMap((name) =>
-        typeof name === 'string' && name.trim() ? [name.trim()] : [],
-      ),
-    ),
-  ];
 }

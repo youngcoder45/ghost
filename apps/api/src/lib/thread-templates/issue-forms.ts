@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { nameList } from './issue-templates.js';
+import { nameList } from './name-list.js';
 import { parseYamlSource, type TemplateFileError } from './yaml-source.js';
 
 type Field = { id: string | null; label: string; description: string };

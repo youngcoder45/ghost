@@ -225,6 +225,71 @@ describe('loadIssueTemplates', () => {
     git('commit', '-q', '-m', 'commit');
   };
 
+  const validForm =
+    'name: Feature\ndescription: Ask for one\nbody:\n  - type: input\n    attributes:\n      label: Idea\n';
+
+  it('lists Markdown templates and forms, and reports every broken file', async () => {
+    commit({
+      '.github/ISSUE_TEMPLATE/a.md': bugReport,
+      '.github/ISSUE_TEMPLATE/b.yml': validForm,
+      '.github/ISSUE_TEMPLATE/c.yml':
+        'name: C\ndescription: x\nbody:\n  - type: input\n    attributes:\n      label: A\n  - type: slider\n',
+      '.github/ISSUE_TEMPLATE/d.md': '# not a template\n',
+      '.github/ISSUE_TEMPLATE/e.yaml': validForm.replace('Feature', 'Other'),
+      '.github/ISSUE_TEMPLATE/config.yml': 'blank_issues_enabled: false\n',
+      '.github/ISSUE_TEMPLATE/config.yaml': 'blank_issues_enabled: [\n',
+      '.github/ISSUE_TEMPLATE/notes.txt': 'not read',
+      '.github/ISSUE_TEMPLATE/binary.md': Buffer.from([0, 1, 2]),
+      '.github/ISSUE_TEMPLATE/nested/deep.yml': 'broken: [\n',
+    });
+    const directory = await loadIssueTemplates({
+      gitDir,
+      ref: 'refs/heads/main',
+    });
+    expect(
+      directory.templates.map((template) => [template.kind, template.file]),
+    ).toEqual([
+      ['markdown', 'a.md'],
+      ['form', 'b.yml'],
+      ['form', 'e.yaml'],
+    ]);
+    expect(directory.blankIssuesEnabled).toBe(false);
+    expect(directory.errors.map((error) => [error.path, error.line])).toEqual([
+      ['.github/ISSUE_TEMPLATE/c.yml', 7],
+      ['.github/ISSUE_TEMPLATE/d.md', 1],
+    ]);
+  });
+
+  it('reports a broken config.yml and still falls back', async () => {
+    commit({
+      '.github/ISSUE_TEMPLATE/config.yml': 'blank_issues_enabled: maybe\n',
+    });
+    const directory = await loadIssueTemplates({
+      gitDir,
+      ref: 'refs/heads/main',
+    });
+    expect(directory.blankIssuesEnabled).toBe(true);
+    expect(directory.errors).toEqual([
+      expect.objectContaining({
+        path: '.github/ISSUE_TEMPLATE/config.yml',
+        line: 1,
+      }),
+    ]);
+  });
+
+  it('reports nothing from a directory that does not count', async () => {
+    commit({
+      '.ghost/ISSUE_TEMPLATE/a.md': bugReport,
+      '.github/ISSUE_TEMPLATE/broken.yml': 'broken: [\n',
+    });
+    const directory = await loadIssueTemplates({
+      gitDir,
+      ref: 'refs/heads/main',
+    });
+    expect(directory.directory).toBe('.ghost/ISSUE_TEMPLATE');
+    expect(directory.errors).toEqual([]);
+  });
+
   it('has nothing to offer in a repository without commits', async () => {
     expect(
       await loadIssueTemplates({ gitDir, ref: 'refs/heads/main' }),
@@ -233,6 +298,7 @@ describe('loadIssueTemplates', () => {
       templates: [],
       blankIssuesEnabled: true,
       contactLinks: [],
+      errors: [],
     });
   });
 
