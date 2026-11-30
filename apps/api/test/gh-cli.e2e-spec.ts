@@ -1,5 +1,11 @@
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -269,6 +275,82 @@ describe.skipIf(!hasBackends || !GH_E2E_HOST)('gh CLI', () => {
       'title',
     ]);
     expect(JSON.parse(out)).toEqual([{ title: 'Broken build' }]);
+  });
+
+  it('opens an issue and a pull request from the templates gh offers', async () => {
+    await api
+      .post('/api/repositories')
+      .set('cookie', owner.cookie)
+      .send({ name: 'templated', visibility: 'public' })
+      .expect(201);
+    const work = mkdtempSync(path.join(tmpdir(), 'gh-e2e-templates-'));
+    const git = (...args: string[]) =>
+      promisify(execFile)(
+        'git',
+        ['-c', 'user.name=E2E', '-c', 'user.email=e2e@example.com', ...args],
+        {
+          cwd: work,
+          env: { ...process.env, GIT_SSL_CAINFO: tlsFiles().certPath },
+        },
+      );
+    const remote = `https://${username}:${owner.key}@${GH_E2E_HOST}/${username}/templated.git`;
+    for (const [file, text] of Object.entries({
+      '.github/ISSUE_TEMPLATE/bug.md':
+        '---\nname: Bug report\nabout: Something is broken\n---\nSteps to reproduce\n',
+      '.github/PULL_REQUEST_TEMPLATE/feature.md': '## The feature\n',
+    })) {
+      mkdirSync(path.join(work, path.dirname(file)), { recursive: true });
+      writeFileSync(path.join(work, file), text);
+    }
+    await git('init', '-q', '-b', 'main');
+    await git('add', '.');
+    await git('commit', '-qm', 'templates');
+    await git('push', '-q', remote, 'main');
+    await git('checkout', '-q', '-b', 'change');
+    writeFileSync(path.join(work, 'change.txt'), 'change\n');
+    await git('add', '.');
+    await git('commit', '-qm', 'Add change.txt');
+    await git('push', '-q', remote, 'change');
+    rmSync(work, { recursive: true, force: true });
+    const repo = `${GH_E2E_HOST}/${username}/templated`;
+
+    const issue = await ok([
+      'issue',
+      'create',
+      '-R',
+      repo,
+      '--title',
+      'From a template',
+      '--template',
+      'Bug report',
+    ]);
+    const issueNumber = issue.trim().split('/').at(-1)!;
+    expect(
+      JSON.parse(
+        await ok(['issue', 'view', issueNumber, '-R', repo, '--json', 'body']),
+      ).body.trim(),
+    ).toBe('Steps to reproduce');
+
+    const pull = await ok([
+      'pr',
+      'create',
+      '-R',
+      repo,
+      '--title',
+      'From a template',
+      '--base',
+      'main',
+      '--head',
+      'change',
+      '--template',
+      'feature.md',
+    ]);
+    const pullNumber = pull.trim().split('/').at(-1)!;
+    expect(
+      JSON.parse(
+        await ok(['pr', 'view', pullNumber, '-R', repo, '--json', 'body']),
+      ).body.trim(),
+    ).toBe('## The feature');
   });
 
   it('creates an issue with a label and an assignee', async () => {

@@ -39,6 +39,13 @@ import {
   RepositoryRulesetResolver,
 } from '../../graphql/resolvers/repository/repository.resolver.js';
 import { RepositoryNodesService } from '../../graphql/resolvers/repository/repository-nodes.service.js';
+import {
+  IssueTemplateResolver,
+  PullRequestTemplateResolver,
+  RepositoryTemplatesResolver,
+} from '../../graphql/resolvers/repository/repository-templates.resolver.js';
+import { ThreadTemplateNodesService } from '../../graphql/resolvers/repository/thread-template-nodes.service.js';
+import { ThreadTemplatesModule } from '../../../resources/thread-templates/thread-templates.module.js';
 import { GithubCodeownersController } from './codeowners.controller.js';
 import { ReposController } from './repos.controller.js';
 import { GithubReposService } from './repos.service.js';
@@ -49,6 +56,7 @@ import { GithubReposService } from './repos.service.js';
     IssuesModule,
     RepositoriesModule,
     PullRequestsModule,
+    ThreadTemplatesModule,
   ],
   controllers: [ReposController, GithubCodeownersController],
   providers: [
@@ -59,6 +67,10 @@ import { GithubReposService } from './repos.service.js';
     RepositoryResolver,
     RepositoryOwnerResolver,
     RepositoryRulesetResolver,
+    RepositoryTemplatesResolver,
+    IssueTemplateResolver,
+    PullRequestTemplateResolver,
+    ThreadTemplateNodesService,
     IssueResolver,
     PullRequestResolver,
     CommitResolver,
