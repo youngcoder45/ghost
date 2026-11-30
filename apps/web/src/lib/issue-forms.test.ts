@@ -154,7 +154,7 @@ describe("issueFormBody", () => {
           given.includes(`- [X] ${option.label}`),
         );
       }
-      return element.render
+      return element.type === "textarea" && element.render
         ? given.replace(/^```\w*\n/, "").replace(/\n```\n$/, "")
         : given;
     });
