@@ -68,6 +68,7 @@
         "rxjs": "^7.8.2",
         "slugify": "^1.6.9",
         "ssh2": "^1.17.0",
+        "yaml": "^2.9.1",
         "zod": "4.5.4",
       },
       "devDependencies": {
