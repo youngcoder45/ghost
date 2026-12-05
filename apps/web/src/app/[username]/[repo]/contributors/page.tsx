@@ -1,6 +1,5 @@
 import { Users } from "lucide-react";
-import { botAppSlug } from "@ghost/permissions";
-import { BotBadge } from "@/components/users/bot-badge";
+import { UserName } from "@/components/users/user-link";
 import { ProfileAvatar } from "@/components/users/profile-avatar";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -72,8 +71,7 @@ export default async function ContributorsPage({
                         {contributor.name}
                       </Link>
                       <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-                        {botAppSlug(contributor.username) ?? contributor.username}
-                        {botAppSlug(contributor.username) && <BotBadge />}
+                        <UserName username={contributor.username} />
                       </span>
                     </>
                   ) : (

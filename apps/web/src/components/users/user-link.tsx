@@ -5,6 +5,17 @@ import { BotBadge } from "@/components/users/bot-badge";
 import { ProfileAvatar } from "@/components/users/profile-avatar";
 import { cn } from "@/lib/utils";
 
+/** A username as shown, a bot by its app's slug with a bot badge. */
+export function UserName({ username }: { username: string }) {
+  const app = botAppSlug(username);
+  return (
+    <>
+      {app ?? username}
+      {app && <BotBadge />}
+    </>
+  );
+}
+
 /** A username linking to its profile, with the avatar in front when `avatar` sets its size. A bot links to its app's page and wears a badge. A deleted account has no username and no profile to link to. `via` names the app a user-to-server token acted through, as GitHub's "via" does. */
 export function UserLink({
   username,
@@ -60,8 +71,7 @@ export function UserLink({
           fallbackClassName="text-[10px]"
         />
       )}
-      {app ?? username}
-      {app && <BotBadge />}
+      <UserName username={username} />
     </Link>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { UserName } from "@/components/users/user-link";
 import { ProfileAvatar } from "@/components/users/profile-avatar";
 import { Users } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -226,7 +227,7 @@ function InviteCard({ username, slug }: RepositoryProps) {
   );
 }
 
-function PersonRow({
+export function PersonRow({
   collaborator,
   children,
 }: {
@@ -244,7 +245,7 @@ function PersonRow({
       </ItemMedia>
       <ItemContent className="min-w-0">
         <ItemTitle>
-          {collaborator.username}
+          <UserName username={collaborator.username} />
           {collaborator.status !== "accepted" && (
             <Badge variant="outline" className="capitalize">
               {collaborator.role}

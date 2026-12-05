@@ -1,5 +1,6 @@
 "use client";
 
+import { UserName } from "@/components/users/user-link";
 import { ProfileAvatar } from "@/components/users/profile-avatar";
 import { UserRound } from "lucide-react";
 import Link from "next/link";
@@ -97,7 +98,7 @@ export function OutsideCollaborators({
                         href={`/${collaborator.username}`}
                         className="hover:underline"
                       >
-                        {collaborator.username}
+                        <UserName username={collaborator.username} />
                       </Link>
                     </ItemTitle>
                     <ItemDescription className="flex flex-wrap gap-1">

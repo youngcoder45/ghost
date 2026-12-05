@@ -1,5 +1,6 @@
 "use client";
 
+import { UserName } from "@/components/users/user-link";
 import { ProfileAvatar } from "@/components/users/profile-avatar";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -87,7 +88,9 @@ export function PeoplePicker({
             {(selected: string[]) => (
               <Fragment>
                 {selected.map((name) => (
-                  <ComboboxChip key={name}>{name}</ComboboxChip>
+                  <ComboboxChip key={name}>
+                    <UserName username={name} />
+                  </ComboboxChip>
                 ))}
                 <ComboboxChipsInput
                   id={id}
@@ -120,7 +123,9 @@ export function PeoplePicker({
                     fallbackClassName="text-[10px]"
                   />
                 )}
-                <span className="font-medium">{name}</span>
+                <span className="flex items-center gap-1 font-medium">
+                  <UserName username={name} />
+                </span>
                 <span className="truncate text-muted-foreground">
                   {byName.get(name)?.name}
                 </span>
