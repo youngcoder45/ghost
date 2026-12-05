@@ -5126,6 +5126,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apps/{slug}/listing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An app's marketplace listing, as its owner sees it
+         * @description The draft is created on first read, with the short description taken from the first 120 characters of the app description.
+         */
+        get: operations["AppListingsController_get"];
+        /**
+         * Change an app's marketplace listing
+         * @description A listed app cannot lose a required field: the change is refused with the missing fields.
+         */
+        put: operations["AppListingsController_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{slug}/listing/listed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * List the app on the marketplace
+         * @description Refused with `APP_LISTING_INCOMPLETE` and the missing fields until the logo and every required field are set.
+         */
+        put: operations["AppListingsController_list"];
+        post?: never;
+        /**
+         * Take the app off the marketplace
+         * @description The draft stays, and so does the date it was first listed.
+         */
+        delete: operations["AppListingsController_unlist"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organizations/{slug}/apps": {
         parameters: {
             query?: never;
@@ -9511,6 +9559,43 @@ export interface components {
             createdAt: string;
             /** @description Shown once. */
             clientSecret: string;
+        };
+        AppListingScreenshotDTO: {
+            /** @example als_abc123 */
+            id: string;
+            url: string;
+        };
+        AppListingDTO: {
+            shortDescription: string | null;
+            longDescription: string | null;
+            privacyPolicyUrl: string | null;
+            supportUrl: string | null;
+            termsUrl: string | null;
+            categories: ("api-management" | "chat" | "code-quality" | "code-review" | "continuous-integration" | "dependency-management" | "deployment" | "monitoring" | "project-management" | "publishing" | "security" | "testing" | "utilities")[];
+            /** @description In display order. */
+            screenshots: components["schemas"]["AppListingScreenshotDTO"][];
+            /** @description When the app was listed; null while it is a draft. */
+            listedAt: string | null;
+            /**
+             * @description The fields still blocking listing, `logo` among them. Empty once the app can be listed.
+             * @example [
+             *       "logo",
+             *       "longDescription"
+             *     ]
+             */
+            missing: string[];
+        };
+        UpdateAppListingDTO: {
+            shortDescription?: string | null;
+            /** @description Markdown. */
+            longDescription?: string | null;
+            /** @description An `https:` URL. */
+            privacyPolicyUrl?: string | null;
+            /** @description An `https:` URL or a `mailto:` address. */
+            supportUrl?: string | null;
+            /** @description An `https:` URL. */
+            termsUrl?: string | null;
+            categories?: ("api-management" | "chat" | "code-quality" | "code-review" | "continuous-integration" | "dependency-management" | "deployment" | "monitoring" | "project-management" | "publishing" | "security" | "testing" | "utilities")[];
         };
         PublicAppDTO: {
             /** @description The App ID: the JWT `iss`, and `integration_id` in rulesets. */
@@ -22592,6 +22677,182 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    AppListingsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppListingDTO"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    AppListingsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAppListingDTO"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppListingDTO"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    AppListingsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppListingDTO"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    AppListingsController_unlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppListingDTO"];
+                };
             };
             403: {
                 headers: {

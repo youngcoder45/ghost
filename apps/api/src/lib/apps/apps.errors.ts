@@ -194,3 +194,24 @@ export class ScopedTokenTargetError extends DomainError {
     );
   }
 }
+
+export class AppListingIncompleteError extends DomainError {
+  status: number = HttpStatus.UNPROCESSABLE_ENTITY;
+  readonly code = 'APP_LISTING_INCOMPLETE';
+
+  readonly details: { missing: string[] };
+
+  constructor(missing: string[]) {
+    super(`A listed app needs: ${missing.join(', ')}`);
+    this.details = { missing };
+  }
+}
+
+export class AppListedLogoRequiredError extends DomainError {
+  status: number = HttpStatus.UNPROCESSABLE_ENTITY;
+  readonly code = 'APP_LISTED_LOGO_REQUIRED';
+
+  constructor() {
+    super('A listed app needs a logo. Unlist it first');
+  }
+}

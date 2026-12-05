@@ -19,6 +19,7 @@ export class DomainErrorFilter implements ExceptionFilter<DomainError> {
     const request = ctx.getRequest<Request>();
     if (exception instanceof RateLimitedError) response.set(exception.headers);
     response.status(exception.status).json({
+      ...exception.details,
       statusCode: exception.status,
       error: exception.name,
       message: exception.message,

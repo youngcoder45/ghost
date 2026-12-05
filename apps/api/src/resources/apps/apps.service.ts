@@ -23,6 +23,7 @@ import {
 import { DATABASE } from '../../database/database.module.js';
 import {
   AppBotNameTakenError,
+  AppListedLogoRequiredError,
   AppNameTakenError,
   AppNameUnusableError,
   AppNotFoundError,
@@ -33,6 +34,7 @@ import {
   PrivateKeyNotFoundError,
   TooManyPrivateKeysError,
 } from '../../lib/apps/apps.errors.js';
+import { manageableApp } from '../../lib/apps/manageable-app.js';
 import { deleteApps } from '../../lib/apps/delete-apps.js';
 import {
   appPermissionsProblem,
@@ -116,7 +118,7 @@ export class AppsService {
   }
 
   async get(userId: string, slug: string): Promise<AppDTO> {
-    const { id } = await this.manageable(userId, slug);
+    const { id } = await manageableApp(this.db, userId, slug);
     return this.one(id);
   }
 
@@ -222,7 +224,7 @@ export class AppsService {
     slug: string,
     input: UpdateAppDTO,
   ): Promise<AppDTO> {
-    const app = await this.manageable(userId, slug);
+    const app = await manageableApp(this.db, userId, slug);
     if (
       (input.requestOauthOnInstall ?? app.requestOauthOnInstall) &&
       (input.callbackUrls ?? app.callbackUrls).length === 0
@@ -328,7 +330,7 @@ export class AppsService {
     userId: string,
     slug: string,
   ): Promise<CreatedClientSecretDTO> {
-    const { id } = await this.manageable(userId, slug);
+    const { id } = await manageableApp(this.db, userId, slug);
     return this.clients.createSecret(id);
   }
 
@@ -337,7 +339,7 @@ export class AppsService {
     slug: string,
     secretId: string,
   ): Promise<void> {
-    const { id } = await this.manageable(userId, slug);
+    const { id } = await manageableApp(this.db, userId, slug);
     await this.clients.removeSecret(id, secretId);
   }
 
@@ -358,7 +360,7 @@ export class AppsService {
 
   /** The app's endpoint, for its manager; a 404 without a webhook URL. */
   private async webhookOwner(userId: string, slug: string) {
-    const { id } = await this.manageable(userId, slug);
+    const { id } = await manageableApp(this.db, userId, slug);
     const [endpoint] = await this.db
       .select({ id: schema.webhookEndpoint.id })
       .from(schema.webhookEndpoint)
@@ -435,7 +437,7 @@ export class AppsService {
   }
 
   async remove(userId: string, slug: string): Promise<void> {
-    const { id } = await this.manageable(userId, slug);
+    const { id } = await manageableApp(this.db, userId, slug);
     await this.db.transaction((tx) => deleteApps(tx, eq(schema.app.id, id)));
   }
 
@@ -444,7 +446,7 @@ export class AppsService {
     userId: string,
     slug: string,
   ): Promise<CreatedPrivateKeyDTO> {
-    const { id } = await this.manageable(userId, slug);
+    const { id } = await manageableApp(this.db, userId, slug);
     const [held] = await this.db
       .select({ keys: count() })
       .from(schema.appPublicKey)
@@ -481,7 +483,7 @@ export class AppsService {
     slug: string,
     keyId: string,
   ): Promise<void> {
-    const { id } = await this.manageable(userId, slug);
+    const { id } = await manageableApp(this.db, userId, slug);
     const removed = await this.db
       .delete(schema.appPublicKey)
       .where(
@@ -501,7 +503,7 @@ export class AppsService {
     contentType: string,
     body: Buffer | undefined,
   ) {
-    const { id, botUserId } = await this.manageable(userId, slug);
+    const { id, botUserId } = await manageableApp(this.db, userId, slug);
     const { url } = await this.avatars.store({
       ownerId: id,
       contentType,
@@ -512,55 +514,42 @@ export class AppsService {
   }
 
   async removeLogo(userId: string, slug: string): Promise<void> {
-    const { id, botUserId } = await this.manageable(userId, slug);
-    await this.setLogoUrl(id, botUserId, null);
+    const { id, botUserId } = await manageableApp(this.db, userId, slug);
+    await this.db.transaction(async (tx) => {
+      // Listing locks this row too, so a logo cannot vanish between its check and its write.
+      const [listing] = await tx
+        .select({ listedAt: schema.appListing.listedAt })
+        .from(schema.appListing)
+        .where(eq(schema.appListing.appId, id))
+        .for('update');
+      if (listing?.listedAt) throw new AppListedLogoRequiredError();
+      await this.writeLogoUrl(tx, id, botUserId, null);
+    });
+    await this.clients.sync(id, { logoUrl: null });
     await this.avatars.remove(id);
   }
 
-  private async setLogoUrl(id: string, botUserId: string, url: string | null) {
-    await this.db.transaction(async (tx) => {
-      await tx
-        .update(schema.app)
-        .set({ logoUrl: url })
-        .where(eq(schema.app.id, id));
-      await tx
-        .update(schema.user)
-        .set({ image: url })
-        .where(eq(schema.user.id, botUserId));
-    });
+  private async setLogoUrl(id: string, botUserId: string, url: string) {
+    await this.db.transaction((tx) =>
+      this.writeLogoUrl(tx, id, botUserId, url),
+    );
     await this.clients.sync(id, { logoUrl: url });
   }
 
-  /** A live app the user owns, or one of an organization they administer. Someone else's personal app is a 404, as GitHub hides it. */
-  private async manageable(userId: string, slug: string) {
-    const [app] = await this.db
-      .select({
-        id: schema.app.id,
-        botUserId: schema.app.botUserId,
-        ownerUserId: schema.app.ownerUserId,
-        organization: schema.organization.slug,
-        permissions: schema.app.permissions,
-        events: schema.app.events,
-        requestOauthOnInstall: schema.app.requestOauthOnInstall,
-        callbackUrls: sql<
-          string[]
-        >`coalesce(${schema.oauthClient.redirectUris}, '{}'::text[])`,
-      })
-      .from(schema.app)
-      .leftJoin(
-        schema.organization,
-        eq(schema.organization.id, schema.app.ownerOrganizationId),
-      )
-      .leftJoin(
-        schema.oauthClient,
-        eq(schema.oauthClient.clientId, schema.app.oauthClientId),
-      )
-      .where(and(eq(schema.app.slug, slug), isNull(schema.app.deletedAt)));
-    if (!app) throw new AppNotFoundError();
-    if (app.organization)
-      await administeredOrganization(this.db, app.organization, userId);
-    else if (app.ownerUserId !== userId) throw new AppNotFoundError();
-    return app;
+  private async writeLogoUrl(
+    tx: Executor,
+    id: string,
+    botUserId: string,
+    url: string | null,
+  ) {
+    await tx
+      .update(schema.app)
+      .set({ logoUrl: url })
+      .where(eq(schema.app.id, id));
+    await tx
+      .update(schema.user)
+      .set({ image: url })
+      .where(eq(schema.user.id, botUserId));
   }
 
   private sealed(secret: string | null | undefined) {

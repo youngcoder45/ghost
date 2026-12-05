@@ -24012,6 +24012,250 @@
         ]
       }
     },
+    "/api/apps/{slug}/listing": {
+      "get": {
+        "description": "The draft is created on first read, with the short description taken from the first 120 characters of the app description.",
+        "operationId": "AppListingsController_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppListingDTO"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "summary": "An app's marketplace listing, as its owner sees it",
+        "tags": [
+          "Apps"
+        ]
+      },
+      "put": {
+        "description": "A listed app cannot lose a required field: the change is refused with the missing fields.",
+        "operationId": "AppListingsController_update",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAppListingDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppListingDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change an app's marketplace listing",
+        "tags": [
+          "Apps"
+        ]
+      }
+    },
+    "/api/apps/{slug}/listing/listed": {
+      "put": {
+        "description": "Refused with `APP_LISTING_INCOMPLETE` and the missing fields until the logo and every required field are set.",
+        "operationId": "AppListingsController_list",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppListingDTO"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List the app on the marketplace",
+        "tags": [
+          "Apps"
+        ]
+      },
+      "delete": {
+        "description": "The draft stays, and so does the date it was first listed.",
+        "operationId": "AppListingsController_unlist",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppListingDTO"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Take the app off the marketplace",
+        "tags": [
+          "Apps"
+        ]
+      }
+    },
     "/api/organizations/{slug}/apps": {
       "get": {
         "operationId": "OrganizationAppsController_list",
@@ -37964,6 +38208,155 @@
           "createdAt",
           "clientSecret"
         ]
+      },
+      "AppListingScreenshotDTO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "als_abc123"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url"
+        ]
+      },
+      "AppListingDTO": {
+        "type": "object",
+        "properties": {
+          "shortDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "longDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "privacyPolicyUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "supportUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "termsUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "api-management",
+                "chat",
+                "code-quality",
+                "code-review",
+                "continuous-integration",
+                "dependency-management",
+                "deployment",
+                "monitoring",
+                "project-management",
+                "publishing",
+                "security",
+                "testing",
+                "utilities"
+              ]
+            }
+          },
+          "screenshots": {
+            "description": "In display order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppListingScreenshotDTO"
+            }
+          },
+          "listedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the app was listed; null while it is a draft."
+          },
+          "missing": {
+            "description": "The fields still blocking listing, `logo` among them. Empty once the app can be listed.",
+            "example": [
+              "logo",
+              "longDescription"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "shortDescription",
+          "longDescription",
+          "privacyPolicyUrl",
+          "supportUrl",
+          "termsUrl",
+          "categories",
+          "screenshots",
+          "listedAt",
+          "missing"
+        ]
+      },
+      "UpdateAppListingDTO": {
+        "type": "object",
+        "properties": {
+          "shortDescription": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "longDescription": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 10000,
+            "description": "Markdown."
+          },
+          "privacyPolicyUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "An `https:` URL."
+          },
+          "supportUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "An `https:` URL or a `mailto:` address."
+          },
+          "termsUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "An `https:` URL."
+          },
+          "categories": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "enum": [
+                "api-management",
+                "chat",
+                "code-quality",
+                "code-review",
+                "continuous-integration",
+                "dependency-management",
+                "deployment",
+                "monitoring",
+                "project-management",
+                "publishing",
+                "security",
+                "testing",
+                "utilities"
+              ]
+            }
+          }
+        }
       },
       "PublicAppDTO": {
         "type": "object",
