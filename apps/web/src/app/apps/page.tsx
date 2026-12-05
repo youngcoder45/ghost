@@ -2,7 +2,6 @@ import { APP_CATEGORIES } from "@ghost/permissions";
 import type { Metadata } from "next";
 
 import { Marketplace } from "@/components/apps/marketplace";
-import { CursorPagination } from "@/components/cursor-pagination";
 import { createServerClient } from "@/lib/api/server";
 
 export const metadata: Metadata = { title: "Apps" };
@@ -28,10 +27,10 @@ export default async function MarketplacePage({
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-10 md:px-6">
       <h1 className="text-2xl font-semibold">Apps</h1>
-      <Marketplace apps={data?.apps ?? []} query={q} category={category} />
-      <CursorPagination
-        pathname="/apps"
-        params={{ q, category }}
+      <Marketplace
+        apps={data?.apps ?? []}
+        query={q}
+        category={category}
         cursor={cursor}
         nextCursor={data?.nextCursor}
       />
