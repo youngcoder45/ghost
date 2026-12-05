@@ -24487,6 +24487,84 @@
         ]
       }
     },
+    "/api/marketplace/apps": {
+      "get": {
+        "operationId": "MarketplaceController_list",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Matches the name or short description, ignoring case.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "api-management",
+                "chat",
+                "code-quality",
+                "code-review",
+                "continuous-integration",
+                "dependency-management",
+                "deployment",
+                "monitoring",
+                "project-management",
+                "publishing",
+                "security",
+                "testing",
+                "utilities"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor returned as `nextCursor` by the previous page. Omit for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListMarketplaceAppsResponseDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDTO"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Apps listed on the marketplace",
+        "tags": [
+          "Apps"
+        ]
+      }
+    },
     "/api/organizations/{slug}/apps": {
       "get": {
         "operationId": "OrganizationAppsController_list",
@@ -38604,6 +38682,69 @@
           "ids"
         ]
       },
+      "PublicAppListingDTO": {
+        "type": "object",
+        "properties": {
+          "shortDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "longDescription": {
+            "type": "string",
+            "nullable": true,
+            "description": "Markdown."
+          },
+          "privacyPolicyUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "supportUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "termsUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "api-management",
+                "chat",
+                "code-quality",
+                "code-review",
+                "continuous-integration",
+                "dependency-management",
+                "deployment",
+                "monitoring",
+                "project-management",
+                "publishing",
+                "security",
+                "testing",
+                "utilities"
+              ]
+            }
+          },
+          "screenshots": {
+            "description": "In display order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppListingScreenshotDTO"
+            }
+          }
+        },
+        "required": [
+          "shortDescription",
+          "longDescription",
+          "privacyPolicyUrl",
+          "supportUrl",
+          "termsUrl",
+          "categories",
+          "screenshots"
+        ]
+      },
       "PublicAppDTO": {
         "type": "object",
         "properties": {
@@ -38655,6 +38796,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "listing": {
+            "nullable": true,
+            "description": "Set only while the app is listed on the marketplace.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicAppListingDTO"
+              }
+            ]
           }
         },
         "required": [
@@ -38667,7 +38818,78 @@
           "owner",
           "installUrl",
           "permissions",
-          "events"
+          "events",
+          "listing"
+        ]
+      },
+      "MarketplaceAppDTO": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "logoUrl": {
+            "type": "string"
+          },
+          "shortDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "api-management",
+                "chat",
+                "code-quality",
+                "code-review",
+                "continuous-integration",
+                "dependency-management",
+                "deployment",
+                "monitoring",
+                "project-management",
+                "publishing",
+                "security",
+                "testing",
+                "utilities"
+              ]
+            }
+          },
+          "owner": {
+            "$ref": "#/components/schemas/AppOwnerDTO"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "logoUrl",
+          "shortDescription",
+          "categories",
+          "owner"
+        ]
+      },
+      "ListMarketplaceAppsResponseDTO": {
+        "type": "object",
+        "properties": {
+          "apps": {
+            "description": "Most recently first listed first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceAppDTO"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "apps",
+          "nextCursor"
         ]
       },
       "CreateInstallationDTO": {

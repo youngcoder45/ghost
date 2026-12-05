@@ -5231,6 +5231,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/marketplace/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Apps listed on the marketplace */
+        get: operations["MarketplaceController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organizations/{slug}/apps": {
         parameters: {
             query?: never;
@@ -9658,6 +9675,17 @@ export interface components {
             /** @description Every screenshot id of the listing, once, in the new display order. */
             ids: string[];
         };
+        PublicAppListingDTO: {
+            shortDescription: string | null;
+            /** @description Markdown. */
+            longDescription: string | null;
+            privacyPolicyUrl: string | null;
+            supportUrl: string | null;
+            termsUrl: string | null;
+            categories: ("api-management" | "chat" | "code-quality" | "code-review" | "continuous-integration" | "dependency-management" | "deployment" | "monitoring" | "project-management" | "publishing" | "security" | "testing" | "utilities")[];
+            /** @description In display order. */
+            screenshots: components["schemas"]["AppListingScreenshotDTO"][];
+        };
         PublicAppDTO: {
             /** @description The App ID: the JWT `iss`, and `integration_id` in rulesets. */
             appId: number;
@@ -9680,6 +9708,21 @@ export interface components {
                 [key: string]: "read" | "write";
             };
             events: string[];
+            /** @description Set only while the app is listed on the marketplace. */
+            listing: components["schemas"]["PublicAppListingDTO"] | null;
+        };
+        MarketplaceAppDTO: {
+            slug: string;
+            name: string;
+            logoUrl: string;
+            shortDescription: string | null;
+            categories: ("api-management" | "chat" | "code-quality" | "code-review" | "continuous-integration" | "dependency-management" | "deployment" | "monitoring" | "project-management" | "publishing" | "security" | "testing" | "utilities")[];
+            owner: components["schemas"]["AppOwnerDTO"];
+        };
+        ListMarketplaceAppsResponseDTO: {
+            /** @description Most recently first listed first. */
+            apps: components["schemas"]["MarketplaceAppDTO"][];
+            nextCursor: string | null;
         };
         CreateInstallationDTO: {
             /** @enum {string} */
@@ -23077,6 +23120,39 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    MarketplaceController_list: {
+        parameters: {
+            query?: {
+                /** @description Matches the name or short description, ignoring case. */
+                q?: string;
+                category?: "api-management" | "chat" | "code-quality" | "code-review" | "continuous-integration" | "dependency-management" | "deployment" | "monitoring" | "project-management" | "publishing" | "security" | "testing" | "utilities";
+                /** @description Opaque cursor returned as `nextCursor` by the previous page. Omit for the first page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListMarketplaceAppsResponseDTO"];
+                };
+            };
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

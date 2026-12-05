@@ -447,6 +447,7 @@ describe.skipIf(!hasBackends)('Ghost Apps', () => {
         installUrl: body.installUrl,
         permissions: { metadata: 'read', contents: 'read' },
         events: [],
+        listing: null,
       });
     }
     await api().get(`/api/apps/nope-${stamp}`).expect(404);

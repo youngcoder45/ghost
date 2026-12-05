@@ -14,6 +14,7 @@ import { AppListingScreenshotsController } from './app-listing-screenshots.contr
 import { AppListingsController } from './app-listings.controller.js';
 import { AppsController } from './apps.controller.js';
 import { AppsService } from './apps.service.js';
+import { MarketplaceController } from './marketplace.controller.js';
 import { OrganizationAppsController } from './organization-apps.controller.js';
 import { PublicAppsController } from './public-apps.controller.js';
 
@@ -24,6 +25,7 @@ import { PublicAppsController } from './public-apps.controller.js';
     AppListingsController,
     AppListingScreenshotsController,
     PublicAppsController,
+    MarketplaceController,
     OrganizationAppsController,
   ],
   providers: [AppsService, AppClientsService, AppListingsService],

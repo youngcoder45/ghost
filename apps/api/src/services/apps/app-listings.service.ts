@@ -1,7 +1,7 @@
 import { type Database, schema } from '@ghost/db';
 import { APP_LISTING_LIMITS, type AppCategory } from '@ghost/permissions';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike, isNotNull, isNull, or, sql } from 'drizzle-orm';
 
 import { DATABASE } from '../../database/database.module.js';
 import { missingListingFields } from '../../lib/apps/app-listing.js';
@@ -11,15 +11,22 @@ import {
   ScreenshotOrderError,
   TooManyScreenshotsError,
 } from '../../lib/apps/apps.errors.js';
+import { appOwner } from '../../lib/apps/app-owner.js';
 import { manageableApp } from '../../lib/apps/manageable-app.js';
 import type { Executor } from '../../lib/db/executor.js';
-import { isoTimestamp } from '../../lib/db/sql.js';
+import { keyset } from '../../lib/db/keyset.js';
+import { escapeLike, isoTimestamp } from '../../lib/db/sql.js';
 import type {
   AppListingDTO,
   AppListingScreenshotDTO,
+  ListMarketplaceAppsQueryDTO,
+  ListMarketplaceAppsResponseDTO,
+  PublicAppListingDTO,
   UpdateAppListingDTO,
 } from '../../resources/apps/dto/app-listing.dto.js';
 import { AvatarStorageService } from '../avatars/avatar-storage.service.js';
+
+const MARKETPLACE_PAGE_SIZE = 24;
 
 /** What an app shows on the marketplace, and whether it is shown. */
 @Injectable()
@@ -28,6 +35,95 @@ export class AppListingsService {
     @Inject(DATABASE) private readonly db: Database,
     private readonly avatars: AvatarStorageService,
   ) {}
+
+  /** The listing as anyone sees it; null unless the app is listed. */
+  async publicListing(appId: string): Promise<PublicAppListingDTO | null> {
+    const [listing] = await this.db
+      .select({
+        shortDescription: schema.appListing.shortDescription,
+        longDescription: schema.appListing.longDescription,
+        privacyPolicyUrl: schema.appListing.privacyPolicyUrl,
+        supportUrl: schema.appListing.supportUrl,
+        termsUrl: schema.appListing.termsUrl,
+        categories: sql<AppCategory[]>`${schema.appListing.categories}`,
+        screenshots: this.screenshotsOf(),
+      })
+      .from(schema.appListing)
+      // The join makes drizzle qualify the columns the screenshots subquery correlates on.
+      .innerJoin(schema.app, eq(schema.app.id, schema.appListing.appId))
+      .where(
+        and(
+          eq(schema.appListing.appId, appId),
+          isNull(schema.app.deletedAt),
+          isNotNull(schema.appListing.listedAt),
+        ),
+      );
+    return listing ?? null;
+  }
+
+  async marketplace({
+    q,
+    category,
+    cursor,
+  }: ListMarketplaceAppsQueryDTO): Promise<ListMarketplaceAppsResponseDTO> {
+    const list = keyset({
+      cursor,
+      limit: MARKETPLACE_PAGE_SIZE,
+      keys: {
+        firstListedAt: schema.appListing.firstListedAt,
+        appId: schema.appListing.appId,
+      },
+    });
+    const pattern = q && `%${escapeLike(q)}%`;
+    const rows = await this.db
+      .select({
+        slug: schema.app.slug,
+        name: schema.app.name,
+        logoUrl: sql<string>`${schema.app.logoUrl}`,
+        shortDescription: schema.appListing.shortDescription,
+        categories: sql<AppCategory[]>`${schema.appListing.categories}`,
+        owner: appOwner,
+        firstListedAt: schema.appListing.firstListedAt,
+        appId: schema.appListing.appId,
+      })
+      .from(schema.appListing)
+      .innerJoin(schema.app, eq(schema.app.id, schema.appListing.appId))
+      .leftJoin(schema.user, eq(schema.user.id, schema.app.ownerUserId))
+      .leftJoin(
+        schema.organization,
+        eq(schema.organization.id, schema.app.ownerOrganizationId),
+      )
+      .where(
+        and(
+          isNotNull(schema.appListing.listedAt),
+          isNull(schema.app.deletedAt),
+          pattern
+            ? or(
+                ilike(schema.app.name, pattern),
+                ilike(schema.appListing.shortDescription, pattern),
+              )
+            : undefined,
+          category
+            ? sql`${schema.appListing.categories} @> ARRAY[${category}]::text[]`
+            : undefined,
+          list.where,
+        ),
+      )
+      .orderBy(...list.orderBy)
+      .limit(list.limit);
+    const { page, nextCursor } = list.page(rows);
+    return {
+      apps: page.map((row) => ({
+        slug: row.slug,
+        name: row.name,
+        logoUrl: row.logoUrl,
+        shortDescription: row.shortDescription,
+        categories: row.categories,
+        owner: row.owner,
+      })),
+      nextCursor,
+    };
+  }
 
   async get(userId: string, slug: string): Promise<AppListingDTO> {
     const app = await manageableApp(this.db, userId, slug);
@@ -228,6 +324,12 @@ export class AppListingsService {
     return { ...listing, logoUrl };
   }
 
+  private screenshotsOf() {
+    return sql<
+      AppListingScreenshotDTO[]
+    >`coalesce((select json_agg(json_build_object('id', ${schema.appListingScreenshot.id}, 'url', ${schema.appListingScreenshot.url}) order by ${schema.appListingScreenshot.position}) from ${schema.appListingScreenshot} where ${schema.appListingScreenshot.appId} = ${schema.appListing.appId}), '[]'::json)`;
+  }
+
   private async one(db: Executor, appId: string): Promise<AppListingDTO> {
     const [listing] = await db
       .select({
@@ -241,9 +343,7 @@ export class AppListingsService {
           string | null
         >`${isoTimestamp(schema.appListing.listedAt)}`,
         logoUrl: schema.app.logoUrl,
-        screenshots: sql<
-          AppListingScreenshotDTO[]
-        >`coalesce((select json_agg(json_build_object('id', ${schema.appListingScreenshot.id}, 'url', ${schema.appListingScreenshot.url}) order by ${schema.appListingScreenshot.position}) from ${schema.appListingScreenshot} where ${schema.appListingScreenshot.appId} = ${schema.appListing.appId}), '[]'::json)`,
+        screenshots: this.screenshotsOf(),
       })
       .from(schema.appListing)
       .innerJoin(schema.app, eq(schema.app.id, schema.appListing.appId))

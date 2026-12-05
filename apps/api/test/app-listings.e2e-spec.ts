@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 
 import { type Database, schema } from '@ghost/db';
 import type { INestApplication } from '@nestjs/common';
@@ -233,7 +233,7 @@ describe.skipIf(!hasBackends)('App listings', () => {
       ['an http: terms URL', { termsUrl: 'http://bot.example/t' }],
       ['an ftp: support URL', { supportUrl: 'ftp://bot.example/s' }],
       ['a bare word as support', { supportUrl: 'help' }],
-      ['3 categories', { categories: ['chat', 'testing', 'security'] }],
+      ['3 categories', { categories: ['chat', 'testing', 'code-quality'] }],
       ['an unknown category', { categories: ['gardening'] }],
       ['a repeated category', { categories: ['chat', 'chat'] }],
       ['null categories', { categories: null }],
@@ -424,6 +424,181 @@ describe.skipIf(!hasBackends)('App listings', () => {
         .set('cookie', owner.cookie)
         .expect(404);
       expect((await get(elsewhere)).body.screenshots).toHaveLength(1);
+    });
+  });
+  describe('marketplace', () => {
+    const market = (query: object = {}) =>
+      api().get('/api/marketplace/apps').query(query);
+    const listed = async (name: string, shortDescription?: string) => {
+      const { body } = await register(owner.cookie, {
+        name,
+        description: 'Runs checks',
+      }).expect(201);
+      await uploadLogo(body.slug).expect(200);
+      await put(body.slug, {
+        ...COMPLETE,
+        ...(shortDescription && { shortDescription }),
+      }).expect(200);
+      await list(body.slug).expect(200);
+      return body.slug as string;
+    };
+    const slugs = (body: { apps: { slug: string }[] }) =>
+      body.apps.map((a) => a.slug);
+
+    it('lists only listed apps, newest first listed first, to anyone', async () => {
+      const tag = `Mk${stamp}a`;
+      const older = await listed(`${tag} one`);
+      const newer = await listed(`${tag} two`);
+      await register(owner.cookie, { name: `${tag} draft` }).expect(201);
+
+      const { body } = await market({ q: tag }).expect(200);
+      expect(slugs(body)).toEqual([newer, older]);
+      expect(body.nextCursor).toBeNull();
+      expect(body.apps[0]).toEqual({
+        slug: newer,
+        name: `${tag} two`,
+        logoUrl: expect.any(String),
+        shortDescription: 'Runs checks',
+        categories: [],
+        owner: { login: `lsowner${stamp}`, type: 'user' },
+      });
+
+      await unlist(older).expect(200);
+      await list(older).expect(200);
+      expect(slugs((await market({ q: tag })).body)).toEqual([newer, older]);
+    });
+
+    it('never lists a deleted app', async () => {
+      const tag = `Mk${stamp}b`;
+      const slug = await listed(`${tag} gone`);
+      expect(slugs((await market({ q: tag })).body)).toEqual([slug]);
+      await api()
+        .delete(`/api/apps/${slug}`)
+        .set('cookie', owner.cookie)
+        .expect(204);
+      expect((await market({ q: tag }).expect(200)).body.apps).toEqual([]);
+      await api().get(`/api/apps/${slug}`).expect(404);
+    });
+
+    it('searches name and short description, case ignored', async () => {
+      const tag = `Mk${stamp}c`;
+      const slug = await listed(`${tag} plain`, `Zebra${stamp} deploys`);
+      expect(slugs((await market({ q: `zebra${stamp}` })).body)).toEqual([
+        slug,
+      ]);
+      expect(slugs((await market({ q: `ZEBRA${stamp}` })).body)).toEqual([
+        slug,
+      ]);
+      expect(slugs((await market({ q: tag.toUpperCase() })).body)).toEqual([
+        slug,
+      ]);
+    });
+
+    it('matches % and _ literally', async () => {
+      const tag = `Mk${stamp}d`;
+      await listed(`${tag} plain`);
+      const percent = await listed(`${tag} 50% off`);
+      const underscore = await listed(`${tag} a_b`);
+      const { apps } = (await market({ q: '%' }).expect(200)).body;
+      expect(apps.length).toBeGreaterThan(0);
+      for (const found of apps)
+        expect(`${found.name} ${found.shortDescription}`).toContain('%');
+      expect(slugs((await market({ q: `${tag} 50%` })).body)).toEqual([
+        percent,
+      ]);
+      expect((await market({ q: `${tag}%` })).body.apps).toEqual([]);
+      expect(slugs((await market({ q: `${tag} a_b` })).body)).toEqual([
+        underscore,
+      ]);
+      expect((await market({ q: `${tag} a\\b` })).body.apps).toEqual([]);
+    });
+
+    it('filters by category and refuses an unknown one', async () => {
+      const tag = `Mk${stamp}e`;
+      const tagged = await listed(`${tag} tagged`);
+      await listed(`${tag} plain`);
+      await put(tagged, { categories: ['code-quality'] }).expect(200);
+      const { body } = await market({
+        q: tag,
+        category: 'code-quality',
+      }).expect(200);
+      expect(slugs(body)).toEqual([tagged]);
+      await market({ category: 'nope' }).expect(400);
+      await market({ q: 'x'.repeat(101) }).expect(400);
+    });
+
+    it('pages with a cursor', async () => {
+      const tag = `Mk${stamp}f`;
+      const { body } = await register(owner.cookie, {
+        name: `${tag} seed`,
+      }).expect(201);
+      const [seed] = await db
+        .select()
+        .from(schema.app)
+        .where(eq(schema.app.slug, body.slug));
+      const { id: _id, numericId: _numericId, ...template } = seed!;
+      for (let i = 0; i < 25; i++) {
+        const botUserId = randomUUID();
+        await db.insert(schema.user).values({
+          id: botUserId,
+          kind: 'bot',
+          name: `${tag} ${i}`,
+          username: `${tag.toLowerCase()}-${i}[bot]`,
+          email: `${tag.toLowerCase()}-${i}@bots.invalid`,
+        });
+        const [row] = await db
+          .insert(schema.app)
+          .values({
+            ...template,
+            slug: `${tag.toLowerCase()}-${i}`,
+            name: `${tag} ${i}`,
+            logoUrl: 'https://logo.example/x.png',
+            botUserId,
+            oauthClientId: null,
+          })
+          .returning({ id: schema.app.id });
+        await db.insert(schema.appListing).values({
+          appId: row!.id,
+          shortDescription: 's',
+          longDescription: 'l',
+          privacyPolicyUrl: 'https://bot.example/p',
+          supportUrl: 'https://bot.example/s',
+          listedAt: new Date(),
+          firstListedAt: new Date(Date.now() + i),
+        });
+      }
+      const one = (await market({ q: tag }).expect(200)).body;
+      expect(one.apps).toHaveLength(24);
+      expect(one.nextCursor).toEqual(expect.any(String));
+      const two = (await market({ q: tag, cursor: one.nextCursor }).expect(200))
+        .body;
+      expect(two.apps).toHaveLength(1);
+      expect(two.nextCursor).toBeNull();
+      await market({ cursor: 'garbage' }).expect(400);
+    });
+
+    it('shows the listing on the public page only while listed', async () => {
+      const slug = await listable();
+      expect(
+        (await api().get(`/api/apps/${slug}`).expect(200)).body.listing,
+      ).toBeNull();
+      await list(slug).expect(200);
+      await put(slug, {
+        categories: ['code-quality'],
+        termsUrl: 'https://bot.example/terms',
+      }).expect(200);
+      const { body } = await api().get(`/api/apps/${slug}`).expect(200);
+      expect(body.listing).toEqual({
+        shortDescription: 'Runs checks',
+        longDescription: COMPLETE.longDescription,
+        privacyPolicyUrl: COMPLETE.privacyPolicyUrl,
+        supportUrl: COMPLETE.supportUrl,
+        termsUrl: 'https://bot.example/terms',
+        categories: ['code-quality'],
+        screenshots: [],
+      });
+      await unlist(slug).expect(200);
+      expect((await api().get(`/api/apps/${slug}`)).body.listing).toBeNull();
     });
   });
 });

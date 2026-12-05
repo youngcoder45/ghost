@@ -34,6 +34,7 @@ import {
   PrivateKeyNotFoundError,
   TooManyPrivateKeysError,
 } from '../../lib/apps/apps.errors.js';
+import { appOwner } from '../../lib/apps/app-owner.js';
 import { manageableApp } from '../../lib/apps/manageable-app.js';
 import { deleteApps } from '../../lib/apps/delete-apps.js';
 import {
@@ -59,10 +60,10 @@ import {
 } from '../../lib/webhooks/webhooks.js';
 import { AvatarStorageService } from '../../services/avatars/avatar-storage.service.js';
 import { AppClientsService } from '../../services/apps/app-clients.service.js';
+import { AppListingsService } from '../../services/apps/app-listings.service.js';
 import { WebhooksService } from '../webhooks/webhooks.service.js';
 import type {
   AppDTO,
-  AppOwnerDTO,
   AppClientSecretDTO,
   AppPrivateKeyDTO,
   CreatedClientSecretDTO,
@@ -87,6 +88,7 @@ export class AppsService {
     private readonly avatars: AvatarStorageService,
     private readonly webhooks: WebhooksService,
     private readonly clients: AppClientsService,
+    private readonly listings: AppListingsService,
     config: ConfigService,
   ) {
     this.web = githubOrigins(config).web;
@@ -124,7 +126,7 @@ export class AppsService {
 
   async describe(slug: string): Promise<PublicAppDTO> {
     const [app] = await this.db
-      .select(this.publicColumns())
+      .select({ ...this.publicColumns(), id: schema.app.id })
       .from(schema.app)
       .leftJoin(schema.user, eq(schema.user.id, schema.app.ownerUserId))
       .leftJoin(
@@ -133,7 +135,8 @@ export class AppsService {
       )
       .where(and(eq(schema.app.slug, slug), isNull(schema.app.deletedAt)));
     if (!app) throw new AppNotFoundError();
-    return app;
+    const { id, ...columns } = app;
+    return { ...columns, listing: await this.listings.publicListing(id) };
   }
 
   /** Registers an app for the user, or for the organization behind `organization` when they administer it. */
@@ -622,7 +625,7 @@ export class AppsService {
       description: schema.app.description,
       homepageUrl: schema.app.homepageUrl,
       logoUrl: schema.app.logoUrl,
-      owner: sql<AppOwnerDTO>`json_build_object('login', coalesce(${schema.organization.slug}, ${schema.user.username}), 'type', case when ${schema.app.ownerOrganizationId} is null then 'user' else 'organization' end)`,
+      owner: appOwner,
       installUrl: sql<string>`${`${this.web}/apps/`} || ${schema.app.slug} || '/installations/new'`,
       permissions: sql<
         AppDTO['permissions']
