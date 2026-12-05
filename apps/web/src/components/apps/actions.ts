@@ -1,5 +1,6 @@
 "use server";
 
+import { APP_CATEGORIES, APP_LISTING_LIMITS } from "@ghost/permissions";
 import { z } from "zod";
 
 import { actionClient } from "@/lib/action-client";
@@ -124,3 +125,68 @@ export const deletePrivateKey = actionClient
       }),
     );
   });
+
+const listingFields = z.object({
+  shortDescription: z.string().trim().max(APP_LISTING_LIMITS.shortDescription),
+  longDescription: z.string().trim().max(APP_LISTING_LIMITS.longDescription),
+  privacyPolicyUrl: optionalUrl,
+  supportUrl: optionalUrl,
+  termsUrl: optionalUrl,
+  categories: z
+    .array(z.enum(APP_CATEGORIES))
+    .max(APP_LISTING_LIMITS.categories),
+});
+
+/** Empty text fields clear a listing field; the API refuses clearing a required one while the app is listed. */
+export const updateAppListing = actionClient
+  .inputSchema(app.extend(listingFields.shape))
+  .action(({ parsedInput: { slug, ...values } }) =>
+    callApi((client) =>
+      client.PUT("/api/apps/{slug}/listing", {
+        params: { path: { slug } },
+        body: {
+          ...values,
+          shortDescription: values.shortDescription || null,
+          longDescription: values.longDescription || null,
+          privacyPolicyUrl: values.privacyPolicyUrl || null,
+          supportUrl: values.supportUrl || null,
+          termsUrl: values.termsUrl || null,
+        },
+      }),
+    ),
+  );
+
+export const setAppListed = actionClient
+  .inputSchema(app.extend({ listed: z.boolean() }))
+  .action(({ parsedInput: { slug, listed } }) =>
+    callApi((client) =>
+      listed
+        ? client.PUT("/api/apps/{slug}/listing/listed", {
+            params: { path: { slug } },
+          })
+        : client.DELETE("/api/apps/{slug}/listing/listed", {
+            params: { path: { slug } },
+          }),
+    ),
+  );
+
+export const removeListingScreenshot = actionClient
+  .inputSchema(app.extend({ id: z.string() }))
+  .action(async ({ parsedInput: { slug, id } }) => {
+    await callApi((client) =>
+      client.DELETE("/api/apps/{slug}/listing/screenshots/{id}", {
+        params: { path: { slug, id } },
+      }),
+    );
+  });
+
+export const reorderListingScreenshots = actionClient
+  .inputSchema(app.extend({ ids: z.array(z.string()) }))
+  .action(({ parsedInput: { slug, ids } }) =>
+    callApi((client) =>
+      client.PUT("/api/apps/{slug}/listing/screenshots/order", {
+        params: { path: { slug } },
+        body: { ids },
+      }),
+    ),
+  );
