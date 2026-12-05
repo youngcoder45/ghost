@@ -1,11 +1,14 @@
 import { execFile, execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { App } from '@octokit/app';
+import { Octokit } from '@octokit/core';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createDatabase, type Database, type Pool, schema } from '@ghost/db';
 import { and, eq, ne } from 'drizzle-orm';
@@ -27,6 +30,7 @@ describe.skipIf(!hasBackends)('webhook events', () => {
   const ownerName = `evowner${stamp}`;
   const otherName = `evother${stamp}`;
   const repo = 'events';
+  const webUrl = 'https://ghost.e2e.test';
 
   const api = () => request(app.getHttpServer());
   const at = (suffix = '') => `/api/repositories/${ownerName}/${repo}${suffix}`;
@@ -76,7 +80,10 @@ describe.skipIf(!hasBackends)('webhook events', () => {
 
   beforeAll(async () => {
     ({ db, pool } = createDatabase({ connectionString: DATABASE_URL }));
-    ({ app, origin } = await startApp());
+    ({ app, origin } = await startApp({
+      WEBHOOK_SECRET_KEY: randomBytes(32).toString('base64'),
+      WEB_APP_URL: webUrl,
+    }));
     owner = await signUp(app, ownerName);
     other = await signUp(app, otherName);
     await api()
@@ -344,6 +351,76 @@ describe.skipIf(!hasBackends)('webhook events', () => {
       ['member.added', other],
       ['member.removed', owner],
     ]);
+  });
+
+  it("links a bot sender to its app's page", async () => {
+    const { body: hook } = await api()
+      .post(at('/webhooks'))
+      .set('cookie', owner.cookie)
+      .send({ url: 'https://93.184.216.34/hook', events: ['issue.commented'] })
+      .expect(201);
+    const { body: created } = await api()
+      .post('/api/apps')
+      .set('cookie', owner.cookie)
+      .send({
+        name: `Linker ${stamp}`,
+        homepageUrl: 'https://bot.example',
+        permissions: { issues: 'write' },
+        events: [],
+      })
+      .expect(201);
+    const { body: key } = await api()
+      .post(`/api/apps/${created.slug}/private-keys`)
+      .set('cookie', owner.cookie)
+      .expect(201);
+    const { body: installation } = await api()
+      .post(`/api/apps/${created.slug}/installations`)
+      .set('cookie', owner.cookie)
+      .send({ account: ownerName, repositorySelection: 'all' })
+      .expect(201);
+    const octokit = await new App({
+      appId: created.appId,
+      privateKey: key.privateKey,
+      Octokit: Octokit.defaults({ baseUrl: `${origin}/api/v3` }),
+    }).getInstallationOctokit(installation.installationId);
+    const issue = await api()
+      .post(at('/issues'))
+      .set('cookie', owner.cookie)
+      .send({ title: 'Who commented' });
+    ok(issue);
+    ok(
+      await api()
+        .post(at(`/issues/${issue.body.number}/comments`))
+        .set('cookie', owner.cookie)
+        .send({ body: 'From a person' }),
+    );
+    await octokit.request(
+      'POST /repos/{owner}/{repo}/issues/{issue_number}/comments',
+      {
+        owner: ownerName,
+        repo,
+        issue_number: issue.body.number,
+        body: 'From a bot',
+      },
+    );
+
+    const senders = async () => {
+      const jobs = await db
+        .select({ payload: schema.deliveryJob.payload })
+        .from(schema.deliveryJob)
+        .where(eq(schema.deliveryJob.endpointId, hook.id))
+        .orderBy(schema.deliveryJob.createdAt);
+      return jobs
+        .map(({ payload }) => payload as { event: string; body: string })
+        .filter(({ event }) => event === 'issue.commented')
+        .map(({ body }) => JSON.parse(body).sender.htmlUrl);
+    };
+    await vi.waitFor(async () => expect(await senders()).toHaveLength(2), {
+      timeout: 15_000,
+    });
+    expect((await senders()).sort()).toEqual(
+      [`${webUrl}/${ownerName}`, `${webUrl}/apps/${created.slug}`].sort(),
+    );
   });
 
   it('publishes a transfer once the recipient accepts', async () => {

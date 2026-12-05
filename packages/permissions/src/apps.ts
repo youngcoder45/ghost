@@ -20,5 +20,10 @@ export function appSlug(name: string) {
   return slugify(name, { lower: true, strict: true });
 }
 
+/** The app slug a bot username belongs to, or null when the username is not a bot's. */
+export function botAppSlug(username: string) {
+  return /^(.+)\[bot\]$/.exec(username)?.[1] ?? null;
+}
+
 /** What an organization slug may hold. Brackets stay out so no organization can take a name of the form `slug[bot]`, which belongs to an app's bot. */
 export const ORGANIZATION_SLUG_PATTERN = /^[a-zA-Z0-9_.-]+$/;
