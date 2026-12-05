@@ -122,6 +122,8 @@ export function AppDetailSkeleton() {
       <FormSkeleton fields={3} />
       <FormSkeleton fields={1} />
       <FormSkeleton fields={5} />
+      <FormSkeleton fields={5} />
+      <FormSkeleton fields={1} />
     </div>
   );
 }

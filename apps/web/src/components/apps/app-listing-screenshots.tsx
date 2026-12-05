@@ -10,9 +10,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
-import { apiErrorMessage } from "@/lib/api/client";
 import type { components } from "@/lib/api/v1";
-import { API_URL } from "@/lib/env";
+import { putImage } from "@/lib/auth/avatar";
 
 import { removeListingScreenshot, reorderListingScreenshots } from "./actions";
 
@@ -43,26 +42,9 @@ export function AppListingScreenshots({
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (file.size > APP_LISTING_LIMITS.screenshotBytes) {
-      toast.error("A screenshot can be at most 5 MB.");
-      return;
-    }
-
     setUploading(true);
     try {
-      const response = await fetch(
-        `${API_URL}/api/apps/${slug}/listing/screenshots`,
-        {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": file.type },
-          body: file,
-        },
-      );
-      if (!response.ok)
-        throw new Error(
-          apiErrorMessage(await response.json().catch(() => null)),
-        );
+      await putImage(`/api/apps/${slug}/listing/screenshots`, file, "POST");
       toast.success("Screenshot added");
       router.refresh();
     } catch (error) {
@@ -86,8 +68,8 @@ export function AppListingScreenshots({
         <div className="flex flex-col gap-1">
           <h2 className="text-sm font-semibold">Screenshots</h2>
           <p className="text-sm text-muted-foreground">
-            Up to {APP_LISTING_LIMITS.screenshots}, PNG or JPEG, at most 5 MB
-            each.
+            Up to {APP_LISTING_LIMITS.screenshots}, PNG or JPEG, at most{" "}
+            {APP_LISTING_LIMITS.screenshotBytes / 1024 / 1024} MB each.
           </p>
         </div>
         <input
