@@ -63,13 +63,12 @@ export type RestUserSource = {
 export function toUserRest(
   user: RestUserSource,
   { api, web }: GithubOrigins,
-  // Only bot usernames can hold `[`, so the login alone tells a bot apart wherever an author is shown.
-  type: 'User' | 'Organization' | 'Bot' = botAppSlug(user.login)
-    ? 'Bot'
-    : 'User',
+  explicitType?: 'User' | 'Organization' | 'Bot',
 ): GithubSimpleUserDTO {
   const url = `${api}/api/v3/users/${user.login}`;
   const app = botAppSlug(user.login);
+  // Only bot usernames can hold `[`, so the login alone tells a bot apart wherever an author is shown.
+  const type = explicitType ?? (app ? 'Bot' : 'User');
   return {
     login: user.login,
     id: user.numericId,

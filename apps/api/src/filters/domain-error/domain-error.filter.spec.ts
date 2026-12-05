@@ -25,7 +25,11 @@ function host() {
 
 class IncompleteError extends DomainError {
   status = 422;
-  readonly details = { missing: ['logo'] };
+  readonly details = {
+    missing: ['logo'],
+    message: 'from details',
+    statusCode: 200,
+  };
 }
 
 describe('DomainErrorFilter', () => {
