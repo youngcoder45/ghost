@@ -3,7 +3,7 @@ import { tryGetCurrentAuthEndpointContext } from '@better-auth/core/context';
 import { oauthProvider } from '@better-auth/oauth-provider';
 import { passkey } from '@better-auth/passkey';
 import { type Database, schema } from '@ghost/db';
-import { ac, roles } from '@ghost/permissions';
+import { ac, ORGANIZATION_SLUG_PATTERN, roles } from '@ghost/permissions';
 import {
   type BetterAuthOptions,
   betterAuth,
@@ -213,14 +213,22 @@ const RESERVED_NAMES = new Set([
   'apps',
 ]);
 
-/** Why `name` cannot be taken as a username or an organization slug, or null when it can. `/name/repo` resolves a name to a user or an organization, so the two must never share one. Case is ignored, as both are matched lowercase. */
+/** Why `name` cannot be taken as a username or an organization slug, with the code a client can act on, or null when it can. `/name/repo` resolves a name to a user or an organization, so the two must never share one. Case is ignored, as both are matched lowercase. */
 async function nameConflict(
   db: Database,
   name: string,
   taking: 'username' | 'organization',
 ) {
+  if (taking === 'organization' && !ORGANIZATION_SLUG_PATTERN.test(name)) {
+    return {
+      message: 'An organization name may hold only letters, digits, _ . and -',
+      code: 'NAME_INVALID',
+    };
+  }
   const lowered = name.toLowerCase();
-  if (RESERVED_NAMES.has(lowered)) return 'That name is reserved';
+  if (RESERVED_NAMES.has(lowered)) {
+    return { message: 'That name is reserved', code: 'NAME_ALREADY_TAKEN' };
+  }
 
   const [taken] =
     taking === 'username'
@@ -234,9 +242,13 @@ async function nameConflict(
           .where(eq(sql`lower(${schema.user.username})`, lowered));
   if (!taken) return null;
 
-  return taking === 'username'
-    ? 'An organization already uses that name'
-    : 'A user already has that name';
+  return {
+    message:
+      taking === 'username'
+        ? 'An organization already uses that name'
+        : 'A user already has that name',
+    code: 'NAME_ALREADY_TAKEN',
+  };
 }
 
 async function assertNameFree(
@@ -248,10 +260,7 @@ async function assertNameFree(
   const conflict = await nameConflict(db, name, taking);
   if (!conflict) return;
 
-  throw APIError.from('UNPROCESSABLE_ENTITY', {
-    message: conflict,
-    code: 'NAME_ALREADY_TAKEN',
-  });
+  throw APIError.from('UNPROCESSABLE_ENTITY', conflict);
 }
 
 /** Better Auth's username availability check knows only users; an organization's slug or a route name is just as taken. */

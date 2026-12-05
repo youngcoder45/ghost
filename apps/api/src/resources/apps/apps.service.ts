@@ -15,12 +15,14 @@ import {
   eq,
   inArray,
   isNull,
+  ne,
   type SQL,
   sql,
 } from 'drizzle-orm';
 
 import { DATABASE } from '../../database/database.module.js';
 import {
+  AppBotNameTakenError,
   AppNameTakenError,
   AppNameUnusableError,
   AppNotFoundError,
@@ -157,6 +159,22 @@ export class AppsService {
     const { id, endpointId } = await this.db
       .transaction(async (tx) => {
         const botUserId = randomUUID();
+        const botLogin = `${slug}[bot]`.toLowerCase();
+        // An app's own bot of the same slug is not a clash: that is the name being taken, answered below.
+        const [heldByUser] = await tx
+          .select({ id: schema.user.id })
+          .from(schema.user)
+          .where(
+            and(
+              eq(sql`lower(${schema.user.username})`, botLogin),
+              ne(schema.user.kind, 'bot'),
+            ),
+          );
+        const [heldByOrganization] = await tx
+          .select({ id: schema.organization.id })
+          .from(schema.organization)
+          .where(eq(sql`lower(${schema.organization.slug})`, botLogin));
+        if (heldByUser || heldByOrganization) throw new AppBotNameTakenError();
         await tx.insert(schema.user).values({
           id: botUserId,
           kind: 'bot',

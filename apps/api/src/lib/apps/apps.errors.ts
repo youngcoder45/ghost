@@ -18,6 +18,15 @@ export class AppNameTakenError extends DomainError {
   }
 }
 
+export class AppBotNameTakenError extends DomainError {
+  status: number = HttpStatus.UNPROCESSABLE_ENTITY;
+  readonly code = 'APP_BOT_NAME_TAKEN';
+
+  constructor() {
+    super('A user or organization already holds that bot name');
+  }
+}
+
 export class InvalidAppPermissionsError extends DomainError {
   status: number = HttpStatus.UNPROCESSABLE_ENTITY;
 

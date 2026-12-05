@@ -22,6 +22,7 @@ export class DomainErrorFilter implements ExceptionFilter<DomainError> {
       statusCode: exception.status,
       error: exception.name,
       message: exception.message,
+      code: exception.code,
       timestamp: new Date().toISOString(),
       path: request.url,
     });

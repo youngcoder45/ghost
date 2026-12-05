@@ -19,3 +19,6 @@ export type AppPermissions = Partial<Record<AppPermission, "read" | "write">>;
 export function appSlug(name: string) {
   return slugify(name, { lower: true, strict: true });
 }
+
+/** What an organization slug may hold. Brackets stay out so no organization can take a name of the form `slug[bot]`, which belongs to an app's bot. */
+export const ORGANIZATION_SLUG_PATTERN = /^[a-zA-Z0-9_.-]+$/;
