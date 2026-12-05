@@ -1,6 +1,7 @@
+import { botAppSlug } from "@ghost/permissions";
 import Link from "next/link";
 
-import { Badge } from "@/components/ui/badge";
+import { BotBadge } from "@/components/users/bot-badge";
 import { ProfileAvatar } from "@/components/users/profile-avatar";
 import { cn } from "@/lib/utils";
 
@@ -41,11 +42,11 @@ export function UserLink({
     return <span className={cn("font-medium", className)}>Someone</span>;
   }
 
-  const bot = /^(.+)\[bot\]$/.exec(username)?.[1];
+  const app = botAppSlug(username);
 
   return (
     <Link
-      href={bot ? `/apps/${bot}` : `/${username}`}
+      href={app ? `/apps/${app}` : `/${username}`}
       className={cn(
         "inline-flex items-center gap-1.5 font-medium text-foreground hover:underline",
         className,
@@ -59,7 +60,8 @@ export function UserLink({
           fallbackClassName="text-[10px]"
         />
       )}
-      {username}
+      {app ?? username}
+      {app && <BotBadge />}
     </Link>
   );
 }
