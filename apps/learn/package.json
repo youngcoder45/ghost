@@ -6,7 +6,7 @@
     "dev": "next dev --port 3005",
     "build": "next build",
     "start": "next start --port 3005",
-    "check-types": "tsc --noEmit",
+    "check-types": "next typegen && tsc --noEmit",
     "test": "bun scripts/check-links.ts",
     "format": "biome format --write ."
   },

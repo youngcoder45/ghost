@@ -1,4 +1,4 @@
-# Type-checks and tests the API, the delivery service and Ghost Sync on every pull request, stacked ones included, and on every push to main.
+# Tests every workspace and builds every image on each pull request, stacked ones included, and on every push to main.
 name: CI
 
 on:
@@ -7,10 +7,114 @@ on:
     branches: [main]
 
 concurrency:
-  group: api-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # The packages and apps that need no services: api, sync-api and delivery have their own jobs below.
+  workspace-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - run: bun install --frozen-lockfile
+
+      - run: bunx turbo run test --continue --filter='!@ghost/api' --filter='!@ghost/sync-api' --filter='!@ghost/delivery'
+
+  # Report-only until the existing findings are fixed
+  report:
+    name: report (${{ matrix.check }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: standards
+            run: bun scripts/check-standards.ts
+          - check: format
+            run: bunx biome format .
+          - check: lint
+            run: bunx turbo run lint --continue --filter='!@ghost/delivery'
+          - check: types
+            run: bunx turbo run check-types --continue
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - run: bun install --frozen-lockfile
+
+      - run: ${{ matrix.run }}
+
+  affected-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      apps: ${{ steps.affected.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - run: bun install --frozen-lockfile
+
+      # Every image reads the root files below, which belong to no package; checkout leaves only origin/<base>, which turbo does not find on its own; zoekt is no package either and its image, one copied script, always builds.
+      - id: affected
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet "origin/$GITHUB_BASE_REF" HEAD -- .dockerignore package.json bun.lock; then
+            packages=$(TURBO_SCM_BASE="origin/$GITHUB_BASE_REF" bunx turbo ls --affected --output=json)
+          else
+            packages=$(bunx turbo ls --output=json)
+          fi
+          apps=$({ jq -r '.packages.items[].path' <<< "$packages"; echo apps/zoekt; } | while read -r app; do if [ -f "$app/Dockerfile" ]; then echo "$app"; fi; done | jq -Rnc '[inputs]')
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+
+  docker:
+    name: docker (${{ matrix.app }})
+    needs: affected-images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.affected-images.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.app }}/Dockerfile
+          push: false
+          # Next.js inlines these at build time and some pages fail to prerender without a valid URL.
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.example.com
+            NEXT_PUBLIC_SITE_URL=https://example.com
+            NEXT_PUBLIC_DOCS_URL=https://docs.example.com
+            NEXT_PUBLIC_WEB_APP_URL=https://example.com
+            NEXT_PUBLIC_LEARN_URL=https://learn.example.com
+            NEXT_PUBLIC_REPOSITORY_URL=https://example.com/ghost
+            NEXT_PUBLIC_SSH_CLONE_HOST=example.com
+          cache-from: type=gha,scope=${{ matrix.app }}
+          # Only main writes, so pull requests reuse its layers without filling the repository's 10 GB cache.
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope={0}', matrix.app) || '' }}
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -19,7 +123,7 @@ jobs:
         image: postgres:16-alpine
         env:
           POSTGRES_PASSWORD: test
-        ports: ['5432:5432']
+        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
@@ -32,10 +136,10 @@ jobs:
           RUSTFS_SECRET_KEY: ghostsecret
           RUSTFS_VOLUMES: /data
           RUSTFS_ADDRESS: 0.0.0.0:9000
-        ports: ['9000:9000']
+        ports: ["9000:9000"]
       redis:
         image: redis:8-alpine
-        ports: ['6379:6379']
+        ports: ["6379:6379"]
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 5s
@@ -96,7 +200,7 @@ jobs:
         image: postgres:16-alpine
         env:
           POSTGRES_PASSWORD: test
-        ports: ['5432:5432']
+        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
@@ -141,7 +245,7 @@ jobs:
         image: postgres:16-alpine
         env:
           POSTGRES_PASSWORD: test
-        ports: ['5432:5432']
+        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
