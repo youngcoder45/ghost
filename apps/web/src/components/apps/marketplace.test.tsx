@@ -30,13 +30,14 @@ describe("Marketplace", () => {
     expect(render({ apps: [] })).toContain("No apps found");
   });
 
-  test("marks only the selected category chip as pressed", () => {
+  test("marks only the selected category chip as current", () => {
     const html = render({ category: "code-review" });
-    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
-    expect(html).toMatch(/aria-pressed="true"[^>]*>Code review</);
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(html).toMatch(/aria-current="page"[^>]*>Code review</);
+    expect(html).not.toContain("aria-pressed");
   });
 
-  test("marks All pressed when no category is selected", () => {
-    expect(render()).toMatch(/aria-pressed="true"[^>]*>All</);
+  test("marks All current when no category is selected", () => {
+    expect(render()).toMatch(/aria-current="page"[^>]*>All</);
   });
 });

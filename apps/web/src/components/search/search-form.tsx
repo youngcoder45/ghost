@@ -11,20 +11,26 @@ export function SearchForm({
   action,
   placeholder,
   query = "",
-  type = null,
+  hidden = {},
+  required = true,
   autoFocus,
   className,
 }: {
   action: string;
   placeholder: string;
   query?: string;
-  type?: string | null;
+  /** Fields submitted with the query, such as the results tab; unset ones are dropped. */
+  hidden?: Record<string, string | null | undefined>;
+  required?: boolean;
   autoFocus?: boolean;
   className?: string;
 }) {
   return (
     <Form action={action} className={className}>
-      {type && <input type="hidden" name="type" value={type} />}
+      {Object.entries(hidden).map(
+        ([name, value]) =>
+          value && <input key={name} type="hidden" name={name} value={value} />,
+      )}
       <InputGroup>
         <InputGroupAddon>
           <Search />
@@ -33,7 +39,7 @@ export function SearchForm({
           key={query}
           type="search"
           name="q"
-          required
+          required={required}
           defaultValue={query}
           placeholder={placeholder}
           aria-label={placeholder}

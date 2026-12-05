@@ -1,13 +1,7 @@
 import { APP_CATEGORIES, type AppCategory } from "@ghost/permissions";
-import Form from "next/form";
 import Link from "next/link";
-import { Search } from "lucide-react";
 
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group";
+import { SearchForm } from "@/components/search/search-form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProfileAvatar } from "@/components/users/profile-avatar";
 import type { components } from "@/lib/api/v1";
@@ -44,27 +38,18 @@ export function Marketplace({
 
   return (
     <div className="flex flex-col gap-6">
-      <Form action="/apps">
-        {category && <input type="hidden" name="category" value={category} />}
-        <InputGroup>
-          <InputGroupAddon>
-            <Search />
-          </InputGroupAddon>
-          <InputGroupInput
-            key={query}
-            type="search"
-            name="q"
-            defaultValue={query}
-            placeholder="Search apps"
-            aria-label="Search apps"
-          />
-        </InputGroup>
-      </Form>
+      <SearchForm
+        action="/apps"
+        placeholder="Search apps"
+        query={query}
+        hidden={{ category }}
+        required={false}
+      />
 
       <div className="flex flex-wrap gap-2">
         <Link
           href={chipHref()}
-          aria-pressed={!category}
+          aria-current={!category ? "page" : undefined}
           className={chipClass(!category)}
         >
           All
@@ -73,7 +58,7 @@ export function Marketplace({
           <Link
             key={value}
             href={chipHref(value)}
-            aria-pressed={value === category}
+            aria-current={value === category ? "page" : undefined}
             className={chipClass(value === category)}
           >
             {categoryLabel(value)}

@@ -55,7 +55,7 @@ export default async function SearchPage({
           action="/search"
           placeholder="Search Ghost"
           query={query}
-          type={kind}
+          hidden={{ type: kind }}
           autoFocus={!query}
         />
 

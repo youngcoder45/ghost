@@ -125,7 +125,7 @@ function CurrentSearchForm({
       action={action}
       placeholder={placeholder}
       query={onResults ? (params.get("q") ?? "") : ""}
-      type={onResults ? params.get("type") : null}
+      hidden={{ type: onResults ? params.get("type") : null }}
       className={HEADER_SEARCH_CLASS}
     />
   );
