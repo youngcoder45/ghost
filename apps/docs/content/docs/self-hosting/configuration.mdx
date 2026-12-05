@@ -23,6 +23,9 @@ value cannot contain a single quote.
 | `delivery` | `apps/delivery` | Sends webhooks, and emails when `DELIVERY_EMAIL=queue` |
 | `zoekt` | `apps/zoekt` | Code search. Only the API can reach it |
 | `importer` | `apps/importer` | Imports repositories from GitHub (profile `importer`). Only the API can reach it |
+| `sync-api` | `apps/sync/api` | Ghost Sync's API on 3006 (profile `sync`) |
+| `sync-web` | `apps/sync/web` | Ghost Sync's web app on 3009 (profile `sync`) |
+| `sync-db` | `postgres:18-alpine` | Creates Ghost Sync's `ghost_sync` database if it is missing, then exits (profile `sync`) |
 | `postgres` | `postgres:18-alpine` | Everything except git objects |
 | `redis` | `redis:8-alpine` | Rate-limit counters |
 | `rustfs` | `rustfs/rustfs` | Bundled S3 storage (profile `rustfs`) |
@@ -33,7 +36,8 @@ value cannot contain a single quote.
 
 `COMPOSE_PROFILES` in `.env` turns the optional services on. `https,rustfs`
 is a domain with bundled storage; `http` is plain HTTP with an external
-bucket; add `importer` for GitHub imports. One of `https` or `http` is always
+bucket; add `importer` for GitHub imports and `sync` for Ghost Sync, which
+works with `https` only. One of `https` or `http` is always
 on: the apps publish no ports of their own, and Caddy is what tells the API
 each visitor's address. Without it every visitor would share one sign-in rate
 limit.
@@ -236,6 +240,64 @@ before pushing it, so the container needs disk for the largest repository you
 import. Release assets, Git LFS objects and line comments on pull requests are
 not imported.
 
+## Ghost Sync
+
+Ghost Sync keeps a Ghost repository and a GitHub repository in sync, both
+ways: code, pull requests, reviews, issues, comments, labels and checks.
+People sign in to it with their Ghost account at `sync.<DOMAIN>`, connect
+GitHub, and pair two repositories they administer.
+
+It needs a domain. GitHub sends its webhooks to `api.sync.<DOMAIN>`, and
+Ghost sends no webhooks to private addresses, so it cannot run on an IP
+address or `localhost`. It talks to Ghost like any outside app, through
+`API_URL`, and keeps its own database, `ghost_sync`, in the same Postgres.
+
+Turning it on takes two apps, both registered by hand:
+
+1. Start Ghost without sync, sign in, and register the **Ghost App** at
+   **Settings → Ghost Apps → New Ghost App**.
+2. Register the **GitHub App** at
+   [github.com/settings/apps/new](https://github.com/settings/apps/new).
+3. Add DNS records for `sync.<DOMAIN>` and `api.sync.<DOMAIN>`.
+4. Run the setup script again, say yes to Ghost Sync, and enter both apps'
+   details.
+
+| Setting | Ghost App | GitHub App |
+| --- | --- | --- |
+| Name | `ghost-sync` | Any free name; its slug is what you enter |
+| Homepage URL | `https://sync.<DOMAIN>` | `https://sync.<DOMAIN>` |
+| Callback URL | `https://api.sync.<DOMAIN>/api/auth/oauth2/callback/ghost` | `https://api.sync.<DOMAIN>/api/auth/callback/github` |
+| Request user authorization (OAuth) during installation | On | On |
+| Webhook URL | `https://api.sync.<DOMAIN>/webhooks/ghost` | `https://api.sync.<DOMAIN>/webhooks/github` |
+| Webhook secret | Generate one and keep it | Generate one and keep it |
+| Repository permissions | Contents, pull requests, issues, checks and statuses: write. Metadata: read | The same, plus administration: write, so Ghost Sync can create a repository for a new sync |
+| Events | Push, pull requests, pull request review threads, issues, labels, check suites, check runs, commit statuses and installations | Push, create, delete, pull request, issues, issue comment, label, pull request review, pull request review comment, pull request review thread, check run, status, installation and installation repositories |
+
+Generate a private key for each app and keep the `.pem` file: the setup
+script asks for its path and stores the key in `.env`.
+
+| Variable | Meaning |
+| --- | --- |
+| `SYNC_SITES` | `sync` serves Ghost Sync's two names through Caddy. Empty when sync is off |
+| `SYNC_WEB_URL`, `SYNC_API_URL` | `https://sync.<DOMAIN>` and `https://api.sync.<DOMAIN>` |
+| `SYNC_AUTH_SECRET` | Signs Ghost Sync's sessions. A new one signs everyone out of Ghost Sync |
+| `GHOST_APP_ID`, `GHOST_APP_SLUG` | The Ghost App's ID and slug |
+| `GHOST_APP_CLIENT_ID`, `GHOST_APP_CLIENT_SECRET` | The Ghost App's client credentials, for signing in |
+| `GHOST_APP_WEBHOOK_SECRET` | The webhook secret set on the Ghost App |
+| `GHOST_APP_PRIVATE_KEY` | The Ghost App's private key, on one line with `\n` between lines |
+| `GITHUB_APP_ID`, `GITHUB_APP_SLUG` | The GitHub App's ID and slug |
+| `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` | The GitHub App's client credentials, for linking GitHub |
+| `GITHUB_APP_WEBHOOK_SECRET` | The webhook secret set on the GitHub App |
+| `GITHUB_APP_PRIVATE_KEY` | The GitHub App's private key, on one line with `\n` between lines |
+| `RECONCILE_INTERVAL` | Seconds between reconcile runs, which bring each sync into agreement whatever webhooks arrived. Default `600` |
+
+Compose sets `SYNC_DATABASE_URL`, `GHOST_API_URL` and `GHOST_WEB_URL` for the
+`sync-api` container from the values above. Add `sync` to `COMPOSE_PROFILES`
+to run it; the setup script does that when you turn sync on.
+
+`SYNC_API_URL` is compiled into Ghost Sync's web bundle, so changing it needs
+`--build`.
+
 ## Telemetry
 
 Off by default. Set `OTEL_EXPORTER_OTLP_ENDPOINT` to an OTLP HTTP endpoint,
@@ -253,7 +315,8 @@ docker compose up -d --build
 
 `DATABASE_URL` has to be
 `postgres://ghost:<POSTGRES_PASSWORD>@postgres:5432/ghost`, and `ZOEKT_URL`
-`http://zoekt:6070`.
+`http://zoekt:6070`. For Ghost Sync, write each app's private key on one line,
+replacing its line breaks with `\n`.
 
 ## Troubleshooting
 

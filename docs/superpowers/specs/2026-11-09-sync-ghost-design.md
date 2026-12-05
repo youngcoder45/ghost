@@ -22,7 +22,7 @@ Ghost Sync is an **outside customer of Ghost** (user decision, 2026-11-09). It h
 
 ## Non-goals
 
-- Self-hosting. The env-configured container from the old design is gone.
+- Self-hosting. The env-configured container from the old design is gone. Superseded (user decision, 2026-12-05): a self-hosted Ghost can run Ghost Sync as the optional `sync` profile of `docker/compose.yaml`, still as an outside customer of that Ghost, with its own database and two hand-registered apps.
 - Billing, quotas, invite lists or any gating. Free, no limits for now (user decision, 2026-11-09). Do not build hooks for adding them later.
 - Assignees, reactions, milestones (unchanged from the old design).
 - A "source of truth" setting per sync. Neither side wins (user decision, 2026-11-09).

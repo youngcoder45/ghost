@@ -8,14 +8,15 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends git ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY apps/sync/api/package.json ./
-# drizzle-kit is a dev dependency and runs the migrations on boot, so it stays.
-RUN bun install
-COPY apps/sync/api/drizzle.config.ts ./
-COPY apps/sync/api/drizzle ./drizzle
-COPY apps/sync/api/src ./src
-# No VOLUME or USER: Railway refuses VOLUME and mounts its volume at
-# SYNC_DATA_DIR owned by root, so the bare mirrors need root to write there.
+COPY package.json bun.lock ./
+COPY apps/sync/api/package.json apps/sync/api/package.json
+# Not --production: drizzle-kit is a dev dependency and runs the migrations on boot.
+RUN bun install --frozen-lockfile --filter '@ghost/sync-api'
+COPY apps/sync/api/drizzle.config.ts apps/sync/api/drizzle.config.ts
+COPY apps/sync/api/drizzle apps/sync/api/drizzle
+COPY apps/sync/api/src apps/sync/api/src
+WORKDIR /app/apps/sync/api
+# No VOLUME or USER: Railway refuses VOLUME and mounts its volume at SYNC_DATA_DIR owned by root, so the bare mirrors need root to write there.
 ENV NODE_ENV=production
 ENV SYNC_PORT=3006
 EXPOSE 3006

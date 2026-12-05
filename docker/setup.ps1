@@ -33,6 +33,17 @@ function AskSecret($name, $question) {
   $ans = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
   if ($ans) { $c[$name] = $ans }
 }
+# Stores the key on one line with literal \n, which Ghost Sync turns back into newlines; empty input keeps the current key.
+function AskPem($name, $question) {
+  while ($true) {
+    $suffix = if ($c[$name]) { ' [keep current]' } else { '' }
+    $path = (Read-Host "$question$suffix").Trim('"')
+    if (-not $path -and $c[$name]) { return }
+    if ($path -and (Test-Path -LiteralPath $path -PathType Leaf)) { break }
+    Write-Host 'No such file.'
+  }
+  $c[$name] = ((Get-Content -LiteralPath $path) | ForEach-Object { "$_\n" }) -join ''
+}
 function AskYesNo($question, $defaultYes = $true) {
   $ans = Read-Host "$question $(if ($defaultYes) { '[Y/n]' } else { '[y/N]' })"
   if (-not $ans) { return $defaultYes }
@@ -121,6 +132,42 @@ if (AskYesNo 'Turn on GitHub sign-in?' ([bool]$c.GITHUB_CLIENT_ID)) {
   $c.GITHUB_CLIENT_ID = ''; $c.GITHUB_CLIENT_SECRET = ''; $c.IMPORTER_URL = ''; $c.IMPORTER_SECRET = ''
 }
 
+$syncVars = 'SYNC_SITES', 'SYNC_WEB_URL', 'SYNC_API_URL', 'SYNC_AUTH_SECRET',
+  'GHOST_APP_ID', 'GHOST_APP_SLUG', 'GHOST_APP_PRIVATE_KEY', 'GHOST_APP_CLIENT_ID', 'GHOST_APP_CLIENT_SECRET', 'GHOST_APP_WEBHOOK_SECRET',
+  'GITHUB_APP_ID', 'GITHUB_APP_SLUG', 'GITHUB_APP_PRIVATE_KEY', 'GITHUB_APP_CLIENT_ID', 'GITHUB_APP_CLIENT_SECRET', 'GITHUB_APP_WEBHOOK_SECRET'
+Say 'Ghost Sync (optional)'
+Write-Host 'Keeps a Ghost repository and a GitHub repository in sync, both ways, at sync.<domain>.'
+if (-not $c.DOMAIN) {
+  Write-Host 'Needs a domain: GitHub has to reach it, and Ghost sends no webhooks to private addresses. Skipped.'
+  foreach ($v in $syncVars) { $c[$v] = '' }
+} else {
+  $c.SYNC_WEB_URL = "https://sync.$($c.DOMAIN)"; $c.SYNC_API_URL = "https://api.sync.$($c.DOMAIN)"
+  Write-Host "Needs DNS for sync.$($c.DOMAIN) and api.sync.$($c.DOMAIN), a Ghost App registered on this Ghost, and a GitHub App."
+  Write-Host 'Ghost has to be running to register its app: say no on the first run, then run this again.'
+  Write-Host "The settings both apps need: $($c.DOCS_URL)/self-hosting/configuration#ghost-sync"
+  Write-Host "  Callback URLs:  $($c.SYNC_API_URL)/api/auth/oauth2/callback/ghost (Ghost), $($c.SYNC_API_URL)/api/auth/callback/github (GitHub)"
+  Write-Host "  Webhook URLs:   $($c.SYNC_API_URL)/webhooks/ghost (Ghost), $($c.SYNC_API_URL)/webhooks/github (GitHub)"
+  if (AskYesNo 'Turn on Ghost Sync?' ([bool]$c.SYNC_SITES)) {
+    $c.COMPOSE_PROFILES = "$($c.COMPOSE_PROFILES),sync"
+    $c.SYNC_SITES = 'sync'
+    if (-not $c.SYNC_AUTH_SECRET) { $c.SYNC_AUTH_SECRET = Random64 32 }
+    do { Ask GHOST_APP_ID 'Ghost App ID' } until ($c.GHOST_APP_ID)
+    do { Ask GHOST_APP_SLUG 'Ghost App slug' 'ghost-sync' } until ($c.GHOST_APP_SLUG)
+    do { Ask GHOST_APP_CLIENT_ID 'Ghost App client ID' } until ($c.GHOST_APP_CLIENT_ID)
+    do { AskSecret GHOST_APP_CLIENT_SECRET 'Ghost App client secret' } until ($c.GHOST_APP_CLIENT_SECRET)
+    do { AskSecret GHOST_APP_WEBHOOK_SECRET 'Ghost App webhook secret' } until ($c.GHOST_APP_WEBHOOK_SECRET)
+    AskPem GHOST_APP_PRIVATE_KEY "Path to the Ghost App's private key (.pem)"
+    do { Ask GITHUB_APP_ID 'GitHub App ID' } until ($c.GITHUB_APP_ID)
+    do { Ask GITHUB_APP_SLUG 'GitHub App slug' } until ($c.GITHUB_APP_SLUG)
+    do { Ask GITHUB_APP_CLIENT_ID 'GitHub App client ID' } until ($c.GITHUB_APP_CLIENT_ID)
+    do { AskSecret GITHUB_APP_CLIENT_SECRET 'GitHub App client secret' } until ($c.GITHUB_APP_CLIENT_SECRET)
+    do { AskSecret GITHUB_APP_WEBHOOK_SECRET 'GitHub App webhook secret' } until ($c.GITHUB_APP_WEBHOOK_SECRET)
+    AskPem GITHUB_APP_PRIVATE_KEY "Path to the GitHub App's private key (.pem)"
+  } else {
+    foreach ($v in $syncVars) { $c[$v] = '' }
+  }
+}
+
 Say 'Secrets (press enter to generate)'
 # Existing ones are kept: a new auth secret signs everyone out, a new webhook key
 # makes every stored webhook secret unreadable, a new host key warns every client,
@@ -145,7 +192,7 @@ if (-not $c.COMMIT_SIGNING_KEY) {
   if ($LASTEXITCODE -or -not $c.COMMIT_SIGNING_KEY) { Die 'Could not generate a commit signing key.' }
 }
 
-foreach ($v in 'MAIL_PASSWORD', 'EMAIL_PROXY_SECRET', 'S3_SECRET_ACCESS_KEY', 'EMAIL_SENDER', 'GITHUB_CLIENT_SECRET') {
+foreach ($v in 'MAIL_PASSWORD', 'EMAIL_PROXY_SECRET', 'S3_SECRET_ACCESS_KEY', 'EMAIL_SENDER', 'GITHUB_CLIENT_SECRET', 'GHOST_APP_CLIENT_SECRET', 'GHOST_APP_WEBHOOK_SECRET', 'GITHUB_APP_CLIENT_SECRET', 'GITHUB_APP_WEBHOOK_SECRET') {
   # ponytail: .env values are single-quoted so $ and spaces are literal; a quote would need an escape compose lacks.
   if ("$($c[$v])".Contains("'")) { Die "$v cannot contain a single quote (')." }
 }
@@ -161,6 +208,7 @@ $keys = 'COMPOSE_PROFILES', 'DOMAIN', 'WEB_APP_URL', 'API_URL', 'DOCS_URL', 'SSH
   'MAIL_HOST', 'MAIL_PORT', 'MAIL_SECURE', 'MAIL_USER', 'MAIL_PASSWORD',
   'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'IMPORTER_URL', 'IMPORTER_SECRET',
   'DATABASE_URL', 'BETTER_AUTH_URL', 'AUTH_TRUSTED_ORIGINS', 'ZOEKT_URL'
+$keys += $syncVars
 $lines = @('# Written by setup.ps1. Re-run it to change answers, or edit and run: docker compose up -d --build')
 # Empty values are left out: the API reads `EMAIL_PROXY=''` as set.
 $lines += $keys | Where-Object { $c[$_] } | ForEach-Object { "$_='$($c[$_])'" }
@@ -176,4 +224,5 @@ Write-Host "  Web   $($c.WEB_APP_URL)"
 Write-Host "  API   $($c.API_URL)   (git clone $($c.API_URL)/<user>/<repo>)"
 Write-Host "  Docs  $($c.DOCS_URL)"
 Write-Host "  SSH   ssh://git@$($c.SSH_CLONE_HOST)/<user>/<repo>.git"
+if ($c.SYNC_SITES) { Write-Host "  Sync  $($c.SYNC_WEB_URL)" }
 Write-Host "`nConfiguration is in $EnvFile. Back it up: it holds every secret."

@@ -39,6 +39,16 @@ ask_secret() {
   [[ -n $ans ]] && printf -v "$1" '%s' "$ans"
   return 0
 }
+# Read a PEM file's path and store the key on one line with literal \n, which Ghost Sync turns back into newlines; empty input keeps the current key.
+ask_pem() {
+  local path
+  while read -r -p "$2${!1:+ [keep current]}: " path || die "No input: run this in a terminal."; do
+    [[ -z $path && -n ${!1:-} ]] && return 0
+    [[ -f $path ]] && break
+    echo "No such file."
+  done
+  printf -v "$1" '%s' "$(awk '{printf "%s\\n", $0}' "$path")"
+}
 # Return success for yes, or for empty input when the prompt defaults to yes.
 confirm() {
   local ans
@@ -130,6 +140,41 @@ else
   GITHUB_CLIENT_ID=""; GITHUB_CLIENT_SECRET=""; IMPORTER_URL=""; IMPORTER_SECRET=""
 fi
 
+SYNC_VARS="SYNC_SITES SYNC_WEB_URL SYNC_API_URL SYNC_AUTH_SECRET GHOST_APP_ID GHOST_APP_SLUG GHOST_APP_PRIVATE_KEY GHOST_APP_CLIENT_ID GHOST_APP_CLIENT_SECRET GHOST_APP_WEBHOOK_SECRET GITHUB_APP_ID GITHUB_APP_SLUG GITHUB_APP_PRIVATE_KEY GITHUB_APP_CLIENT_ID GITHUB_APP_CLIENT_SECRET GITHUB_APP_WEBHOOK_SECRET"
+say "Ghost Sync (optional)"
+echo "Keeps a Ghost repository and a GitHub repository in sync, both ways, at sync.<domain>."
+if [[ -z $DOMAIN ]]; then
+  echo "Needs a domain: GitHub has to reach it, and Ghost sends no webhooks to private addresses. Skipped."
+  for v in $SYNC_VARS; do printf -v "$v" '%s' ""; done
+else
+  SYNC_WEB_URL="https://sync.$DOMAIN"; SYNC_API_URL="https://api.sync.$DOMAIN"
+  echo "Needs DNS for sync.$DOMAIN and api.sync.$DOMAIN, a Ghost App registered on this Ghost, and a GitHub App."
+  echo "Ghost has to be running to register its app: say no on the first run, then run this again."
+  echo "The settings both apps need: $DOCS_URL/self-hosting/configuration#ghost-sync"
+  echo "  Callback URLs:  $SYNC_API_URL/api/auth/oauth2/callback/ghost (Ghost), $SYNC_API_URL/api/auth/callback/github (GitHub)"
+  echo "  Webhook URLs:   $SYNC_API_URL/webhooks/ghost (Ghost), $SYNC_API_URL/webhooks/github (GitHub)"
+  sync_default=y/N; [[ -n ${SYNC_SITES:-} ]] && sync_default=Y/n
+  if confirm "Turn on Ghost Sync?" "$sync_default"; then
+    COMPOSE_PROFILES=$COMPOSE_PROFILES,sync
+    SYNC_SITES=sync
+    SYNC_AUTH_SECRET=${SYNC_AUTH_SECRET:-$(random 32)}
+    while ask GHOST_APP_ID "Ghost App ID" && [[ -z $GHOST_APP_ID ]]; do echo "Required."; done
+    while ask GHOST_APP_SLUG "Ghost App slug" ghost-sync && [[ -z $GHOST_APP_SLUG ]]; do echo "Required."; done
+    while ask GHOST_APP_CLIENT_ID "Ghost App client ID" && [[ -z $GHOST_APP_CLIENT_ID ]]; do echo "Required."; done
+    while ask_secret GHOST_APP_CLIENT_SECRET "Ghost App client secret" && [[ -z ${GHOST_APP_CLIENT_SECRET:-} ]]; do echo "Required."; done
+    while ask_secret GHOST_APP_WEBHOOK_SECRET "Ghost App webhook secret" && [[ -z ${GHOST_APP_WEBHOOK_SECRET:-} ]]; do echo "Required."; done
+    ask_pem GHOST_APP_PRIVATE_KEY "Path to the Ghost App's private key (.pem)"
+    while ask GITHUB_APP_ID "GitHub App ID" && [[ -z $GITHUB_APP_ID ]]; do echo "Required."; done
+    while ask GITHUB_APP_SLUG "GitHub App slug" && [[ -z $GITHUB_APP_SLUG ]]; do echo "Required."; done
+    while ask GITHUB_APP_CLIENT_ID "GitHub App client ID" && [[ -z $GITHUB_APP_CLIENT_ID ]]; do echo "Required."; done
+    while ask_secret GITHUB_APP_CLIENT_SECRET "GitHub App client secret" && [[ -z ${GITHUB_APP_CLIENT_SECRET:-} ]]; do echo "Required."; done
+    while ask_secret GITHUB_APP_WEBHOOK_SECRET "GitHub App webhook secret" && [[ -z ${GITHUB_APP_WEBHOOK_SECRET:-} ]]; do echo "Required."; done
+    ask_pem GITHUB_APP_PRIVATE_KEY "Path to the GitHub App's private key (.pem)"
+  else
+    for v in $SYNC_VARS; do printf -v "$v" '%s' ""; done
+  fi
+fi
+
 say "Secrets (press enter to generate)"
 # Existing ones are kept: a new auth secret signs everyone out, a new webhook key
 # makes every stored webhook secret unreadable, a new host key warns every client,
@@ -154,7 +199,7 @@ if [[ -z ${COMMIT_SIGNING_KEY:-} ]]; then
   [[ -n $COMMIT_SIGNING_KEY ]] || die "Could not generate a commit signing key."
 fi
 
-for v in MAIL_PASSWORD EMAIL_PROXY_SECRET S3_SECRET_ACCESS_KEY EMAIL_SENDER GITHUB_CLIENT_SECRET; do
+for v in MAIL_PASSWORD EMAIL_PROXY_SECRET S3_SECRET_ACCESS_KEY EMAIL_SENDER GITHUB_CLIENT_SECRET GHOST_APP_CLIENT_SECRET GHOST_APP_WEBHOOK_SECRET GITHUB_APP_CLIENT_SECRET GITHUB_APP_WEBHOOK_SECRET; do
   # ponytail: .env values are single-quoted so $ and spaces are literal; a quote would need an escape compose lacks.
   [[ ${!v:-} != *"'"* ]] || die "$v cannot contain a single quote (')."
 done
@@ -167,7 +212,7 @@ umask 077
     GIT_SSH_HOST_KEY COMMIT_SIGNING_KEY GIT_SSH_PORT S3_ENDPOINT S3_BUCKET S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY \
     EMAIL_SENDER EMAIL_VERIFICATION_ENABLED EMAIL_PROXY EMAIL_PROXY_SECRET DELIVERY_EMAIL \
     MAIL_HOST MAIL_PORT MAIL_SECURE MAIL_USER MAIL_PASSWORD \
-    GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET IMPORTER_URL IMPORTER_SECRET; do
+    GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET IMPORTER_URL IMPORTER_SECRET $SYNC_VARS; do
     # Empty values are left out: the API reads `EMAIL_PROXY=''` as set.
     [[ -z ${!v:-} ]] || printf "%s='%s'\n" "$v" "${!v}"
   done
@@ -185,5 +230,6 @@ echo "  Web   $WEB_APP_URL"
 echo "  API   $API_URL   (git clone $API_URL/<user>/<repo>)"
 echo "  Docs  $DOCS_URL"
 echo "  SSH   ssh://git@$SSH_CLONE_HOST/<user>/<repo>.git"
+[[ -z ${SYNC_SITES:-} ]] || echo "  Sync  $SYNC_WEB_URL"
 echo
 echo "Configuration is in $(pwd)/$ENV_FILE. Back it up: it holds every secret."

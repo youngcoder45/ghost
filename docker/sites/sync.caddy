@@ -1,0 +1,8 @@
+# Ghost Sync, imported by the Caddyfile only when SYNC_SITES=sync.
+sync.{$DOMAIN} {
+	reverse_proxy sync-web:3009
+}
+
+api.sync.{$DOMAIN} {
+	reverse_proxy sync-api:3006
+}
