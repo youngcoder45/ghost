@@ -43,10 +43,11 @@ export class AppListingsService {
         const missing = missingListingFields(next, current.logoUrl);
         if (missing.length > 0) throw new AppListingIncompleteError(missing);
       }
-      await tx
-        .update(schema.appListing)
-        .set(body)
-        .where(eq(schema.appListing.appId, app.id));
+      if (Object.keys(changes).length > 0)
+        await tx
+          .update(schema.appListing)
+          .set(changes)
+          .where(eq(schema.appListing.appId, app.id));
       return this.one(tx, app.id);
     });
   }

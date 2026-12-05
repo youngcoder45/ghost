@@ -198,6 +198,15 @@ describe.skipIf(!hasBackends)('App listings', () => {
     });
   });
 
+  it('answers an empty update with the draft unchanged', async () => {
+    const { body } = await register(owner.cookie, {
+      description: 'Posts statuses',
+    }).expect(201);
+    const before = (await get(body.slug).expect(200)).body;
+    const after = await put(body.slug, {}).expect(200);
+    expect(after.body).toEqual(before);
+  });
+
   describe('refuses bad values', () => {
     let slug: string;
     beforeAll(async () => {
