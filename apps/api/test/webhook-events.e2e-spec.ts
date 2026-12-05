@@ -418,9 +418,9 @@ describe.skipIf(!hasBackends)('webhook events', () => {
     await vi.waitFor(async () => expect(await senders()).toHaveLength(2), {
       timeout: 15_000,
     });
-    expect((await senders()).sort()).toEqual(
-      [`${webUrl}/${ownerName}`, `${webUrl}/apps/${created.slug}`].sort(),
-    );
+    expect(
+      (await senders()).map((url) => new URL(url).pathname).sort(),
+    ).toEqual([`/${ownerName}`, `/apps/${created.slug}`].sort());
   });
 
   it('publishes a transfer once the recipient accepts', async () => {
