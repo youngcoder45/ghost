@@ -7,6 +7,7 @@
 #   https   Caddy with HTTPS on 80/443 for a domain
 #   http    Caddy with plain HTTP on 3000 (web), 3001 (api), 3003 (docs)
 #   importer  apps/importer, for importing repositories from GitHub
+#   sync    apps/sync, Ghost Sync at sync.<domain>; needs https
 # One of https or http is always on: Caddy is what sets X-Forwarded-For, and
 # without it every visitor shares one sign-in rate limit.
 # Not `ghost`: that is the development compose project at the repository root, and the two would share volumes.
@@ -150,6 +151,51 @@ services:
       bucket:
         condition: service_completed_successfully
 
+  # Ghost Sync keeps its own database, so it shares the server but no tables with Ghost.
+  sync-db:
+    image: postgres:18-alpine
+    profiles: [sync]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: ghost
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run setup.sh first}
+      PGDATABASE: ghost
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - 'psql -tAc "select 1 from pg_database where datname = ''ghost_sync''" | grep -q 1 || psql -c "create database ghost_sync"'
+    restart: "no"
+
+  # Reaches Ghost through the public API_URL, like any outside app: sign-in sends the browser to GHOST_API_URL, so an internal address would not work.
+  sync-api:
+    <<: *app-env
+    profiles: [sync]
+    build:
+      context: ..
+      dockerfile: apps/sync/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      sync-db:
+        condition: service_completed_successfully
+    environment:
+      SYNC_DATABASE_URL: postgres://ghost:${POSTGRES_PASSWORD}@postgres:5432/ghost_sync
+      GHOST_API_URL: ${API_URL}
+      GHOST_WEB_URL: ${WEB_APP_URL}
+    volumes:
+      - sync:/data
+
+  sync-web:
+    profiles: [sync]
+    build:
+      context: ..
+      dockerfile: apps/sync/web/Dockerfile
+      args:
+        # Baked into the browser bundle: changing it needs a rebuild.
+        VITE_SYNC_API_URL: ${SYNC_API_URL:-}
+    restart: unless-stopped
+
   web:
     build:
       context: ..
@@ -183,6 +229,11 @@ services:
     profiles: [https]
     environment:
       DOMAIN: ${DOMAIN:-}
+      SYNC_SITES: ${SYNC_SITES:-off}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/etc/caddy/sites:ro
+      - caddy:/data
     ports:
       - "80:80"
       - "443:443"
@@ -203,3 +254,5 @@ volumes:
   postgres:
   rustfs:
   caddy:
+  # Ghost Sync's bare mirror of each synced repository.
+  sync:

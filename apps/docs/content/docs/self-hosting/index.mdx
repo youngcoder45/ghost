@@ -5,8 +5,9 @@ description: Run your own Ghost with Docker and one setup script.
 
 Ghost runs as a handful of containers: the web app, the API, the docs, a
 delivery worker for webhooks and email, a code search node, Postgres, and S3
-storage, plus an optional importer for GitHub repositories. One script asks a few questions, writes the configuration, and
-starts all of them.
+storage, plus an optional importer for GitHub repositories and optional Ghost
+Sync. One script asks a few questions, writes the configuration, and starts
+all of them.
 
 ## What you need
 
@@ -52,7 +53,12 @@ The script asks:
    enter the client ID and secret of a GitHub OAuth app. The script prints the
    callback URL the app needs. See
    [GitHub imports](/self-hosting/configuration#github-imports).
-6. **Secrets.** Press enter at each one and the script generates it: the auth
+6. **Ghost Sync.** Optional, off by default, and only offered with a domain.
+   It keeps a Ghost repository and a GitHub repository in sync, both ways. It
+   needs a Ghost App registered on this Ghost, so say no on the first run, then
+   run the script again once Ghost is up and both apps exist. See
+   [Ghost Sync](/self-hosting/configuration#ghost-sync).
+7. **Secrets.** Press enter at each one and the script generates it: the auth
    secret, the webhook encryption key, the SSH host key, the commit signing
    key, and the database and storage passwords.
 
@@ -80,6 +86,9 @@ server:
 | `api.git.example.com` | The API and git over HTTP |
 | `docs.git.example.com` | These docs |
 
+With Ghost Sync on, add `sync.git.example.com` (its web app) and
+`api.sync.git.example.com` (its API) as well.
+
 The web app and the API share a sign-in cookie, so they have to be subdomains
 of one name. A [Caddy](https://caddyserver.com) container takes ports 80 and
 443 and gets a certificate for each name on its first request.
@@ -106,7 +115,11 @@ Everything that matters is in two places:
 - `docker/.env`: every secret. Without it, sign-ins, webhook secrets, the
   SSH host key and the commit signing key are lost.
 - The `ghost-server_postgres` volume, and the bucket (`ghost-server_rustfs` when you use the
-  bundled storage).
+  bundled storage). Ghost Sync's database, `ghost_sync`, lives in the same
+  Postgres.
+
+With Ghost Sync on, keep the `ghost-server_sync` volume too: it holds a bare
+mirror of each synced repository.
 
 A database dump:
 

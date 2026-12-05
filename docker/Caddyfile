@@ -10,3 +10,6 @@ api.{$DOMAIN} {
 docs.{$DOMAIN} {
 	reverse_proxy docs:3003
 }
+
+# With sync off the pattern is sites/off*.caddy, which matches no file, so Caddy asks for no certificates for names without DNS.
+import sites/{$SYNC_SITES:off}*.caddy
