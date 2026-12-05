@@ -9,6 +9,11 @@ export const CHANGELOG: {
   body: string;
 }[] = [
   {
+    date: "2026-12-05",
+    title: "App marketplace",
+    body: `Owners can list a Ghost App on a public marketplace at \`/apps\`, with a logo, descriptions, screenshots, categories and policy links. Anyone can search it by name and filter it by category. Listing takes effect at once, with no review, and unlisting keeps the draft. A listed app's page shows its description, screenshots, links, permissions and events. Bots now show as their slug with a bot badge and link to the app's page. See [Listing an app on the marketplace](${DOCS_URL}/apps/listing).`,
+  },
+  {
     date: "2026-11-06",
     title: "Check runs",
     body: "Apps can report check runs, GitHub's richer kind of commit status, through `POST /repos/{owner}/{repo}/check-runs` with an installation token that holds the new `checks` permission. A run moves from queued to in progress to completed, carries a markdown summary and log text, line annotations and up to three buttons, and belongs to its app's check suite on the commit. Runs show next to statuses in the merge panel and on every commit's tick, and expand in place into their output; writers can re-run a run, re-run all of an app's checks, or press its buttons, and the app hears `check_run.rerequested`, `check_suite.rerequested` or `check_run.requested_action`. A push asks every installed app with `checks: write` for a suite with `check_suite.requested`. Rulesets accept a run's name as a required check, and `gh pr checks` lists runs and statuses together.",

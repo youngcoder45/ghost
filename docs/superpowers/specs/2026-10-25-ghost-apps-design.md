@@ -31,7 +31,7 @@ An app built for GitHub with Octokit or Probot should run against Ghost **mostly
 ## Goals
 
 1. Any user or organization can register a Ghost App: name, slug, homepage, logo, permissions, subscribed events, webhook URL and secret, and private keys.
-2. Apps are **public but unlisted**. Anyone with an app's install link can install it, and every app has a public page. There is no marketplace, directory or search (user decision, 2026-10-25).
+2. Apps are **public but unlisted**. Anyone with an app's install link can install it, and every app has a public page. There is no marketplace, directory or search (user decision, 2026-10-25). Superseded by `2026-12-05-app-marketplace-design.md`.
 3. An owner (a user, or an org admin for an org) installs an app on their account for all repositories or for selected ones, and can change the selection, suspend or uninstall it.
 4. The app authenticates with a JWT signed by its private key and exchanges it for a one-hour installation token, at GitHub's paths.
 5. An installation token can do only what the app's permissions allow, on only the installation's repositories, through the GitHub-compatible REST layer and git over HTTPS.
