@@ -23,7 +23,7 @@ export class AppBotNameTakenError extends DomainError {
   readonly code = 'APP_BOT_NAME_TAKEN';
 
   constructor() {
-    super('A user or organization already holds that bot name');
+    super('A user already holds that bot name');
   }
 }
 

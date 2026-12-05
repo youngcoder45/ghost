@@ -170,11 +170,7 @@ export class AppsService {
               ne(schema.user.kind, 'bot'),
             ),
           );
-        const [heldByOrganization] = await tx
-          .select({ id: schema.organization.id })
-          .from(schema.organization)
-          .where(eq(sql`lower(${schema.organization.slug})`, botLogin));
-        if (heldByUser || heldByOrganization) throw new AppBotNameTakenError();
+        if (heldByUser) throw new AppBotNameTakenError();
         await tx.insert(schema.user).values({
           id: botUserId,
           kind: 'bot',

@@ -175,8 +175,8 @@ describe.skipIf(!hasBackends)('Ghost Apps', () => {
     await register(owner.cookie, { name: `same--slug ${stamp}!` }).expect(422);
   });
 
-  it('refuses an app whose bot name a user or organization holds, case ignored', async () => {
-    // The organization table's check refuses a `[bot]` slug, so a user row stands for the holder.
+  it('refuses an app whose bot name a user holds, case ignored', async () => {
+    // An organization cannot hold a `[bot]` slug (organization_slug_format), so only a user can.
     await db.insert(schema.user).values({
       id: `taken-${stamp}`,
       name: 'Taken',
