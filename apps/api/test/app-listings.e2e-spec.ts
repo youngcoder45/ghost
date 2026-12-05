@@ -56,6 +56,13 @@ describe.skipIf(!hasBackends)('App listings', () => {
       .set('cookie', owner.cookie)
       .set('content-type', 'image/png')
       .send(PNG);
+  const shots = (slug: string) => `/api/apps/${slug}/listing/screenshots`;
+  const upload = (slug: string, body: Buffer = PNG, cookie = owner.cookie) =>
+    api()
+      .post(shots(slug))
+      .set('cookie', cookie)
+      .set('content-type', 'image/png')
+      .send(body);
   const rowOf = async (slug: string) =>
     (
       await db
@@ -282,5 +289,141 @@ describe.skipIf(!hasBackends)('App listings', () => {
     await put(body.slug, { longDescription: 'Long' }, admin.cookie).expect(200);
     await get(body.slug, member.cookie).expect(403);
     await get(body.slug, other.cookie).expect(404);
+  });
+
+  describe('screenshots', () => {
+    const png = (bytes: number) =>
+      Buffer.concat([PNG, Buffer.alloc(bytes - PNG.length)]);
+    const slugWithApp = async () =>
+      (await register(owner.cookie).expect(201)).body.slug as string;
+
+    it('keeps the logo and earlier screenshots', async () => {
+      const slug = await slugWithApp();
+      const logo = await uploadLogo(slug).expect(200);
+      await upload(slug).expect(201);
+      const { body } = await upload(slug).expect(201);
+
+      expect(body.screenshots).toHaveLength(2);
+      for (const url of [
+        logo.body.url,
+        ...body.screenshots.map((s: { url: string }) => s.url),
+      ])
+        await api().get(new URL(url).pathname).expect(200);
+    });
+
+    it('accepts a screenshot up to 5 MB and refuses a larger one', async () => {
+      const slug = await slugWithApp();
+      await upload(slug, png(3 * 1024 * 1024)).expect(201);
+      await upload(slug, png(5 * 1024 * 1024)).expect(201);
+      await upload(slug, png(5 * 1024 * 1024 + 1)).expect(413);
+    });
+
+    it('refuses an unsupported type and answers managers only', async () => {
+      const slug = await slugWithApp();
+      await api()
+        .post(shots(slug))
+        .set('cookie', owner.cookie)
+        .set('content-type', 'image/gif')
+        .send(PNG)
+        .expect(415);
+      await upload(slug, PNG, other.cookie).expect(404);
+      expect((await get(slug).expect(200)).body.screenshots).toEqual([]);
+    });
+
+    it('caps screenshots at 5', async () => {
+      const slug = await slugWithApp();
+      for (let i = 0; i < 5; i++) await upload(slug).expect(201);
+      const refused = await upload(slug).expect(422);
+      expect(refused.body.code).toBe('TOO_MANY_SCREENSHOTS');
+      expect((await get(slug)).body.screenshots).toHaveLength(5);
+    });
+
+    it('reorders and deletes', async () => {
+      const slug = await slugWithApp();
+      await upload(slug).expect(201);
+      await upload(slug).expect(201);
+      const { body } = await upload(slug).expect(201);
+      const ids = body.screenshots.map((s: { id: string }) => s.id);
+      const reversed = [...ids].reverse();
+
+      const reordered = await api()
+        .put(`${shots(slug)}/order`)
+        .set('cookie', owner.cookie)
+        .send({ ids: reversed })
+        .expect(200);
+      expect(
+        reordered.body.screenshots.map((s: { id: string }) => s.id),
+      ).toEqual(reversed);
+
+      const swapped = await api()
+        .put(`${shots(slug)}/order`)
+        .set('cookie', owner.cookie)
+        .send({ ids: [reversed[1], reversed[0], reversed[2]] })
+        .expect(200);
+      expect(swapped.body.screenshots.map((s: { id: string }) => s.id)).toEqual(
+        [reversed[1], reversed[0], reversed[2]],
+      );
+
+      const gone = swapped.body.screenshots[0];
+      await api()
+        .delete(`${shots(slug)}/${gone.id}`)
+        .set('cookie', owner.cookie)
+        .expect(204);
+      await api().get(new URL(gone.url).pathname).expect(404);
+      const rows = await db
+        .select({ position: schema.appListingScreenshot.position })
+        .from(schema.appListingScreenshot)
+        .innerJoin(
+          schema.app,
+          eq(schema.app.id, schema.appListingScreenshot.appId),
+        )
+        .where(eq(schema.app.slug, slug))
+        .orderBy(schema.appListingScreenshot.position);
+      expect(rows.map((r) => r.position)).toEqual([0, 1]);
+
+      const next = await upload(slug).expect(201);
+      expect(next.body.screenshots).toHaveLength(3);
+    });
+
+    it('swaps two screenshots', async () => {
+      const slug = await slugWithApp();
+      await upload(slug).expect(201);
+      const { body } = await upload(slug).expect(201);
+      const ids = body.screenshots.map((s: { id: string }) => s.id);
+      const { body: swapped } = await api()
+        .put(`${shots(slug)}/order`)
+        .set('cookie', owner.cookie)
+        .send({ ids: [...ids].reverse() })
+        .expect(200);
+      expect(swapped.screenshots.map((s: { id: string }) => s.id)).toEqual(
+        [...ids].reverse(),
+      );
+    });
+
+    it('refuses an order that is not exactly the current ids', async () => {
+      const slug = await slugWithApp();
+      const { body } = await upload(slug).expect(201);
+      await upload(slug).expect(201);
+      const [first] = body.screenshots;
+      const order = (ids: unknown) =>
+        api()
+          .put(`${shots(slug)}/order`)
+          .set('cookie', owner.cookie)
+          .send({ ids });
+      await order([first.id]).expect(400);
+      await order([first.id, first.id]).expect(400);
+      await order([first.id, 'als_nope']).expect(400);
+    });
+
+    it('answers 404 for a screenshot of another app', async () => {
+      const slug = await slugWithApp();
+      const elsewhere = await slugWithApp();
+      const { body } = await upload(elsewhere).expect(201);
+      await api()
+        .delete(`${shots(slug)}/${body.screenshots[0].id}`)
+        .set('cookie', owner.cookie)
+        .expect(404);
+      expect((await get(elsewhere)).body.screenshots).toHaveLength(1);
+    });
   });
 });

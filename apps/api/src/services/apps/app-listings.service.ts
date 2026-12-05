@@ -1,11 +1,16 @@
 import { type Database, schema } from '@ghost/db';
 import { APP_LISTING_LIMITS, type AppCategory } from '@ghost/permissions';
 import { Inject, Injectable } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 
 import { DATABASE } from '../../database/database.module.js';
 import { missingListingFields } from '../../lib/apps/app-listing.js';
-import { AppListingIncompleteError } from '../../lib/apps/apps.errors.js';
+import {
+  AppListingIncompleteError,
+  ScreenshotNotFoundError,
+  ScreenshotOrderError,
+  TooManyScreenshotsError,
+} from '../../lib/apps/apps.errors.js';
 import { manageableApp } from '../../lib/apps/manageable-app.js';
 import type { Executor } from '../../lib/db/executor.js';
 import { isoTimestamp } from '../../lib/db/sql.js';
@@ -14,11 +19,15 @@ import type {
   AppListingScreenshotDTO,
   UpdateAppListingDTO,
 } from '../../resources/apps/dto/app-listing.dto.js';
+import { AvatarStorageService } from '../avatars/avatar-storage.service.js';
 
 /** What an app shows on the marketplace, and whether it is shown. */
 @Injectable()
 export class AppListingsService {
-  constructor(@Inject(DATABASE) private readonly db: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    private readonly avatars: AvatarStorageService,
+  ) {}
 
   async get(userId: string, slug: string): Promise<AppListingDTO> {
     const app = await manageableApp(this.db, userId, slug);
@@ -80,6 +89,107 @@ export class AppListingsService {
         .where(eq(schema.appListing.appId, app.id));
       return this.one(tx, app.id);
     });
+  }
+
+  async addScreenshot(
+    userId: string,
+    slug: string,
+    contentType: string,
+    body: Buffer | undefined,
+  ): Promise<AppListingDTO> {
+    const app = await manageableApp(this.db, userId, slug);
+    return this.db.transaction(async (tx) => {
+      await this.ensureDraft(tx, app);
+      await this.locked(tx, app.id);
+      const [{ count }] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(schema.appListingScreenshot)
+        .where(eq(schema.appListingScreenshot.appId, app.id));
+      if (count >= APP_LISTING_LIMITS.screenshots)
+        throw new TooManyScreenshotsError();
+      const [{ id }] = await tx
+        .insert(schema.appListingScreenshot)
+        .values({ appId: app.id, position: count, url: '' })
+        .returning({ id: schema.appListingScreenshot.id });
+      // Each screenshot is its own avatar owner, so storing one never deletes the logo or another screenshot.
+      const { url } = await this.avatars.store({
+        ownerId: id,
+        contentType,
+        body,
+      });
+      await tx
+        .update(schema.appListingScreenshot)
+        .set({ url })
+        .where(eq(schema.appListingScreenshot.id, id));
+      return this.one(tx, app.id);
+    });
+  }
+
+  async removeScreenshot(
+    userId: string,
+    slug: string,
+    screenshotId: string,
+  ): Promise<void> {
+    const app = await manageableApp(this.db, userId, slug);
+    await this.db.transaction(async (tx) => {
+      await this.ensureDraft(tx, app);
+      await this.locked(tx, app.id);
+      const removed = await tx
+        .delete(schema.appListingScreenshot)
+        .where(
+          and(
+            eq(schema.appListingScreenshot.id, screenshotId),
+            eq(schema.appListingScreenshot.appId, app.id),
+          ),
+        )
+        .returning({ id: schema.appListingScreenshot.id });
+      if (removed.length === 0) throw new ScreenshotNotFoundError();
+      await this.place(tx, app.id, await this.screenshotIds(tx, app.id));
+    });
+    await this.avatars.remove(screenshotId);
+  }
+
+  async reorderScreenshots(
+    userId: string,
+    slug: string,
+    ids: string[],
+  ): Promise<AppListingDTO> {
+    const app = await manageableApp(this.db, userId, slug);
+    return this.db.transaction(async (tx) => {
+      await this.ensureDraft(tx, app);
+      await this.locked(tx, app.id);
+      const current = await this.screenshotIds(tx, app.id);
+      if (
+        ids.length !== current.length ||
+        new Set(ids).size !== ids.length ||
+        !ids.every((id) => current.includes(id))
+      )
+        throw new ScreenshotOrderError();
+      await this.place(tx, app.id, ids);
+      return this.one(tx, app.id);
+    });
+  }
+
+  private async screenshotIds(tx: Executor, appId: string) {
+    const rows = await tx
+      .select({ id: schema.appListingScreenshot.id })
+      .from(schema.appListingScreenshot)
+      .where(eq(schema.appListingScreenshot.appId, appId))
+      .orderBy(asc(schema.appListingScreenshot.position));
+    return rows.map((row) => row.id);
+  }
+
+  /** The unique (app, position) index is checked per row, so rows first move to a negative range that no final position can hit. */
+  private async place(tx: Executor, appId: string, ids: string[]) {
+    await tx
+      .update(schema.appListingScreenshot)
+      .set({ position: sql`-(${schema.appListingScreenshot.position} + 1)` })
+      .where(eq(schema.appListingScreenshot.appId, appId));
+    for (const [position, id] of ids.entries())
+      await tx
+        .update(schema.appListingScreenshot)
+        .set({ position })
+        .where(eq(schema.appListingScreenshot.id, id));
   }
 
   /** The first read or write makes the draft, its short description taken from the app's own. */

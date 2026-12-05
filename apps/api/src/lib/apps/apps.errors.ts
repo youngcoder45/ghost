@@ -1,3 +1,4 @@
+import { APP_LISTING_LIMITS } from '@ghost/permissions';
 import { HttpStatus } from '@nestjs/common';
 
 import { DomainError } from '../../domain/errors.js';
@@ -213,5 +214,34 @@ export class AppListedLogoRequiredError extends DomainError {
 
   constructor() {
     super('A listed app needs a logo. Unlist it first');
+  }
+}
+
+export class TooManyScreenshotsError extends DomainError {
+  status: number = HttpStatus.UNPROCESSABLE_ENTITY;
+  readonly code = 'TOO_MANY_SCREENSHOTS';
+
+  constructor() {
+    super(
+      `A listing can hold at most ${APP_LISTING_LIMITS.screenshots} screenshots`,
+    );
+  }
+}
+
+export class ScreenshotNotFoundError extends DomainError {
+  status: number = HttpStatus.NOT_FOUND;
+  readonly code = 'SCREENSHOT_NOT_FOUND';
+
+  constructor() {
+    super('Screenshot not found');
+  }
+}
+
+export class ScreenshotOrderError extends DomainError {
+  status: number = HttpStatus.BAD_REQUEST;
+  readonly code = 'SCREENSHOT_ORDER_INVALID';
+
+  constructor() {
+    super('Send every screenshot id of the listing exactly once');
   }
 }

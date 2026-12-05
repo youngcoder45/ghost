@@ -134,3 +134,15 @@ export class UpdateAppListingDTO {
   @IsIn(APP_CATEGORIES, { each: true })
   categories?: AppCategory[];
 }
+
+export class ReorderScreenshotsDTO {
+  @ApiProperty({
+    type: [String],
+    description:
+      'Every screenshot id of the listing, once, in the new display order.',
+  })
+  @IsArray()
+  @IsString({ each: true })
+  @ArrayMaxSize(APP_LISTING_LIMITS.screenshots)
+  ids: string[];
+}
