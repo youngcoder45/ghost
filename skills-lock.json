@@ -1,11 +1,27 @@
 {
-  "version": 1,
   "skills": {
+    "ghost": {
+      "commit": "be18286c51630a153bd67f3cb8268be794d95c40",
+      "computedHash": "c3e2460d57615e410dc77282b0c9de11928b30adfa8432ebb45037642810b43a",
+      "skillPath": "skills/ghost/SKILL.md",
+      "source": "https://api.ghost.procrastinator.fyi/ghost/ai-skills.git",
+      "sourceType": "git",
+      "sourceUrl": "https://api.ghost.procrastinator.fyi/ghost/ai-skills.git"
+    },
+    "ghost-integrations": {
+      "commit": "be18286c51630a153bd67f3cb8268be794d95c40",
+      "computedHash": "832bd28b4b8a37a8168f7d568102cd911fbed89479061e5933e4704e74ac80b4",
+      "skillPath": "skills/ghost-integrations/SKILL.md",
+      "source": "https://api.ghost.procrastinator.fyi/ghost/ai-skills.git",
+      "sourceType": "git",
+      "sourceUrl": "https://api.ghost.procrastinator.fyi/ghost/ai-skills.git"
+    },
     "security-audit": {
-      "source": "cloudflare/security-audit-skill",
-      "sourceType": "github",
+      "computedHash": "8513eb3b2c39b8d05ef4f47b32ef4d18280b93a5efb91d8df6272f7435034af5",
       "skillPath": "skills/security-audit/SKILL.md",
-      "computedHash": "98b97aad2873b3b9a8e064007c25e7827b493ba27fda8bfbdb41dab586767973"
+      "source": "cloudflare/security-audit-skill",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
