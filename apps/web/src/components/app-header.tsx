@@ -75,6 +75,10 @@ export function AppHeader({
             </Button>
           </NewRepositoryDialog>
 
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/apps">Apps</Link>
+          </Button>
+
           {username && <NotificationBell />}
 
           <UserButton
