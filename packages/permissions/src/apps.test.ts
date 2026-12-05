@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { appSlug, botAppSlug, ORGANIZATION_SLUG_PATTERN } from "./apps";
+import {
+  APP_CATEGORIES,
+  appSlug,
+  botAppSlug,
+  ORGANIZATION_SLUG_PATTERN,
+} from "./apps";
 
 describe("appSlug", () => {
   test("lowercases a name and joins its words with hyphens", () => {
@@ -32,5 +37,25 @@ describe("botAppSlug", () => {
     expect(botAppSlug("sync-bot[bot]")).toBe("sync-bot");
     expect(botAppSlug("ada")).toBeNull();
     expect(botAppSlug("[bot]")).toBeNull();
+  });
+});
+
+describe("APP_CATEGORIES", () => {
+  test("holds the thirteen marketplace categories in order", () => {
+    expect([...APP_CATEGORIES]).toEqual([
+      "api-management",
+      "chat",
+      "code-quality",
+      "code-review",
+      "continuous-integration",
+      "dependency-management",
+      "deployment",
+      "monitoring",
+      "project-management",
+      "publishing",
+      "security",
+      "testing",
+      "utilities",
+    ]);
   });
 });
