@@ -88,11 +88,9 @@ export function Marketplace({
                 <span className="truncate text-xs text-muted-foreground">
                   {app.owner.login}
                 </span>
-                {app.shortDescription && (
-                  <p className="line-clamp-2 text-sm text-muted-foreground">
-                    {app.shortDescription}
-                  </p>
-                )}
+                <p className="line-clamp-2 text-sm text-muted-foreground">
+                  {app.shortDescription}
+                </p>
               </div>
             </li>
           ))}

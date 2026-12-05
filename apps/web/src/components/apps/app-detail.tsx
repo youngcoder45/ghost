@@ -11,6 +11,7 @@ import type { components } from "@/lib/api/v1";
 import { AppClientSecrets } from "./app-client-secrets";
 import { AppListingForm } from "./app-listing-form";
 import { AppListingScreenshots } from "./app-listing-screenshots";
+import { AppMarketplaceLink } from "./app-marketplace-link";
 import { AppLogo } from "./app-logo";
 import { AppPrivateKeys } from "./app-private-keys";
 import { AppSettingsCard } from "./app-settings-card";
@@ -97,6 +98,10 @@ export function AppDetail({
       <AppSettingsCard app={app} />
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold">Marketplace listing</h2>
+        <AppMarketplaceLink
+          slug={app.slug}
+          listed={listing.listedAt !== null}
+        />
         <AppListingForm slug={app.slug} listing={listing} />
         <AppListingScreenshots
           slug={app.slug}

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import type { components } from "@/lib/api/v1";
-import { putImage } from "@/lib/auth/avatar";
+import { postImage } from "@/lib/auth/avatar";
 
 import { removeListingScreenshot, reorderListingScreenshots } from "./actions";
 
@@ -44,7 +44,7 @@ export function AppListingScreenshots({
     if (!file) return;
     setUploading(true);
     try {
-      await putImage(`/api/apps/${slug}/listing/screenshots`, file, "POST");
+      await postImage(`/api/apps/${slug}/listing/screenshots`, file);
       toast.success("Screenshot added");
       router.refresh();
     } catch (error) {
