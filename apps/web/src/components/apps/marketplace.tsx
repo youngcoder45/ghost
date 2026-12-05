@@ -1,6 +1,7 @@
 import { APP_CATEGORIES, type AppCategory } from "@ghost/permissions";
 import Link from "next/link";
 
+import { categoryLabel } from "@/components/apps/category-label";
 import { SearchForm } from "@/components/search/search-form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProfileAvatar } from "@/components/users/profile-avatar";
@@ -12,11 +13,6 @@ const chipClass = (pressed: boolean) =>
     "rounded-full border px-3 py-1 text-sm hover:bg-accent",
     pressed && "border-foreground bg-accent font-medium",
   );
-
-const categoryLabel = (slug: AppCategory) => {
-  const words = slug.replaceAll("-", " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-};
 
 /** The marketplace's search, category chips and grid. Search is a GET form, so it works without JS. */
 export function Marketplace({
