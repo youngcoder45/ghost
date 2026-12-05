@@ -12,17 +12,32 @@ import {
   IsOptional,
   IsString,
   IsUrl,
+  isURL,
   Matches,
   MaxLength,
+  ValidateBy,
   ValidateIf,
 } from 'class-validator';
 
 import { AppOwnerDTO } from './app-owner.dto.js';
 
-const MAX_URL_LENGTH = 2048;
+export const MAX_URL_LENGTH = 2048;
 const MAX_MARKETPLACE_SEARCH_LENGTH = 100;
 const HTTPS_ONLY = { protocols: ['https'], require_protocol: true };
-const SUPPORT_URL = /^(https:\/\/\S+|mailto:[^\s@]+@[^\s@]+)$/;
+const MAILTO = /^mailto:[^\s@]+@[^\s@]+$/;
+const HAS_CONTENT = /\S/;
+
+const IsSupportContact = () =>
+  ValidateBy({
+    name: 'isSupportContact',
+    validator: {
+      validate: (value: unknown) =>
+        typeof value === 'string' &&
+        (MAILTO.test(value) || isURL(value, HTTPS_ONLY)),
+      defaultMessage: () =>
+        '$property must be an https URL or a mailto: address',
+    },
+  });
 
 export class AppListingScreenshotDTO {
   @ApiProperty({ example: 'als_abc123' })
@@ -81,6 +96,7 @@ export class UpdateAppListingDTO {
   })
   @IsOptional()
   @IsString()
+  @Matches(HAS_CONTENT)
   @MaxLength(APP_LISTING_LIMITS.shortDescription)
   shortDescription?: string | null;
 
@@ -92,6 +108,7 @@ export class UpdateAppListingDTO {
   })
   @IsOptional()
   @IsString()
+  @Matches(HAS_CONTENT)
   @MaxLength(APP_LISTING_LIMITS.longDescription)
   longDescription?: string | null;
 
@@ -102,6 +119,7 @@ export class UpdateAppListingDTO {
   })
   @IsOptional()
   @IsUrl(HTTPS_ONLY)
+  @Matches(HAS_CONTENT)
   @MaxLength(MAX_URL_LENGTH)
   privacyPolicyUrl?: string | null;
 
@@ -111,7 +129,7 @@ export class UpdateAppListingDTO {
     description: 'An `https:` URL or a `mailto:` address.',
   })
   @IsOptional()
-  @Matches(SUPPORT_URL)
+  @IsSupportContact()
   @MaxLength(MAX_URL_LENGTH)
   supportUrl?: string | null;
 
@@ -186,8 +204,8 @@ export class MarketplaceAppDTO {
   @ApiProperty()
   logoUrl: string;
 
-  @ApiProperty({ type: String, nullable: true })
-  shortDescription: string | null;
+  @ApiProperty()
+  shortDescription: string;
 
   @ApiProperty({ enum: APP_CATEGORIES, isArray: true })
   categories: AppCategory[];

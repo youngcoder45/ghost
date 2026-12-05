@@ -233,6 +233,12 @@ describe.skipIf(!hasBackends)('App listings', () => {
       ['an http: terms URL', { termsUrl: 'http://bot.example/t' }],
       ['an ftp: support URL', { supportUrl: 'ftp://bot.example/s' }],
       ['a bare word as support', { supportUrl: 'help' }],
+      ['a support URL new URL() rejects', { supportUrl: 'https://a:b' }],
+      ['an unclosed support host', { supportUrl: 'https://[x' }],
+      ['a blank short description', { shortDescription: '   ' }],
+      ['a blank long description', { longDescription: ' \n\t' }],
+      ['a blank privacy policy', { privacyPolicyUrl: '   ' }],
+      ['a blank support contact', { supportUrl: '   ' }],
       ['3 categories', { categories: ['chat', 'testing', 'code-quality'] }],
       ['an unknown category', { categories: ['gardening'] }],
       ['a repeated category', { categories: ['chat', 'chat'] }],
@@ -248,6 +254,13 @@ describe.skipIf(!hasBackends)('App listings', () => {
         categories: ['chat', 'testing'],
       }).expect(200);
       expect(body.supportUrl).toBe('mailto:help@bot.example');
+    });
+
+    it('accepts an https support URL', async () => {
+      const { body } = await put(slug, {
+        supportUrl: 'https://help.example/x',
+      }).expect(200);
+      expect(body.supportUrl).toBe('https://help.example/x');
     });
   });
 

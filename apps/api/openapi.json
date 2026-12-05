@@ -38831,8 +38831,7 @@
             "type": "string"
           },
           "shortDescription": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "categories": {
             "type": "array",

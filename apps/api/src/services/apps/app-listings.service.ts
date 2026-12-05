@@ -55,7 +55,6 @@ export class AppListingsService {
       .where(
         and(
           eq(schema.appListing.appId, appId),
-          isNull(schema.app.deletedAt),
           isNotNull(schema.appListing.listedAt),
         ),
       );
@@ -81,7 +80,7 @@ export class AppListingsService {
         slug: schema.app.slug,
         name: schema.app.name,
         logoUrl: sql<string>`${schema.app.logoUrl}`,
-        shortDescription: schema.appListing.shortDescription,
+        shortDescription: sql<string>`${schema.appListing.shortDescription}`,
         categories: sql<AppCategory[]>`${schema.appListing.categories}`,
         owner: appOwner,
         firstListedAt: schema.appListing.firstListedAt,
@@ -305,8 +304,13 @@ export class AppListingsService {
       .onConflictDoNothing();
   }
 
-  /** The draft and the app's logo, locked until the transaction ends so listing and logo removal cannot race. */
+  /** The app row and the draft, locked until the transaction ends so listing and logo removal serialize even before a draft row exists. */
   private async locked(tx: Executor, appId: string) {
+    const [{ logoUrl }] = await tx
+      .select({ logoUrl: schema.app.logoUrl })
+      .from(schema.app)
+      .where(eq(schema.app.id, appId))
+      .for('update');
     const [listing] = await tx
       .select({
         shortDescription: schema.appListing.shortDescription,
@@ -318,10 +322,6 @@ export class AppListingsService {
       .from(schema.appListing)
       .where(eq(schema.appListing.appId, appId))
       .for('update');
-    const [{ logoUrl }] = await tx
-      .select({ logoUrl: schema.app.logoUrl })
-      .from(schema.app)
-      .where(eq(schema.app.id, appId));
     return { ...listing, logoUrl };
   }
 

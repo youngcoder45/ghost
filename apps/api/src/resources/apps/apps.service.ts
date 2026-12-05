@@ -519,7 +519,12 @@ export class AppsService {
   async removeLogo(userId: string, slug: string): Promise<void> {
     const { id, botUserId } = await manageableApp(this.db, userId, slug);
     await this.db.transaction(async (tx) => {
-      // Listing locks this row too, so a logo cannot vanish between its check and its write.
+      // Listing locks the app row first too, so a logo cannot vanish between its check and its write, draft or not.
+      await tx
+        .select({ id: schema.app.id })
+        .from(schema.app)
+        .where(eq(schema.app.id, id))
+        .for('update');
       const [listing] = await tx
         .select({ listedAt: schema.appListing.listedAt })
         .from(schema.appListing)

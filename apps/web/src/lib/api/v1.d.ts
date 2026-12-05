@@ -9715,7 +9715,7 @@ export interface components {
             slug: string;
             name: string;
             logoUrl: string;
-            shortDescription: string | null;
+            shortDescription: string;
             categories: ("api-management" | "chat" | "code-quality" | "code-review" | "continuous-integration" | "dependency-management" | "deployment" | "monitoring" | "project-management" | "publishing" | "security" | "testing" | "utilities")[];
             owner: components["schemas"]["AppOwnerDTO"];
         };

@@ -23,12 +23,11 @@ import {
   CALLBACK_URL,
   MAX_CALLBACK_URLS,
 } from '../../oauth-apps/dto/oauth-app.dto.js';
-import { PublicAppListingDTO } from './app-listing.dto.js';
+import { MAX_URL_LENGTH, PublicAppListingDTO } from './app-listing.dto.js';
 import { AppOwnerDTO } from './app-owner.dto.js';
 
 export const MAX_APP_NAME_LENGTH = 34;
 export const MAX_APP_DESCRIPTION_LENGTH = 400;
-const MAX_URL_LENGTH = 2048;
 const URL_OPTIONS = {
   protocols: ['http', 'https'],
   require_tld: false,
