@@ -1,5 +1,6 @@
 "use client";
 
+import { UserName } from "@/components/users/user-link";
 import { ProfileAvatar } from "@/components/users/profile-avatar";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -408,7 +409,9 @@ export function MarkdownEditor({
                       className="size-5"
                       fallbackClassName="text-[10px]"
                     />
-                    <span className="font-medium">{suggestion.username}</span>
+                    <span className="flex items-center gap-1 font-medium">
+                      <UserName username={suggestion.username} />
+                    </span>
                     <span className="truncate text-muted-foreground">
                       {suggestion.name}
                     </span>

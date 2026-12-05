@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
+import { AppListingView } from "@/components/apps/app-listing-view";
 import { Button } from "@/components/ui/button";
 import { ProfileAvatar } from "@/components/users/profile-avatar";
 import { createServerClient } from "@/lib/api/server";
@@ -21,11 +22,16 @@ export async function generateMetadata({
 }: PageProps<"/apps/[slug]">): Promise<Metadata> {
   const app = await publicApp((await params).slug);
   return app
-    ? { title: app.name, description: app.description ?? undefined }
+    ? {
+        title: app.name,
+        description:
+          (app.listing ? app.listing.shortDescription : app.description) ??
+          undefined,
+      }
     : {};
 }
 
-/** An app's public page: anyone with the link may read it and install the app. There is no directory of apps. */
+/** An app's public page: anyone with the link may read it and install the app. A listed app shows its marketplace listing. */
 export default async function PublicAppPage({
   params,
 }: PageProps<"/apps/[slug]">) {
@@ -56,18 +62,27 @@ export default async function PublicAppPage({
           <Link href={app.installUrl}>Install</Link>
         </Button>
       </div>
-      {app.description && (
-        <p className="text-sm whitespace-pre-line">{app.description}</p>
+      {app.listing ? (
+        <>
+          <p className="text-sm">{app.listing.shortDescription}</p>
+          <AppListingView app={app} listing={app.listing} />
+        </>
+      ) : (
+        <>
+          {app.description && (
+            <p className="text-sm whitespace-pre-line">{app.description}</p>
+          )}
+          <a
+            href={app.homepageUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1 self-start text-sm text-muted-foreground hover:underline"
+          >
+            {app.homepageUrl}
+            <ExternalLink className="size-3" />
+          </a>
+        </>
       )}
-      <a
-        href={app.homepageUrl}
-        target="_blank"
-        rel="noreferrer"
-        className="flex items-center gap-1 self-start text-sm text-muted-foreground hover:underline"
-      >
-        {app.homepageUrl}
-        <ExternalLink className="size-3" />
-      </a>
     </main>
   );
 }

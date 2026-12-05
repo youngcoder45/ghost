@@ -1,3 +1,5 @@
+import { botAppSlug } from '@ghost/permissions';
+
 import type { GithubAppDTO } from '../../github/rest/app/dto/app.dto.js';
 import type {
   GithubCheckAnnotationDTO,
@@ -61,12 +63,12 @@ export type RestUserSource = {
 export function toUserRest(
   user: RestUserSource,
   { api, web }: GithubOrigins,
-  // Only bot usernames can hold `[`, so the login alone tells a bot apart wherever an author is shown.
-  type: 'User' | 'Organization' | 'Bot' = user.login.endsWith('[bot]')
-    ? 'Bot'
-    : 'User',
+  explicitType?: 'User' | 'Organization' | 'Bot',
 ): GithubSimpleUserDTO {
   const url = `${api}/api/v3/users/${user.login}`;
+  const app = botAppSlug(user.login);
+  // Only bot usernames can hold `[`, so the login alone tells a bot apart wherever an author is shown.
+  const type = explicitType ?? (app ? 'Bot' : 'User');
   return {
     login: user.login,
     id: user.numericId,
@@ -75,10 +77,7 @@ export function toUserRest(
     gravatar_id: '',
     url,
     // A bot's page is its app's, as GitHub links `dependabot[bot]` to /apps/dependabot.
-    html_url:
-      type === 'Bot'
-        ? `${web}/apps/${user.login.replace(/\[bot\]$/, '')}`
-        : `${web}/${user.login}`,
+    html_url: app ? `${web}/apps/${app}` : `${web}/${user.login}`,
     followers_url: `${url}/followers`,
     following_url: `${url}/following{/other_user}`,
     gists_url: `${url}/gists{/gist_id}`,

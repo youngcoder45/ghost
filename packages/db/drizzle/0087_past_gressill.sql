@@ -1,0 +1,1 @@
+ALTER TABLE "organization" ADD CONSTRAINT "organization_slug_format" CHECK ("organization"."slug" ~ '^[a-zA-Z0-9_.-]+$');

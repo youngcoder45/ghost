@@ -1,0 +1,57 @@
+---
+title: Listing an app on the marketplace
+description: Publish an app's listing on the public marketplace, with its logo, description, screenshots and categories
+---
+
+The marketplace at `<web>/apps` lists the apps whose owners chose to publish them. Anyone can open it, signed in or not. Visitors search by name and short description, filter by category, and see the newest listings first.
+
+A listing has no review. It takes effect the moment you list the app, and it stays until you unlist it.
+
+## Write the listing
+
+Open the app's settings page and find the **Marketplace listing** section. For an organization's app, that is `<web>/<org>/settings/apps`, and every admin and owner of the organization can edit it.
+
+To list an app you need all of these:
+
+- **Logo**: shown on the marketplace and on the app's page.
+- **Short description**: up to 120 characters, shown on the marketplace card and searched.
+- **Description**: Markdown, up to 10,000 characters, shown on the app's page.
+- **Privacy policy URL**: an `https` URL.
+- **Support link**: an `https` URL or a `mailto:` address.
+
+These are optional:
+
+- **Terms of service URL**: an `https` URL.
+- **Screenshots**: up to 5, PNG or JPEG, up to 5 MB each. Move them up or down to reorder them.
+- **Categories**: up to 2 of `api-management`, `chat`, `code-quality`, `code-review`, `continuous-integration`, `dependency-management`, `deployment`, `monitoring`, `project-management`, `publishing`, `security`, `testing` and `utilities`.
+
+You can save a draft before you have everything. The **List in marketplace** switch is available once the required fields are filled in.
+
+## List and unlist
+
+Listing takes effect at once. The app appears on `<web>/apps`, and its page at `<web>/apps/<slug>` shows the description, screenshots, links, categories, permissions and events.
+
+While the app is listed, you cannot clear a required field or remove the logo. Change them instead, or unlist first.
+
+Unlisting removes the app from the marketplace and keeps your draft. The app's page stays at `<web>/apps/<slug>` and its install link keeps working. Listing it again puts it back in its original place: the marketplace sorts by when an app was first listed, not last listed.
+
+## Bots on the web
+
+Wherever the web app shows an app's bot, it shows the app's `slug` with a **bot** badge, and links to the app's page. The login is still `<slug>[bot]` in the API, in git and in CODEOWNERS. [Webhook](/apps/webhooks) payloads link a bot to `/apps/<slug>`.
+
+Organization names may contain only letters, digits, `_`, `.` and `-`.
+
+## API
+
+Ghost's own API serves the listing to its web app, authenticated by the signed-in session cookie. These routes are for reference; they are not part of GitHub's API.
+
+| Route | What it does |
+|---|---|
+| `GET /api/apps/{slug}/listing` | Read the listing |
+| `PUT /api/apps/{slug}/listing` | Save the draft |
+| `PUT /api/apps/{slug}/listing/listed` | List the app |
+| `DELETE /api/apps/{slug}/listing/listed` | Unlist the app |
+| `POST /api/apps/{slug}/listing/screenshots` | Add a screenshot |
+| `DELETE /api/apps/{slug}/listing/screenshots/{id}` | Remove a screenshot |
+| `PUT /api/apps/{slug}/listing/screenshots/order` | Reorder the screenshots |
+| `GET /api/marketplace/apps?q&category&cursor` | Search the marketplace; public |

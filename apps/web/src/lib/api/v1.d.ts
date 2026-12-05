@@ -5126,6 +5126,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apps/{slug}/listing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An app's marketplace listing, as its owner sees it
+         * @description The draft is created on first read, with the short description taken from the first 120 characters of the app description.
+         */
+        get: operations["AppListingsController_get"];
+        /**
+         * Change an app's marketplace listing
+         * @description A listed app cannot lose a required field: the change is refused with the missing fields.
+         */
+        put: operations["AppListingsController_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{slug}/listing/listed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * List the app on the marketplace
+         * @description Refused with `APP_LISTING_INCOMPLETE` and the missing fields until the logo and every required field are set.
+         */
+        put: operations["AppListingsController_list"];
+        post?: never;
+        /**
+         * Take the app off the marketplace
+         * @description The draft stays, and so does the date it was first listed.
+         */
+        delete: operations["AppListingsController_unlist"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{slug}/listing/screenshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a screenshot to the listing
+         * @description Takes the raw image bytes, PNG or JPEG, up to 5 MB. It goes last; a listing holds at most 5.
+         */
+        post: operations["AppListingScreenshotsController_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{slug}/listing/screenshots/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder the screenshots
+         * @description The ids must be exactly the listing's current screenshots, each once.
+         */
+        put: operations["AppListingScreenshotsController_reorder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{slug}/listing/screenshots/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a screenshot */
+        delete: operations["AppListingScreenshotsController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marketplace/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Apps listed on the marketplace */
+        get: operations["MarketplaceController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organizations/{slug}/apps": {
         parameters: {
             query?: never;
@@ -9512,6 +9634,58 @@ export interface components {
             /** @description Shown once. */
             clientSecret: string;
         };
+        AppListingScreenshotDTO: {
+            /** @example als_abc123 */
+            id: string;
+            url: string;
+        };
+        AppListingDTO: {
+            shortDescription: string | null;
+            longDescription: string | null;
+            privacyPolicyUrl: string | null;
+            supportUrl: string | null;
+            termsUrl: string | null;
+            categories: ("api-management" | "chat" | "code-quality" | "code-review" | "continuous-integration" | "dependency-management" | "deployment" | "monitoring" | "project-management" | "publishing" | "security" | "testing" | "utilities")[];
+            /** @description In display order. */
+            screenshots: components["schemas"]["AppListingScreenshotDTO"][];
+            /** @description When the app was listed; null while it is a draft. */
+            listedAt: string | null;
+            /**
+             * @description The fields still blocking listing, `logo` among them. Empty once the app can be listed.
+             * @example [
+             *       "logo",
+             *       "longDescription"
+             *     ]
+             */
+            missing: string[];
+        };
+        UpdateAppListingDTO: {
+            shortDescription?: string | null;
+            /** @description Markdown. */
+            longDescription?: string | null;
+            /** @description An `https:` URL. */
+            privacyPolicyUrl?: string | null;
+            /** @description An `https:` URL or a `mailto:` address. */
+            supportUrl?: string | null;
+            /** @description An `https:` URL. */
+            termsUrl?: string | null;
+            categories?: ("api-management" | "chat" | "code-quality" | "code-review" | "continuous-integration" | "dependency-management" | "deployment" | "monitoring" | "project-management" | "publishing" | "security" | "testing" | "utilities")[];
+        };
+        ReorderScreenshotsDTO: {
+            /** @description Every screenshot id of the listing, once, in the new display order. */
+            ids: string[];
+        };
+        PublicAppListingDTO: {
+            shortDescription: string;
+            /** @description Markdown. */
+            longDescription: string;
+            privacyPolicyUrl: string;
+            supportUrl: string;
+            termsUrl: string | null;
+            categories: ("api-management" | "chat" | "code-quality" | "code-review" | "continuous-integration" | "dependency-management" | "deployment" | "monitoring" | "project-management" | "publishing" | "security" | "testing" | "utilities")[];
+            /** @description In display order. */
+            screenshots: components["schemas"]["AppListingScreenshotDTO"][];
+        };
         PublicAppDTO: {
             /** @description The App ID: the JWT `iss`, and `integration_id` in rulesets. */
             appId: number;
@@ -9534,6 +9708,21 @@ export interface components {
                 [key: string]: "read" | "write";
             };
             events: string[];
+            /** @description Set only while the app is listed on the marketplace. */
+            listing: components["schemas"]["PublicAppListingDTO"] | null;
+        };
+        MarketplaceAppDTO: {
+            slug: string;
+            name: string;
+            logoUrl: string;
+            shortDescription: string;
+            categories: ("api-management" | "chat" | "code-quality" | "code-review" | "continuous-integration" | "dependency-management" | "deployment" | "monitoring" | "project-management" | "publishing" | "security" | "testing" | "utilities")[];
+            owner: components["schemas"]["AppOwnerDTO"];
+        };
+        ListMarketplaceAppsResponseDTO: {
+            /** @description Most recently first listed first. */
+            apps: components["schemas"]["MarketplaceAppDTO"][];
+            nextCursor: string | null;
         };
         CreateInstallationDTO: {
             /** @enum {string} */
@@ -22602,6 +22791,368 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    AppListingsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppListingDTO"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    AppListingsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAppListingDTO"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppListingDTO"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    AppListingsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppListingDTO"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    AppListingsController_unlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppListingDTO"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    AppListingScreenshotsController_add: {
+        parameters: {
+            query?: never;
+            header: {
+                "content-type": string;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/png": string;
+                "image/jpeg": string;
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppListingDTO"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    AppListingScreenshotsController_reorder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderScreenshotsDTO"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppListingDTO"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    AppListingScreenshotsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDTO"];
+                };
+            };
+        };
+    };
+    MarketplaceController_list: {
+        parameters: {
+            query?: {
+                /** @description Matches the name or short description, ignoring case. */
+                q?: string;
+                category?: "api-management" | "chat" | "code-quality" | "code-review" | "continuous-integration" | "dependency-management" | "deployment" | "monitoring" | "project-management" | "publishing" | "security" | "testing" | "utilities";
+                /** @description Opaque cursor returned as `nextCursor` by the previous page. Omit for the first page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListMarketplaceAppsResponseDTO"];
+                };
+            };
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

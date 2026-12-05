@@ -1,5 +1,10 @@
 import type { AppPermissions } from '@ghost/permissions';
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  OmitType,
+  PartialType,
+} from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   ArrayUnique,
@@ -18,10 +23,11 @@ import {
   CALLBACK_URL,
   MAX_CALLBACK_URLS,
 } from '../../oauth-apps/dto/oauth-app.dto.js';
+import { MAX_URL_LENGTH, PublicAppListingDTO } from './app-listing.dto.js';
+import { AppOwnerDTO } from './app-owner.dto.js';
 
 export const MAX_APP_NAME_LENGTH = 34;
 export const MAX_APP_DESCRIPTION_LENGTH = 400;
-const MAX_URL_LENGTH = 2048;
 const URL_OPTIONS = {
   protocols: ['http', 'https'],
   require_tld: false,
@@ -160,14 +166,6 @@ export class UpdateAppDTO extends PartialType(CreateAppDTO) {
   webhookActive?: boolean;
 }
 
-export class AppOwnerDTO {
-  @ApiProperty({ description: 'Username, or organization slug.' })
-  login: string;
-
-  @ApiProperty({ enum: ['user', 'organization'] })
-  type: 'user' | 'organization';
-}
-
 export class AppPrivateKeyDTO {
   @ApiProperty()
   id: string;
@@ -225,9 +223,16 @@ export class PublicAppDTO {
 
   @ApiProperty({ type: [String] })
   events: string[];
+
+  @ApiProperty({
+    type: PublicAppListingDTO,
+    nullable: true,
+    description: 'Set only while the app is listed on the marketplace.',
+  })
+  listing: PublicAppListingDTO | null;
 }
 
-export class AppDTO extends PublicAppDTO {
+export class AppDTO extends OmitType(PublicAppDTO, ['listing'] as const) {
   @ApiProperty()
   id: string;
 

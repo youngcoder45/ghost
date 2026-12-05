@@ -175,6 +175,20 @@ describe.skipIf(!hasBackends)('Ghost Apps', () => {
     await register(owner.cookie, { name: `same--slug ${stamp}!` }).expect(422);
   });
 
+  it('refuses an app whose bot name a user holds, case ignored', async () => {
+    // An organization cannot hold a `[bot]` slug (organization_slug_format), so only a user can.
+    await db.insert(schema.user).values({
+      id: `taken-${stamp}`,
+      name: 'Taken',
+      username: `Taken${stamp}[bot]`,
+      email: `taken${stamp}@example.invalid`,
+    });
+    const { body } = await register(owner.cookie, {
+      name: `taken${stamp}`,
+    }).expect(422);
+    expect(body.code).toBe('APP_BOT_NAME_TAKEN');
+  });
+
   it('refuses a name with no letters or digits', async () => {
     const { body } = await register(owner.cookie, { name: '!!!' }).expect(422);
     expect(body.message).toBe('An app name needs at least one letter or digit');
@@ -433,6 +447,7 @@ describe.skipIf(!hasBackends)('Ghost Apps', () => {
         installUrl: body.installUrl,
         permissions: { metadata: 'read', contents: 'read' },
         events: [],
+        listing: null,
       });
     }
     await api().get(`/api/apps/nope-${stamp}`).expect(404);

@@ -7,6 +7,7 @@ import {
   WEBHOOK_EVENTS,
   type WebhookEvent,
 } from '@ghost/webhooks';
+import { botAppSlug } from '@ghost/permissions';
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { and, arrayContains, eq, inArray, isNull, or, sql } from 'drizzle-orm';
@@ -727,11 +728,15 @@ export class WebhookFanoutService {
       })
       .from(schema.user)
       .where(eq(schema.user.id, userId));
-    return user
-      ? {
-          ...user,
-          htmlUrl: user.username ? `${this.appUrl}/${user.username}` : null,
-        }
-      : null;
+    if (!user) return null;
+    const app = botAppSlug(user.username ?? '');
+    return {
+      ...user,
+      htmlUrl: app
+        ? `${this.appUrl}/apps/${app}`
+        : user.username
+          ? `${this.appUrl}/${user.username}`
+          : null,
+    };
   }
 }

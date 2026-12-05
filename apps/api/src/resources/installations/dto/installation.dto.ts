@@ -8,7 +8,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 
-import { AppOwnerDTO } from '../../apps/dto/app.dto.js';
+import { AppOwnerDTO } from '../../apps/dto/app-owner.dto.js';
 
 const SELECTIONS = ['all', 'selected'] as const;
 type RepositorySelection = (typeof SELECTIONS)[number];

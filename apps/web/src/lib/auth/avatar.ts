@@ -11,19 +11,28 @@ export const avatar: Partial<AvatarConfig> = {
   delete: () => deleteImage("/api/users/avatar"),
 };
 
-/** Uploads raw image bytes to an API path that stores a picture, and returns the URL it is served from. */
+/** Uploads raw image bytes with PUT to a path that replaces one picture, and returns the URL it is served from. */
 export async function putImage(path: string, file: Blob) {
+  const response = await sendImage(path, file, "PUT");
+  const { url } = (await response.json()) as { url: string };
+  return url;
+}
+
+/** Uploads raw image bytes with POST to a path that adds a picture; the response is the owning resource, not a URL. */
+export async function postImage(path: string, file: Blob) {
+  await sendImage(path, file, "POST");
+}
+
+async function sendImage(path: string, file: Blob, method: "PUT" | "POST") {
   const response = await fetch(`${API_URL}${path}`, {
-    method: "PUT",
+    method,
     credentials: "include",
     headers: { "Content-Type": file.type },
     body: file,
   });
 
   if (!response.ok) throw new Error(await errorMessage(response));
-
-  const { url } = (await response.json()) as { url: string };
-  return url;
+  return response;
 }
 
 export async function deleteImage(path: string) {

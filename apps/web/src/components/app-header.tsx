@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { CircleUser, Ghost, Plus, Search } from "lucide-react";
+import { CircleUser, Ghost, Plus, Search, Store } from "lucide-react";
 
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { NewRepositoryDialog } from "@/components/repositories/new-repository-dialog";
@@ -87,6 +87,7 @@ export function AppHeader({
                 icon: <CircleUser />,
                 visibility: "authenticated",
               },
+              { label: "Apps", href: "/apps", icon: <Store /> },
               <ThemeSubmenu
                 key="theme"
                 onCustomize={() => setCustomThemeOpen(true)}
@@ -121,7 +122,7 @@ function CurrentSearchForm({
       action={action}
       placeholder={placeholder}
       query={onResults ? (params.get("q") ?? "") : ""}
-      type={onResults ? params.get("type") : null}
+      hidden={{ type: onResults ? params.get("type") : null }}
       className={HEADER_SEARCH_CLASS}
     />
   );

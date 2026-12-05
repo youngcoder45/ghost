@@ -1,3 +1,4 @@
+import { APP_LISTING_LIMITS } from '@ghost/permissions';
 import { HttpStatus } from '@nestjs/common';
 
 import { DomainError } from '../../domain/errors.js';
@@ -15,6 +16,15 @@ export class AppNameTakenError extends DomainError {
 
   constructor() {
     super('An app already uses that name');
+  }
+}
+
+export class AppBotNameTakenError extends DomainError {
+  status: number = HttpStatus.UNPROCESSABLE_ENTITY;
+  readonly code = 'APP_BOT_NAME_TAKEN';
+
+  constructor() {
+    super('A user already holds that bot name');
   }
 }
 
@@ -183,5 +193,55 @@ export class ScopedTokenTargetError extends DomainError {
     super(
       'Specify a target account the app is installed on, and only the one the token is already limited to.',
     );
+  }
+}
+
+export class AppListingIncompleteError extends DomainError {
+  status: number = HttpStatus.UNPROCESSABLE_ENTITY;
+  readonly code = 'APP_LISTING_INCOMPLETE';
+
+  readonly details: { missing: string[] };
+
+  constructor(missing: string[]) {
+    super(`A listed app needs: ${missing.join(', ')}`);
+    this.details = { missing };
+  }
+}
+
+export class AppListedLogoRequiredError extends DomainError {
+  status: number = HttpStatus.UNPROCESSABLE_ENTITY;
+  readonly code = 'APP_LISTED_LOGO_REQUIRED';
+
+  constructor() {
+    super('A listed app needs a logo. Unlist it first');
+  }
+}
+
+export class TooManyScreenshotsError extends DomainError {
+  status: number = HttpStatus.UNPROCESSABLE_ENTITY;
+  readonly code = 'TOO_MANY_SCREENSHOTS';
+
+  constructor() {
+    super(
+      `A listing can hold at most ${APP_LISTING_LIMITS.screenshots} screenshots`,
+    );
+  }
+}
+
+export class ScreenshotNotFoundError extends DomainError {
+  status: number = HttpStatus.NOT_FOUND;
+  readonly code = 'SCREENSHOT_NOT_FOUND';
+
+  constructor() {
+    super('Screenshot not found');
+  }
+}
+
+export class ScreenshotOrderError extends DomainError {
+  status: number = HttpStatus.BAD_REQUEST;
+  readonly code = 'SCREENSHOT_ORDER_INVALID';
+
+  constructor() {
+    super('Send every screenshot id of the listing exactly once');
   }
 }

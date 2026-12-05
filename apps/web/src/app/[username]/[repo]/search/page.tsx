@@ -42,6 +42,7 @@ export default async function RepositorySearchPage({
       action={`/${username}/${repo}/search`}
       placeholder="Search this repository"
       query={query}
+      autoSubmit
       autoFocus={!query}
     />
   );

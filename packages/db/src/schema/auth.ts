@@ -1,7 +1,8 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  check,
   index,
   integer,
   pgTable,
@@ -123,7 +124,11 @@ export const organization = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     metadata: text("metadata"),
   },
-  (table) => [uniqueIndex("organization_slug_uidx").on(table.slug)],
+  (table) => [
+    uniqueIndex("organization_slug_uidx").on(table.slug),
+    // Brackets stay out so no organization can take an app bot's `slug[bot]` name; `ORGANIZATION_SLUG_PATTERN` is the same rule.
+    check("organization_slug_format", sql`${table.slug} ~ '^[a-zA-Z0-9_.-]+$'`),
+  ],
 );
 
 export const organizationRole = pgTable(

@@ -331,6 +331,29 @@ describe.skipIf(!hasBackends)('organizations', () => {
     expect(body.slug).not.toBe('settings');
   });
 
+  it('refuses an organization slug outside the name rule, on create and rename', async () => {
+    const asOwner = () => new Headers({ cookie: owner.cookie });
+    await expect(
+      auth().createOrganization({
+        body: { name: 'Bot like', slug: `ci${stamp}[bot]` },
+        headers: asOwner(),
+      }),
+    ).rejects.toMatchObject({
+      status: 'UNPROCESSABLE_ENTITY',
+      body: { code: 'NAME_INVALID' },
+    });
+
+    await expect(
+      auth().updateOrganization({
+        body: { organizationId, data: { slug: `a b${stamp}` } },
+        headers: asOwner(),
+      }),
+    ).rejects.toMatchObject({
+      status: 'UNPROCESSABLE_ENTITY',
+      body: { code: 'NAME_INVALID' },
+    });
+  });
+
   it('gives a team its role on a repository', async () => {
     await auth().addMember({
       body: { userId: bob.userId, role: 'member', organizationId },

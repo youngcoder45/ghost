@@ -14,6 +14,11 @@ export default async function AppPage({
   // An organization's app is managed under the organization's settings.
   if (!data || data.owner.type !== "user") notFound();
 
+  const { data: listing } = await client.GET("/api/apps/{slug}/listing", {
+    params: { path: { slug } },
+  });
+  if (!listing) notFound();
+
   const deliveries = data.webhookId
     ? ((
         await client.GET("/api/apps/{slug}/webhook/deliveries", {
@@ -22,5 +27,5 @@ export default async function AppPage({
       ).data?.deliveries ?? [])
     : [];
 
-  return <AppDetail app={data} deliveries={deliveries} />;
+  return <AppDetail app={data} listing={listing} deliveries={deliveries} />;
 }

@@ -1,4 +1,5 @@
 import type { schema } from '@ghost/db';
+import { botAppSlug } from '@ghost/permissions';
 
 import {
   CheckConclusionState,
@@ -74,7 +75,8 @@ export function toUserNode(row: UserRow, { web }: GithubOrigins) {
 /** An app's bot is a Bot wherever GitHub types the field as an Actor: its login without `[bot]`, its path the app's page. */
 export function toActorNode(row: UserRow, origins: GithubOrigins) {
   if (row.kind !== 'bot') return toUserNode(row, origins);
-  const slug = (row.username ?? '').replace(/\[bot\]$/, '');
+  // A bot row's username is always `slug[bot]`.
+  const slug = botAppSlug(row.username!)!;
   return Object.assign(new BotNode(), {
     id: encodeNodeId('Bot', row.id),
     login: slug,

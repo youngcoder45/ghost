@@ -18,6 +18,11 @@ export default async function OrganizationAppPage({
   )
     notFound();
 
+  const { data: listing } = await client.GET("/api/apps/{slug}/listing", {
+    params: { path: { slug } },
+  });
+  if (!listing) notFound();
+
   const deliveries = data.webhookId
     ? ((
         await client.GET("/api/apps/{slug}/webhook/deliveries", {
@@ -27,6 +32,11 @@ export default async function OrganizationAppPage({
     : [];
 
   return (
-    <AppDetail app={data} deliveries={deliveries} organization={organization} />
+    <AppDetail
+      app={data}
+      listing={listing}
+      deliveries={deliveries}
+      organization={organization}
+    />
   );
 }

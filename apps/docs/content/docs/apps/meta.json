@@ -6,6 +6,7 @@
     "installation-tokens",
     "webhooks",
     "user-tokens",
+    "listing",
     "porting-probot"
   ]
 }

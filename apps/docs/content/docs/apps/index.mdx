@@ -35,7 +35,7 @@ Fill in the form:
 | `statuses` | commit statuses | post commit statuses |
 | `members` | organization members and teams | — |
 
-Every app has a public page at `<web>/apps/<slug>` and an install link. Anyone with the link can see the page; there is no directory of apps.
+Every app has a public page at `<web>/apps/<slug>` and an install link. Anyone with the link can see the page. To make the app easy to find, [list it on the marketplace](/apps/listing) at `<web>/apps`.
 
 ## Generate a private key
 
@@ -72,4 +72,5 @@ console.log(data.slug, data.permissions);
 - [Installation tokens](/apps/installation-tokens): acting as the bot on REST, git and GraphQL.
 - [Webhooks](/apps/webhooks): the events an app gets about its installations and their repositories.
 - [Acting for a user](/apps/user-tokens): signing users in, and checking, resetting, scoping and revoking their tokens.
+- [Listing on the marketplace](/apps/listing): the listing's fields, categories and screenshots, and unlisting.
 - [Porting a Probot app](/apps/porting-probot), and what differs from GitHub.

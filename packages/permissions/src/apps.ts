@@ -19,3 +19,37 @@ export type AppPermissions = Partial<Record<AppPermission, "read" | "write">>;
 export function appSlug(name: string) {
   return slugify(name, { lower: true, strict: true });
 }
+
+/** The app slug a bot username belongs to, or null when the username is not a bot's. */
+export function botAppSlug(username: string) {
+  return /^(.+)\[bot\]$/.exec(username)?.[1] ?? null;
+}
+
+/** What an organization slug may hold. Brackets stay out so no organization can take a name of the form `slug[bot]`, which belongs to an app's bot. */
+export const ORGANIZATION_SLUG_PATTERN = /^[a-zA-Z0-9_.-]+$/;
+
+export const APP_CATEGORIES = [
+  "api-management",
+  "chat",
+  "code-quality",
+  "code-review",
+  "continuous-integration",
+  "dependency-management",
+  "deployment",
+  "monitoring",
+  "project-management",
+  "publishing",
+  "security",
+  "testing",
+  "utilities",
+] as const;
+
+export type AppCategory = (typeof APP_CATEGORIES)[number];
+
+export const APP_LISTING_LIMITS = {
+  shortDescription: 120,
+  longDescription: 10_000,
+  screenshots: 5,
+  categories: 2,
+  screenshotBytes: 5 * 1024 * 1024,
+} as const;

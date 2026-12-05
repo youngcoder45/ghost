@@ -1,3 +1,4 @@
+import { botAppSlug } from "@ghost/permissions";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -26,6 +27,8 @@ export async function generateMetadata({
   params,
 }: PageProps<"/[username]">): Promise<Metadata> {
   const { username } = await params;
+  // A bot has no profile; the page redirects to its app.
+  if (botAppSlug(username)) return {};
 
   const [{ data, response }, organization] = await loadOwner(username);
   if (organization.data) {
@@ -61,6 +64,8 @@ export default async function ProfilePage({
   searchParams,
 }: PageProps<"/[username]">) {
   const { username } = await params;
+  const app = botAppSlug(username);
+  if (app) redirect(`/apps/${app}`);
   const { q, cursor } = await searchParams;
   const viewer = (await getServerSession())?.user.username ?? "";
   // Before the Suspense boundary, so an unknown name answers a real 404 rather than a 200 with the not-found page streamed into it.
