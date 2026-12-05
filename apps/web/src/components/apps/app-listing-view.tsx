@@ -32,11 +32,11 @@ export function AppListingView({
 }: {
   app: Pick<
     components["schemas"]["PublicAppDTO"],
-    "name" | "homepageUrl" | "permissions"
+    "name" | "homepageUrl" | "permissions" | "events"
   >;
   listing: Listing;
 }) {
-  const support = listing.supportUrl && new URL(listing.supportUrl);
+  const support = new URL(listing.supportUrl);
 
   return (
     <div className="grid gap-8 md:grid-cols-[1fr_16rem]">
@@ -55,9 +55,7 @@ export function AppListingView({
             ))}
           </ul>
         )}
-        {listing.longDescription && (
-          <Markdown>{listing.longDescription}</Markdown>
-        )}
+        <Markdown>{listing.longDescription}</Markdown>
       </div>
 
       <aside className="flex flex-col gap-6">
@@ -79,25 +77,29 @@ export function AppListingView({
         <section className="flex flex-col gap-2">
           <h2 className="text-sm font-semibold">Permissions</h2>
           <PermissionSummary permissions={app.permissions} />
+          {app.events.length > 0 && (
+            <p className="text-sm">
+              <span className="font-medium">Events</span>
+              <span className="ml-2 font-mono text-muted-foreground">
+                {app.events.join(", ")}
+              </span>
+            </p>
+          )}
         </section>
         <section className="flex flex-col gap-2">
           <h2 className="text-sm font-semibold">Links</h2>
           <ExternalAnchor href={app.homepageUrl}>Homepage</ExternalAnchor>
-          {listing.privacyPolicyUrl && (
-            <ExternalAnchor href={listing.privacyPolicyUrl}>
-              Privacy policy
-            </ExternalAnchor>
-          )}
+          <ExternalAnchor href={listing.privacyPolicyUrl}>
+            Privacy policy
+          </ExternalAnchor>
           {listing.termsUrl && (
             <ExternalAnchor href={listing.termsUrl}>
               Terms of service
             </ExternalAnchor>
           )}
-          {listing.supportUrl && support && (
-            <ExternalAnchor href={listing.supportUrl}>
-              {support.protocol === "mailto:" ? support.pathname : support.host}
-            </ExternalAnchor>
-          )}
+          <ExternalAnchor href={listing.supportUrl}>
+            {support.protocol === "mailto:" ? support.pathname : support.host}
+          </ExternalAnchor>
         </section>
       </aside>
     </div>

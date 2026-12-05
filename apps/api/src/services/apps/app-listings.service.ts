@@ -40,10 +40,11 @@ export class AppListingsService {
   async publicListing(appId: string): Promise<PublicAppListingDTO | null> {
     const [listing] = await this.db
       .select({
-        shortDescription: schema.appListing.shortDescription,
-        longDescription: schema.appListing.longDescription,
-        privacyPolicyUrl: schema.appListing.privacyPolicyUrl,
-        supportUrl: schema.appListing.supportUrl,
+        // The app_listing_complete check guarantees these four once listed, and the query selects only listed rows.
+        shortDescription: sql<string>`${schema.appListing.shortDescription}`,
+        longDescription: sql<string>`${schema.appListing.longDescription}`,
+        privacyPolicyUrl: sql<string>`${schema.appListing.privacyPolicyUrl}`,
+        supportUrl: sql<string>`${schema.appListing.supportUrl}`,
         termsUrl: schema.appListing.termsUrl,
         categories: sql<AppCategory[]>`${schema.appListing.categories}`,
         screenshots: this.screenshotsOf(),

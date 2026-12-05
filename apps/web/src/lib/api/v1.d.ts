@@ -9676,11 +9676,11 @@ export interface components {
             ids: string[];
         };
         PublicAppListingDTO: {
-            shortDescription: string | null;
+            shortDescription: string;
             /** @description Markdown. */
-            longDescription: string | null;
-            privacyPolicyUrl: string | null;
-            supportUrl: string | null;
+            longDescription: string;
+            privacyPolicyUrl: string;
+            supportUrl: string;
             termsUrl: string | null;
             categories: ("api-management" | "chat" | "code-quality" | "code-review" | "continuous-integration" | "dependency-management" | "deployment" | "monitoring" | "project-management" | "publishing" | "security" | "testing" | "utilities")[];
             /** @description In display order. */

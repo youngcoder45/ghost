@@ -9,6 +9,7 @@ const app = {
   name: "Lint Bot",
   homepageUrl: "https://lint.example",
   permissions: { contents: "read" as const },
+  events: ["push", "issues"],
 };
 
 const listing: components["schemas"]["PublicAppListingDTO"] = {
@@ -60,6 +61,20 @@ describe("AppListingView", () => {
   test("has no terms link without terms", () => {
     const html = render({ termsUrl: null });
     expect(html).not.toContain("Terms of service");
+  });
+
+  test("omits the screenshots and categories an app has none of", () => {
+    const html = render({ screenshots: [], categories: [] });
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("Categories");
+  });
+
+  test("lists the subscribed events, and none when there are none", () => {
+    expect(render()).toContain("push, issues");
+    const quiet = renderToStaticMarkup(
+      <AppListingView app={{ ...app, events: [] }} listing={listing} />,
+    );
+    expect(quiet).not.toContain("Events");
   });
 
   test("lists the categories and the permissions", () => {

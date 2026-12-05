@@ -38686,21 +38686,17 @@
         "type": "object",
         "properties": {
           "shortDescription": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "longDescription": {
             "type": "string",
-            "nullable": true,
             "description": "Markdown."
           },
           "privacyPolicyUrl": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "supportUrl": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "termsUrl": {
             "type": "string",

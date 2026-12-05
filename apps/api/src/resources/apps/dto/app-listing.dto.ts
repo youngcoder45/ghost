@@ -151,17 +151,17 @@ export class ReorderScreenshotsDTO {
 }
 
 export class PublicAppListingDTO {
-  @ApiProperty({ type: String, nullable: true })
-  shortDescription: string | null;
+  @ApiProperty()
+  shortDescription: string;
 
-  @ApiProperty({ type: String, nullable: true, description: 'Markdown.' })
-  longDescription: string | null;
+  @ApiProperty({ description: 'Markdown.' })
+  longDescription: string;
 
-  @ApiProperty({ type: String, nullable: true })
-  privacyPolicyUrl: string | null;
+  @ApiProperty()
+  privacyPolicyUrl: string;
 
-  @ApiProperty({ type: String, nullable: true })
-  supportUrl: string | null;
+  @ApiProperty()
+  supportUrl: string;
 
   @ApiProperty({ type: String, nullable: true })
   termsUrl: string | null;

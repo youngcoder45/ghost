@@ -64,9 +64,7 @@ export default async function PublicAppPage({
       </div>
       {app.listing ? (
         <>
-          {app.listing.shortDescription && (
-            <p className="text-sm">{app.listing.shortDescription}</p>
-          )}
+          <p className="text-sm">{app.listing.shortDescription}</p>
           <AppListingView app={app} listing={app.listing} />
         </>
       ) : (
