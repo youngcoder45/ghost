@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { CircleUser, Ghost, Plus, Search } from "lucide-react";
+import { CircleUser, Ghost, Plus, Search, Store } from "lucide-react";
 
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { NewRepositoryDialog } from "@/components/repositories/new-repository-dialog";
@@ -75,10 +75,6 @@ export function AppHeader({
             </Button>
           </NewRepositoryDialog>
 
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/apps">Apps</Link>
-          </Button>
-
           {username && <NotificationBell />}
 
           <UserButton
@@ -91,6 +87,7 @@ export function AppHeader({
                 icon: <CircleUser />,
                 visibility: "authenticated",
               },
+              { label: "Apps", href: "/apps", icon: <Store /> },
               <ThemeSubmenu
                 key="theme"
                 onCustomize={() => setCustomThemeOpen(true)}
