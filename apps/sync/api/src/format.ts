@@ -7,6 +7,11 @@ const VERDICT_STATE_MAPPING = {
   COMMENTED:"Commented"
 } as const
 
+/** The note on a new copy that points readers at its original. */
+export function syncedFromText(from: Side, fullName: string, number: number, url: string) {
+  return `Synced from [${SIDE_NAME[from]}:${fullName}#${number}](${url})`
+};
+
 export function mergedText(side: Side) {
   return `Merged on ${SIDE_NAME[side]}`
 };

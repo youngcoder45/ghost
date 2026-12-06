@@ -106,7 +106,8 @@ describe("syncComment", () => {
       ghost: { "POST /repos/acme/app/issues": { number: 12 }, "POST /repos/acme/app/issues/12/comments": { id: 302, node_id: ghostNodeId("IC", uuid) } },
     });
     await syncComment(ctx, "github", 5, "9001");
-    expect(writes(ctx.ghost).map((c) => c.path)).toEqual(["/repos/acme/app/issues", "/repos/acme/app/issues/12/comments"]);
+    // The second comment is the note pointing at the original issue.
+    expect(writes(ctx.ghost).map((c) => c.path)).toEqual(["/repos/acme/app/issues", "/repos/acme/app/issues/12/comments", "/repos/acme/app/issues/12/comments"]);
   });
 
   test("an unlinked comment written by our bot is left alone", async () => {

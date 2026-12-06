@@ -20,6 +20,7 @@ const ghostPull = (overrides: Record<string, unknown> = {}) => ({
   labels: [],
   head: { ref: "feat", sha: "h1", repo: { id: 1 } },
   base: { ref: "main", sha: "m1", repo: { id: 1 } },
+  html_url: "https://ghost.test/acme/app/pull/3",
   ...overrides,
 });
 /** GitHub #8, the copy of Ghost #3 as both sides last agreed on it. */
@@ -35,6 +36,7 @@ const githubPull = (overrides: Record<string, unknown> = {}) => ({
   labels: [],
   head: { ref: "feat", sha: "h1", repo: { id: 2 } },
   base: { ref: "main", sha: "m1", repo: { id: 2 } },
+  html_url: "https://github.test/acme-gh/app/pull/8",
   ...overrides,
 });
 const agreed = { title: "Add sync", body: "Does things", state: "open", base: "main", draft: false, labels: [] as string[] };
@@ -56,13 +58,14 @@ describe("syncPull, unlinked", () => {
     const ctx = testContext({
       git: repos(),
       ghost: { "GET /repos/acme/app/pulls/3": ghostPull() },
-      github: { "POST /repos/acme-gh/app/pulls": { number: 8 } },
+      github: { "POST /repos/acme-gh/app/pulls": { number: 8 }, "POST /repos/acme-gh/app/issues/8/comments": {} },
     });
     await ctx.store.setBase(ctx.sync.id, main, "m1");
     await syncPull(ctx, "ghost", 3);
     expect(ctx.git.pushes).toEqual([{ side: "github", ref: feat, sha: "h1", expected: null }]);
     expect(writes(ctx.github)).toEqual([
       { method: "POST", path: "/repos/acme-gh/app/pulls", body: { title: "Add sync", body: withMarker("Does things", "ghost", "bob"), head: "feat", base: "main", draft: false } },
+      { method: "POST", path: "/repos/acme-gh/app/issues/8/comments", body: { body: "Synced from [Ghost:acme/app#3](https://ghost.test/acme/app/pull/3)" } },
     ]);
     expect(await ctx.store.findLink(ctx.sync.id, "pull", "ghost", "3")).toMatchObject({ githubId: "8" });
   });
@@ -94,7 +97,7 @@ describe("syncPull, unlinked", () => {
     const moved = testContext({
       git: repos(),
       ghost: { "GET /repos/acme/app/pulls/3": ghostPull() },
-      github: { "GET /repos/acme-gh/app/pulls?state=all&head=acme-gh:feat": [twin], "GET /repos/acme-gh/app/pulls/8": { ...twin, base: { ref: "dev", sha: "d1", repo: { id: 2 } } }, "POST /repos/acme-gh/app/pulls": { number: 10 } },
+      github: { "GET /repos/acme-gh/app/pulls?state=all&head=acme-gh:feat": [twin], "GET /repos/acme-gh/app/pulls/8": { ...twin, base: { ref: "dev", sha: "d1", repo: { id: 2 } } }, "POST /repos/acme-gh/app/pulls": { number: 10 }, "POST /repos/acme-gh/app/issues/10/comments": {} },
     });
     await moved.store.setBase(moved.sync.id, main, "m1");
     await syncPull(moved, "ghost", 3);
@@ -121,7 +124,7 @@ describe("syncPull, unlinked", () => {
     const ctx = testContext({
       git: fakeGit({ github: { [feat]: "h1", [main]: "m1" }, ghost: { [main]: "m1" } }),
       github: { "GET /repos/acme-gh/app/pulls/8": { ...ghostPull({ number: 8, user: { login: "alice" } }) } },
-      ghost: { "POST /repos/acme/app/pulls": { number: 3 } },
+      ghost: { "POST /repos/acme/app/pulls": { number: 3 }, "POST /repos/acme/app/issues/3/comments": {} },
     });
     await ctx.store.setBase(ctx.sync.id, main, "m1");
     await syncPull(ctx, "github", 8);
@@ -133,11 +136,11 @@ describe("syncPull, unlinked", () => {
     const ctx = testContext({
       git: repos(),
       ghost: { "GET /repos/acme/app/pulls/3": ghostPull({ labels: [bug] }) },
-      github: { "POST /repos/acme-gh/app/pulls": { number: 8 }, "GET /repos/acme-gh/app/labels/bug": bug, "PATCH /repos/acme-gh/app/issues/8": {} },
+      github: { "POST /repos/acme-gh/app/pulls": { number: 8 }, "POST /repos/acme-gh/app/issues/8/comments": {}, "GET /repos/acme-gh/app/labels/bug": bug, "PATCH /repos/acme-gh/app/issues/8": {} },
     });
     await ctx.store.setBase(ctx.sync.id, main, "m1");
     await syncPull(ctx, "ghost", 3);
-    expect(writes(ctx.github)[1]).toEqual({ method: "PATCH", path: "/repos/acme-gh/app/issues/8", body: { labels: ["bug"] } });
+    expect(writes(ctx.github)[2]).toEqual({ method: "PATCH", path: "/repos/acme-gh/app/issues/8", body: { labels: ["bug"] } });
   });
 
   test("a head that could not reach the other side skips the pull request", async () => {
@@ -170,7 +173,7 @@ describe("syncPull, unlinked", () => {
     const ctx = testContext({
       git: repos(),
       ghost: { "GET /repos/acme/app/pulls/3": ghostPull({ state: "closed" }) },
-      github: { "POST /repos/acme-gh/app/pulls": { number: 8 }, "GET /repos/acme-gh/app/pulls/8": githubPull(), "PATCH /repos/acme-gh/app/pulls/8": {} },
+      github: { "POST /repos/acme-gh/app/pulls": { number: 8 }, "POST /repos/acme-gh/app/issues/8/comments": {}, "GET /repos/acme-gh/app/pulls/8": githubPull(), "PATCH /repos/acme-gh/app/pulls/8": {} },
     });
     await ctx.store.setBase(ctx.sync.id, main, "m1");
     await syncPull(ctx, "ghost", 3);
@@ -192,7 +195,7 @@ describe("forks", () => {
     const ctx = testContext({
       git,
       ghost: { "GET /repos/acme/app/pulls/3": ghostPull({ head: { ref: "feat", sha: "fh", repo: { id: 99 } } }) },
-      github: { "POST /repos/acme-gh/app/pulls": { number: 8 } },
+      github: { "POST /repos/acme-gh/app/pulls": { number: 8 }, "POST /repos/acme-gh/app/issues/8/comments": {} },
     });
     await ctx.store.setBase(ctx.sync.id, main, "m1");
     await syncPull(ctx, "ghost", 3);
@@ -255,7 +258,7 @@ describe("syncPull, opened as its author", () => {
   const asBob = (ctx: ReturnType<typeof testContext>, rest: ReturnType<typeof fakeRest>) => {
     ctx.authorRest = async (from, authorId, to) => (from === "ghost" && authorId === 5 && to === "github" ? rest : null);
   };
-  const unlinkedCtx = () => testContext({ git: repos(), ghost: { "GET /repos/acme/app/pulls/3": ghostPull({ user: { login: "bob", id: 5 } }) }, github: { "POST /repos/acme-gh/app/pulls": { number: 8 } } });
+  const unlinkedCtx = () => testContext({ git: repos(), ghost: { "GET /repos/acme/app/pulls/3": ghostPull({ user: { login: "bob", id: 5 } }) }, github: { "POST /repos/acme-gh/app/pulls": { number: 8 }, "POST /repos/acme-gh/app/issues/8/comments": {} } });
   const refusing = (status: number, message: string) => () => {
     throw new RestError(status, { message });
   };
@@ -267,7 +270,8 @@ describe("syncPull, opened as its author", () => {
     await ctx.store.setBase(ctx.sync.id, main, "m1");
     await syncPull(ctx, "ghost", 3);
     expect(writes(bob)).toEqual([{ method: "POST", path: "/repos/acme-gh/app/pulls", body: { title: "Add sync", body: withMarker("Does things", "ghost", "bob"), head: "feat", base: "main", draft: false } }]);
-    expect(writes(ctx.github)).toEqual([]);
+    // The author opens the copy; the note pointing at the original is the app's.
+    expect(writes(ctx.github)).toEqual([{ method: "POST", path: "/repos/acme-gh/app/issues/8/comments", body: { body: "Synced from [Ghost:acme/app#3](https://ghost.test/acme/app/pull/3)" } }]);
     expect(await ctx.store.findLink(ctx.sync.id, "pull", "ghost", "3")).toMatchObject({ githubId: "8" });
     expect(ctx.store.activity.map((a) => a.summary)).toContain("Copied Ghost pull request #3 as #8, opened by @bob-gh");
   });
@@ -277,7 +281,7 @@ describe("syncPull, opened as its author", () => {
     asBob(ctx, bobOnGithub(refusing(403, "Resource not accessible by integration")));
     await ctx.store.setBase(ctx.sync.id, main, "m1");
     await syncPull(ctx, "ghost", 3);
-    expect(writes(ctx.github).map((call) => `${call.method} ${call.path}`)).toEqual(["POST /repos/acme-gh/app/pulls"]);
+    expect(writes(ctx.github).map((call) => `${call.method} ${call.path}`)).toEqual(["POST /repos/acme-gh/app/pulls", "POST /repos/acme-gh/app/issues/8/comments"]);
     expect(ctx.store.activity.map((a) => a.summary)).toContain("Copied Ghost pull request #3 as #8");
   });
 
@@ -294,12 +298,12 @@ describe("syncPull, opened as its author", () => {
     const ctx = testContext({
       git: repos(),
       ghost: { "GET /repos/acme/app/pulls/3": ghostPull({ user: { login: "bob", id: 5 } }) },
-      github: { "GET /repos/acme-gh/app/pulls?state=all&head=acme-gh%3Afeat": [githubPull({ user: { login: "bob-gh" } })] },
+      github: { "GET /repos/acme-gh/app/pulls?state=all&head=acme-gh%3Afeat": [githubPull({ user: { login: "bob-gh" } })], "POST /repos/acme-gh/app/issues/8/comments": {} },
     });
     asBob(ctx, bobOnGithub(refusing(504, "Gateway Timeout")));
     await ctx.store.setBase(ctx.sync.id, main, "m1");
     await syncPull(ctx, "ghost", 3);
-    expect(writes(ctx.github)).toEqual([]);
+    expect(writes(ctx.github)).toEqual([{ method: "POST", path: "/repos/acme-gh/app/issues/8/comments", body: { body: "Synced from [Ghost:acme/app#3](https://ghost.test/acme/app/pull/3)" } }]);
     expect(await ctx.store.findLink(ctx.sync.id, "pull", "ghost", "3")).toMatchObject({ githubId: "8", pairedAt: null });
   });
 
@@ -430,6 +434,7 @@ describe("syncPull edge cases", () => {
           throw new RestError(504, { message: "Gateway Timeout" });
         },
         "GET /repos/acme-gh/app/pulls?state=all&head=acme-gh%3Afeat": [copy],
+        "POST /repos/acme-gh/app/issues/8/comments": {},
       },
     });
     await ctx.store.setBase(ctx.sync.id, main, "m1");

@@ -2,7 +2,7 @@ import { mergedText, readMarker } from "../format.ts";
 import { RestError } from "../rest.ts";
 import { other, SIDE_NAME, type Side } from "../side.ts";
 import { repoPath, type SyncContext } from "./context.ts";
-import { copiedBody, ensureLabel, type Label } from "./issues.ts";
+import { copiedBody, ensureLabel, type Label, noteOriginal } from "./issues.ts";
 import { describeChanges, isNewer, keptApartSince, mergeFields, pairedFields } from "./fields.ts";
 import { syncRefs } from "./refs.ts";
 import { createOnce, done, isNotFound, skipped } from "./write.ts";
@@ -21,6 +21,7 @@ type Pull = {
   head: Branch;
   base: Branch;
   updated_at?: string;
+  html_url: string;
 };
 
 /** The fields a pull request's copy follows; the head is the branch itself and moves with it. */
@@ -199,6 +200,7 @@ async function createPull(ctx: SyncContext, from: Side, source: Pull, head: stri
   await ctx.store.saveLink({ syncId: ctx.sync.id, kind: "pull", ghostRestId: null, ...ids, synced: pullFields(source) });
   const openedBy = created.user && created.user.login !== ctx.bot[to] ? `, opened by @${created.user.login}` : "";
   await done(ctx, to, "pull", `Copied ${SIDE_NAME[from]} pull request #${source.number} as #${created.number}${openedBy}`);
+  await noteOriginal(ctx, from, source, created.number);
   if (source.labels?.length) await setLabels(ctx, to, created.number, source.labels);
   if (source.state === "closed") {
     await ctx.rest[to].request("PATCH", `${pullsPath}/${created.number}`, { state: "closed" });

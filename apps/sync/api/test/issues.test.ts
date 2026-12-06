@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { withMarker } from "../src/format.ts";
+import { syncedFromText, withMarker } from "../src/format.ts";
 import type { Repo } from "./fake-host.ts";
 import { BOTS, databaseUrl, startWorld, twoRepositories, type World } from "./harness.ts";
 
@@ -58,15 +58,16 @@ describe.skipIf(!databaseUrl)("issues, comments and labels through webhooks", ()
     const posted = await world.ghost.as("carol").request<{ id: number }>("POST", `/repos/acme/app/issues/${ghostIssue.number}/comments`, { body: "First thought" });
     await world.settle();
     const copies = () => githubRepo.comments.filter((comment) => comment.number === githubIssue.number);
-    expect(copies().map((comment) => comment.body)).toEqual([withMarker("First thought", "ghost", "carol")]);
+    const note = syncedFromText("ghost", "acme/app", ghostIssue.number, `${world.ghost.origin}/acme/app/issues/${ghostIssue.number}`);
+    expect(copies().map((comment) => comment.body)).toEqual([note, withMarker("First thought", "ghost", "carol")]);
 
     await world.ghost.as("carol").request("PATCH", `/repos/acme/app/issues/comments/${posted.id}`, { body: "Second thought" });
     await world.settle();
-    expect(copies().map((comment) => comment.body)).toEqual([withMarker("Second thought", "ghost", "carol")]);
+    expect(copies().map((comment) => comment.body)).toEqual([note, withMarker("Second thought", "ghost", "carol")]);
 
     await world.ghost.as("carol").request("DELETE", `/repos/acme/app/issues/comments/${posted.id}`);
     await world.settle();
-    expect(copies()).toEqual([]);
+    expect(copies().map((comment) => comment.body)).toEqual([note]);
     expect(ghostRepo.comments.filter((comment) => comment.number === ghostIssue.number)).toEqual([]);
   });
 
@@ -116,11 +117,13 @@ describe.skipIf(!databaseUrl)("issues, comments and labels through webhooks", ()
     await world.ghost.as("alice").request("POST", "/repos/acme/app/issues", { title: "Spam", body: "" });
     await world.settle();
     const copy = only(githubRepo, "Spam");
-    const nodeId = (await world.ghost.as("bob").request<{ node_id: string }>("GET", `/repos/acme/app/issues/${only(ghostRepo, "Spam").number}`)).node_id;
+    const original = only(ghostRepo, "Spam").number;
+    const nodeId = (await world.ghost.as("bob").request<{ node_id: string }>("GET", `/repos/acme/app/issues/${original}`)).node_id;
     await world.ghost.as("bob").graphql("mutation($id: ID!) { deleteIssue(input: { issueId: $id }) { clientMutationId } }", { id: nodeId });
     await world.settle();
     expect(copy.state).toBe("closed");
-    expect(githubRepo.comments.filter((comment) => comment.number === copy.number).map((comment) => comment.body)).toEqual(["Deleted on Ghost"]);
+    const note = syncedFromText("ghost", "acme/app", original, `${world.ghost.origin}/acme/app/issues/${original}`);
+    expect(githubRepo.comments.filter((comment) => comment.number === copy.number).map((comment) => comment.body)).toEqual([note, "Deleted on Ghost"]);
   });
 
   test("a webhook delivered twice is acted on once", async () => {

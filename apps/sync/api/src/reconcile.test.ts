@@ -10,7 +10,7 @@ import type { SyncAction } from "./sync/action.ts";
 
 const owner = async () => true;
 const firstList = (repo: string) => `GET /repos/${repo}/issues?state=all`;
-const issue = (number: number, login: string, extra: Record<string, unknown> = {}) => ({ number, title: `#${number}`, body: "b", state: "open", user: { login }, labels: [], ...extra });
+const issue = (number: number, login: string, extra: Record<string, unknown> = {}) => ({ number, title: `#${number}`, body: "b", state: "open", user: { login }, labels: [], html_url: `https://ghost.test/acme/app/issues/${number}`, ...extra });
 
 /** Ghost has open issue #12 by bob and closed issue #13; GitHub has none. */
 function firstSync(extraGhost: Routes = {}, extraGithub: Routes = {}) {
@@ -30,6 +30,8 @@ function firstSync(extraGhost: Routes = {}, extraGithub: Routes = {}) {
       "POST /repos/acme-gh/app/issues": (body: unknown) => ({ number: (body as { title: string }).title === "#12" ? 5 : 6 }),
       "PATCH /repos/acme-gh/app/issues/5": {},
       "PATCH /repos/acme-gh/app/issues/6": {},
+      "POST /repos/acme-gh/app/issues/5/comments": {},
+      "POST /repos/acme-gh/app/issues/6/comments": {},
       ...extraGithub,
     },
   });
@@ -50,7 +52,12 @@ describe("reconcileSync", () => {
     const before = Date.now();
     await reconcileSync(ctx, owner);
     expect(ctx.git.pushes).toEqual([{ side: "github", ref: "refs/heads/main", sha: "m1", expected: null }]);
-    expect(writes(ctx.github).filter((c) => c.method === "POST").map((c) => (c.body as { body: string }).body)).toEqual([withMarker("b", "ghost", "bob"), withMarker("b", "ghost", "bob")]);
+    expect(writes(ctx.github).filter((c) => c.method === "POST").map((c) => `${c.path} ${(c.body as { body: string }).body}`)).toEqual([
+      `/repos/acme-gh/app/issues ${withMarker("b", "ghost", "bob")}`,
+      "/repos/acme-gh/app/issues/5/comments Synced from [Ghost:acme/app#12](https://ghost.test/acme/app/issues/12)",
+      `/repos/acme-gh/app/issues ${withMarker("b", "ghost", "bob")}`,
+      "/repos/acme-gh/app/issues/6/comments Synced from [Ghost:acme/app#13](https://ghost.test/acme/app/issues/13)",
+    ]);
     const sync = await ctx.store.getSync(ctx.sync.id);
     expect(sync?.status).toBe("active");
     expect(sync?.lastReconciledAt?.getTime()).toBeGreaterThanOrEqual(before - 1000);
@@ -89,7 +96,7 @@ describe("reconcileSync", () => {
       "GET /repos/acme/app/pulls/3/reviews": [],
       "GET /repos/acme/app/pulls/3/comments": [],
       "GET /repos/acme/app/commits/h1/check-runs": [],
-    }, { "POST /repos/acme-gh/app/pulls": { number: 8 }, "GET /repos/acme-gh/app/commits/h1/check-runs": [] });
+    }, { "POST /repos/acme-gh/app/pulls": { number: 8 }, "POST /repos/acme-gh/app/issues/8/comments": {}, "GET /repos/acme-gh/app/commits/h1/check-runs": [] });
     ctx.git.repos.ghost.set("refs/heads/feat", "h1");
     ctx.git.repos.ghost.set("refs/heads/main", "m1");
     await reconcileSync(ctx, owner);
@@ -112,7 +119,7 @@ describe("reconcileSync", () => {
         "POST /repos/acme/app/check-runs": { id: 55 },
       },
       {
-        "POST /repos/acme-gh/app/pulls": { number: 8 },
+        "POST /repos/acme-gh/app/pulls": { number: 8 }, "POST /repos/acme-gh/app/issues/8/comments": {},
         "GET /repos/acme-gh/app/commits/h1/check-runs": [run],
         "GET /repos/acme-gh/app/check-runs/1001": run,
       },
@@ -138,7 +145,7 @@ describe("reconcileSync", () => {
         "POST /repos/acme/app/statuses/h1": {},
       },
       {
-        "POST /repos/acme-gh/app/pulls": { number: 8 },
+        "POST /repos/acme-gh/app/pulls": { number: 8 }, "POST /repos/acme-gh/app/issues/8/comments": {},
         "GET /repos/acme-gh/app/commits/h1/check-runs": [],
         "GET /repos/acme-gh/app/commits/h1/statuses": [{ context: "Vercel", state: "success", description: "Preview ready", target_url: "https://app-git-feat.vercel.app", creator: { login: "vercel[bot]" } }],
       },
@@ -202,7 +209,7 @@ describe("reconcileSync", () => {
     });
     await reconcileSync(ctx, owner);
     expect(ctx.store.activity.some((a) => a.error?.includes("502"))).toBe(true);
-    expect(writes(ctx.github).filter((c) => c.method === "POST")).toHaveLength(1);
+    expect(writes(ctx.github).filter((c) => c.method === "POST" && c.path === "/repos/acme-gh/app/issues")).toHaveLength(1);
     expect((await ctx.store.getSync(ctx.sync.id))?.status).toBe("active");
   });
 });

@@ -1,4 +1,4 @@
-import { readMarker, withMarker } from "../format.ts";
+import { readMarker, syncedFromText, withMarker } from "../format.ts";
 import { RestError } from "../rest.ts";
 import { other, SIDE_NAME, type Side } from "../side.ts";
 import { repoPath, type SyncContext } from "./context.ts";
@@ -16,6 +16,7 @@ type Issue = {
   labels: Label[];
   pull_request?: unknown;
   updated_at?: string;
+  html_url: string;
 };
 
 /** The fields an issue's copy follows, with the body as the person wrote it, whichever side holds the marked copy. */
@@ -33,6 +34,13 @@ export function ghostKeyOfNodeId(nodeId: string) {
 export function copiedBody(ctx: SyncContext, from: Side, author: string, body: string | null) {
   const text = readMarker(body ?? "").body;
   return author === ctx.bot[from] ? text : withMarker(text, from, author);
+}
+
+/** Comments on a new copy where its original lives. The app writes it, so it is never copied back. */
+export async function noteOriginal(ctx: SyncContext, from: Side, original: { number: number; html_url: string }, copy: number) {
+  const to = other(from);
+  const body = syncedFromText(from, `${ctx.repo[from].owner}/${ctx.repo[from].name}`, original.number, original.html_url);
+  await ctx.rest[to].request("POST", path(ctx, to, `/issues/${copy}/comments`), { body });
 }
 
 export async function ensureLabel(ctx: SyncContext, to: Side, label: Label) {
@@ -141,6 +149,7 @@ export async function syncIssue(ctx: SyncContext, from: Side, number: number): P
   const ids = from === "ghost" ? { ghostId: String(number), githubId: String(created.number) } : { ghostId: String(created.number), githubId: String(number) };
   await ctx.store.saveLink({ syncId: ctx.sync.id, kind: "issue", ghostRestId: null, ...ids, synced: issueFields(source) });
   await done(ctx, to, "issue", `Copied ${SIDE_NAME[from]} issue #${number} as #${created.number}`);
+  await noteOriginal(ctx, from, source, created.number);
   if (source.state === "closed") {
     await ctx.rest[to].request("PATCH", path(ctx, to, `/issues/${created.number}`), { state: "closed" });
     await done(ctx, to, "issue", `Closed ${SIDE_NAME[to]} issue #${created.number}`);
