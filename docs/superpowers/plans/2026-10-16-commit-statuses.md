@@ -37,11 +37,13 @@
 ### Task 1: Combined-state rule
 
 **Files:**
+
 - Create: `apps/api/src/lib/commit-statuses/commit-statuses.ts`
 - Create: `apps/api/src/lib/commit-statuses/commit-statuses.errors.ts`
 - Test: `apps/api/src/lib/commit-statuses/commit-statuses.spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - `COMMIT_STATUS_STATES = ['pending', 'success', 'failure', 'error'] as const`, `type CommitStatusState`
   - `MAX_STATUS_DESCRIPTION = 140`, `MAX_STATUSES_PER_CONTEXT = 1000`, `DEFAULT_STATUS_CONTEXT = 'default'`
@@ -62,6 +64,7 @@
 ### Task 2: Table and service
 
 **Files:**
+
 - Create: `packages/db/src/schema/commit-statuses.ts`, export from `packages/db/src/schema/index.ts`
 - Generated: migration under `packages/db` via `bun db:generate`
 - Create: `apps/api/src/resources/commit-statuses/commit-statuses.service.ts`
@@ -71,6 +74,7 @@
 - Test: `apps/api/src/resources/commit-statuses/commit-statuses.integration.spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1.
 - Produces:
   - Table `commitStatus`: `id` (`cst_${createId()}`), `numericId` (bigint identity, unique, comment as on `release.numericId`), `repositoryId` (cascade), `sha`, `state` (pgEnum `commit_status_state` from `COMMIT_STATUS_STATES`), `context` (not null, default `default`), `description` (nullable), `targetUrl` (nullable), `creatorId` (references `user`, set null), `createdAt` (timestamptz, default now). Index `commit_status_lookup_idx` on `(repositoryId, sha, context, createdAt)`.
@@ -87,6 +91,7 @@
   - `CommitStatusesModule` exports `CommitStatusesService`.
 
 Approach:
+
 - `create` authorizes with `operation: 'write'` and rejects anything not matching `/^[0-9a-f]{40}$/` with `InvalidStatusShaError`. It confirms the commit with `resolveCommit(await materializer.open(repository), sha)`; when that returns null, it throws `InvalidStatusShaError`. It counts existing rows for `(repository, sha, context)` and throws `TooManyStatusesError` at 1000. It inserts and calls `publishEvent(tx, { type: 'commit_status.created', statusId })` in one transaction.
 - `ref` resolves as `ReleasesService` does: `resolveTargetCommit` with `listBranches` and `listTags`. No match → the existing `CommitNotFoundError`.
 - `combinedFor` uses one `selectDistinctOn([sha, context])` over `repositoryId in (...)` and `sha in (...)`, ordered by the repository's position in `repositoryIds`, then `createdAt desc`. That merges forks with the first repository (the base) winning a shared context. It then groups by sha and applies `combinedState`.
@@ -109,6 +114,7 @@ Approach:
 ### Task 3: Native routes and webhook body
 
 **Files:**
+
 - Create: `apps/api/src/resources/commit-statuses/commit-statuses.controller.ts`, register it in the module and the module in `app.module.ts`
 - Modify: `apps/api/src/services/webhooks/webhook-fanout.service.ts` (a `commit_status.created` case)
 - Modify: `apps/api/src/lib/webhooks/formats/message.ts` (a `commit_status.created` case)
@@ -116,6 +122,7 @@ Approach:
 - Test: extend `apps/api/src/resources/webhooks/webhooks.integration.spec.ts` and `apps/api/src/lib/webhooks/formats/formats.spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 2.
 - Produces:
   - `POST /api/repositories/:username/:slug/statuses/:sha` with body `CreateCommitStatusRequestDTO`, returning 201 and `CommitStatusDTO`
@@ -135,6 +142,7 @@ Approach:
 ### Task 4: GitHub REST
 
 **Files:**
+
 - Create: `apps/api/src/github/rest/statuses/statuses.controller.ts`, `statuses.service.ts`, `statuses.module.ts`, `dto/status.dto.ts`; register the module where the other `Github*Module`s are
 - Modify: `apps/api/src/lib/github/rest.ts` (add `toStatusRest`, `toCombinedStatusRest`)
 - Modify: `apps/api/src/lib/github/node-id.ts` (`StatusContext: 'SC'`, `StatusCheckRollup: 'SCR'`)
@@ -142,6 +150,7 @@ Approach:
 - Test: `apps/api/src/github/rest/statuses/statuses.controller.spec.ts`, following `repos.controller.spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 2's service and DTOs.
 - Produces, under `@Controller('v3')` with `GithubRestFilter`:
   - `POST repos/:owner/:repo/statuses/:sha`, body `{ state, target_url?, description?, context? }`. Uses `github.writable(...)` with `'POST /repos/:owner/:repo/statuses/:sha'`, which applies `requireWriteScope`. Answers 201.
@@ -170,11 +179,13 @@ Approach: the ref route uses `{*ref}` like `zipball{/*ref}` in `repos.controller
 ### Task 5: Statuses on pull requests and commit lists (API)
 
 **Files:**
+
 - Modify: `apps/api/src/resources/pull-requests/pull-requests.service.ts` (`getPullRequest`, `getCommits`), its DTOs and its module (import `CommitStatusesModule`)
 - Modify: `apps/api/src/resources/repositories/repositories.service.ts` (the commit list near line 1777 and `getRepositoryCommit`), its DTOs and its module
 - Test: extend `apps/api/src/resources/pull-requests/*.integration.spec.ts` and the repositories integration spec
 
 **Interfaces:**
+
 - Consumes: `CommitStatusesService.combinedFor`.
 - Produces:
   - Pull request detail: `checks: CombinedCommitStatusDTO | null`, the head sha's combined status. Present on open, merged and closed requests.
@@ -195,6 +206,7 @@ Approach: the ref route uses `{*ref}` like `zipball{/*ref}` in `repos.controller
 ### Task 6: GraphQL rollup and `gh pr checks`
 
 **Files:**
+
 - Modify: `apps/api/src/github/graphql/types/placeholders.type.ts`. The `StatusCheckRollupNode` comment says "Always null until #61"; update it. Add a non-field property `contexts: StatusContextNode[]`.
 - Modify: `apps/api/src/github/graphql/types/pull-request.type.ts` (`CommitNode` gains a non-field `status: CombinedCommitStatusDTO | null`)
 - Modify: `apps/api/src/lib/github/nodes.ts` (`toCommitNode` copies `commit.status ?? null`)
@@ -206,6 +218,7 @@ Approach: the ref route uses `{*ref}` like `zipball{/*ref}` in `repos.controller
 - Modify: `apps/api/github.schema.gql` (regenerated)
 
 **Interfaces:**
+
 - Consumes: Task 5's `status` on `getCommits` commits, Task 4's node-id prefixes.
 - Produces: `StatusContextNode` per status, with `state` uppercased (`StatusState[state.toUpperCase()]`), `createdAt` as a `Date`, and `id` = `encodeNodeId('StatusContext', status.id)`.
 
@@ -221,6 +234,7 @@ Approach: the ref route uses `{*ref}` like `zipball{/*ref}` in `repos.controller
 ### Task 7: Checks box (web)
 
 **Files:**
+
 - Create: `apps/web/src/components/repositories/commit-checks.tsx`, one component family:
   - `CommitStatusIcon({ state })`: lucide `CircleCheck` emerald-500 for success, `CircleX` red-500 for failure and error, `CircleDot` amber-500 for pending
   - `CommitStatusRows({ statuses })`: icon, context, muted description, and a `Details` link to `targetUrl` when set (`target="_blank" rel="noreferrer"`)
@@ -229,16 +243,19 @@ Approach: the ref route uses `{*ref}` like `zipball{/*ref}` in `repos.controller
 - Modify: the commit page under `apps/web/src/app/[username]/[repo]/commit/[hash]/` (render `CommitChecks` with `commit.status`)
 
 **Interfaces:**
+
 - Consumes: `components["schemas"]["CombinedCommitStatusDTO"]` from `v1.d.ts` (Task 5).
 - Produces: `CommitStatusIcon` and `CommitStatusRows`, which Task 8 reuses.
 
 `CommitChecks` behaviour:
+
 - `status` null → renders nothing.
 - Failing and pending rows always show.
 - Successful ones fold into one line, "N successful check(s)" with a `CommitStatusIcon` success. A toggle expands them into `CommitStatusRows`.
 - All successful → only that line.
 
 In `MergePanel`, add a `checks` prop and render `<CommitChecks status={checks} />`:
+
 - open: between the reviewer list and the conflicts line
 - merged and closed: above their one-line box, so the early returns become a wrapper that renders the checks first
 
@@ -254,13 +271,16 @@ In `MergePanel`, add a `checks` prop and render `<CommitChecks status={checks} /
 ### Task 8: Status icon in commit lists (web)
 
 **Files:**
+
 - Modify: `apps/web/src/components/repositories/commit-list.tsx` (the `Commit` type gains `status`; render the icon left of `CommitVerificationBadge`)
 - Modify: the callers that build `Commit` from the API (the repository commits page, the PR Commits tab), only if their types need the new field passed through
 
 **Interfaces:**
+
 - Consumes: `CommitStatusIcon`, `CommitStatusRows` (Task 7); `status` per commit (Task 5).
 
 Behaviour:
+
 - `status` null → no icon.
 - Otherwise `CommitStatusIcon` for `status.state`, wrapped in the existing `HoverCard` components from `components/ui` (the ones `FromNowHoverCard` uses).
 - The hover card shows the title ("All checks have passed", "Some checks were not successful" or "Some checks haven't completed yet"), then `CommitStatusRows` for all statuses.

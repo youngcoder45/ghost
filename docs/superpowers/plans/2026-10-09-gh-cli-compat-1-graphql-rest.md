@@ -16,18 +16,18 @@
 
 The work ships as a GitHub stacked PR (`gh stack`, `--remote origin`), one layer per row, each green on its own. Task 1 is an unrelated fix with its own PR against `main`, merged first so CI starts green.
 
-| # | Branch | Tasks |
-| --- | --- | --- |
-| 1 | `gh-compat/plans` | spec and this plan |
-| 2 | `gh-compat/ci` | 2 |
-| 3 | `gh-compat/graphql-plumbing` | 3 |
-| 4 | `gh-compat/auth` | 4, 5 |
-| 5 | `gh-compat/users` | 6, 7 (together: Task 6's conformance test fails on Task 3's placeholder until Task 7 removes it) |
-| 6 | `gh-compat/repositories` | 8, 9 |
-| 7 | `gh-compat/issues` | 10, 11 |
-| 8 | `gh-compat/issue-mutations` | 12 |
-| 9 | `gh-compat/repo-create-ssh` | 13, 14 |
-| 10 | `gh-compat/docs` | 15, 16 |
+| #   | Branch                       | Tasks                                                                                            |
+| --- | ---------------------------- | ------------------------------------------------------------------------------------------------ |
+| 1   | `gh-compat/plans`            | spec and this plan                                                                               |
+| 2   | `gh-compat/ci`               | 2                                                                                                |
+| 3   | `gh-compat/graphql-plumbing` | 3                                                                                                |
+| 4   | `gh-compat/auth`             | 4, 5                                                                                             |
+| 5   | `gh-compat/users`            | 6, 7 (together: Task 6's conformance test fails on Task 3's placeholder until Task 7 removes it) |
+| 6   | `gh-compat/repositories`     | 8, 9                                                                                             |
+| 7   | `gh-compat/issues`           | 10, 11                                                                                           |
+| 8   | `gh-compat/issue-mutations`  | 12                                                                                               |
+| 9   | `gh-compat/repo-create-ssh`  | 13, 14                                                                                           |
+| 10  | `gh-compat/docs`             | 15, 16                                                                                           |
 
 Once layer 1 is reviewed it stays frozen: a correction to this plan rides in the layer that finds it, so the bottom layer never forces a restack of everything above. After a commit to a lower layer, run `gh stack rebase` then `gh stack push`. Task 17's PR step becomes `gh stack submit --remote origin` and merging the top layer.
 
@@ -63,10 +63,13 @@ These come from reading `gh` v2.102.0 and `cli/oauth` v1.2.2 source and this rep
 - Code standards (`docs/code-standards.md`): one-line comments and strings, no string concatenation for layout, no `any`, error classes in `apps/api/src/lib/**.errors.ts`, `services/` holds only `@Injectable` classes.
 - Commits: `api: …`, `ci: …`, `docs: …` style, lower case, **no Co-Authored-By or any Claude attribution line**.
 - E2E runs only against throwaway containers, never the dev database at 192.168.1.4. Throughout this plan `$E2E` means, run from `apps/api`:
+
   ```bash
   TEST_DATABASE_URL=postgres://postgres:test@localhost:55433/postgres TEST_S3_ENDPOINT=http://localhost:59000 bunx vitest run --config ./vitest.config.e2e.ts --no-file-parallelism
   ```
+
   with the containers started once:
+
   ```bash
   docker run -d --rm --name gh-compat-pg -e POSTGRES_PASSWORD=test -p 55433:5432 postgres:16-alpine
   docker run -d --rm --name gh-compat-s3 -e RUSTFS_ACCESS_KEY=ghost -e RUSTFS_SECRET_KEY=ghostsecret -e RUSTFS_VOLUMES=/data -e RUSTFS_ADDRESS=0.0.0.0:9000 -p 59000:9000 rustfs/rustfs:latest
@@ -155,6 +158,7 @@ apps/docs/content/docs/github-compatibility.mdx
 **Branch:** `fix/release-edited-noop` from `main`, its own PR. Merge before Task 2's workflow is made required.
 
 **Files:**
+
 - Modify: `apps/api/src/resources/releases/releases.service.ts` (`updateRelease`, around lines 196–240)
 - Test: `apps/api/test/webhook-events.e2e-spec.ts` (already failing; no change)
 
@@ -170,17 +174,17 @@ Expected: FAIL, the published list has a second `release.edited`.
 In `updateRelease`, replace the `before` select and the publish block:
 
 ```ts
-      const [before] = await tx
-        .select({
-          name: schema.release.name,
-          body: schema.release.body,
-          isDraft: schema.release.isDraft,
-          isPrerelease: schema.release.isPrerelease,
-        })
-        .from(schema.release)
-        .where(this.ownRelease(repository, id))
-        .for('update');
-      if (!before) throw new ReleaseNotFoundError();
+const [before] = await tx
+  .select({
+    name: schema.release.name,
+    body: schema.release.body,
+    isDraft: schema.release.isDraft,
+    isPrerelease: schema.release.isPrerelease,
+  })
+  .from(schema.release)
+  .where(this.ownRelease(repository, id))
+  .for("update");
+if (!before) throw new ReleaseNotFoundError();
 ```
 
 ```ts
@@ -235,6 +239,7 @@ git commit -m "api: publish release.edited only when the edit changed something"
 **Branch:** `gh-compat/ci`, added with `gh stack add gh-compat/ci` on top of `gh-compat/plans`. Run `gh stack rebase` once Task 1 merges.
 
 **Files:**
+
 - Create: `.github/workflows/api.yml`
 
 **Interfaces:** Produces the `GH_E2E_HOST=ghost.test` environment that Task 3's harness reads.
@@ -267,6 +272,7 @@ Expected: a run starts. It may fail on the `webhook-events` case until Task 1 me
 The outer loop of this plan is the real `gh` suite. This task makes `gh api graphql -f query='{ __typename }'` succeed end to end, so every later task adds one `gh` case first and then makes it pass.
 
 **Files:**
+
 - Modify: `apps/api/package.json` (dependencies)
 - Create: `apps/api/src/github/github.module.ts`
 - Create: `apps/api/src/lib/github/origins.ts`
@@ -276,6 +282,7 @@ The outer loop of this plan is the real `gh` suite. This task makes `gh api grap
 - Create: `apps/api/github.schema.gql` (generated)
 
 **Interfaces:**
+
 - Produces `githubOrigins(config: ConfigService): { api: string; web: string; sshHost: string }`.
 - Produces `startApp(env?, port?, httpsOptions?: { key: Buffer; cert: Buffer })` returning `{ app, origin }`, `origin` using `https://` when `httpsOptions` is set.
 - Produces in `test/gh.ts`: `GH_E2E_HOST: string | undefined`, `tlsFiles(): { key: Buffer; cert: Buffer; certPath: string }`, `runGh(args: string[], options: { configDir: string; token?: string; input?: string }): Promise<{ stdout: string; stderr: string; code: number }>`.
@@ -296,20 +303,22 @@ If `bun install` warns that `@thallesp/nestjs-better-auth` wants `@nestjs/graphq
 `apps/api/test/github-graphql.e2e-spec.ts`:
 
 ```ts
-import type { INestApplication } from '@nestjs/common';
-import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { INestApplication } from "@nestjs/common";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { hasBackends, signUp, startApp } from './harness.js';
+import { hasBackends, signUp, startApp } from "./harness.js";
 
-describe.skipIf(!hasBackends)('GitHub GraphQL', () => {
+describe.skipIf(!hasBackends)("GitHub GraphQL", () => {
   let app: INestApplication;
   let owner: { cookie: string; key: string; userId: string };
   const username = `ghgql${Date.now()}`;
 
   const graphql = (query: string, variables: object = {}, token?: string) => {
-    const call = request(app.getHttpServer()).post('/api/graphql').send({ query, variables });
-    return token ? call.set('authorization', `token ${token}`) : call;
+    const call = request(app.getHttpServer())
+      .post("/api/graphql")
+      .send({ query, variables });
+    return token ? call.set("authorization", `token ${token}`) : call;
   };
 
   beforeAll(async () => {
@@ -321,14 +330,16 @@ describe.skipIf(!hasBackends)('GitHub GraphQL', () => {
     await app?.close();
   });
 
-  it('answers a query at /api/graphql', async () => {
-    const response = await graphql('{ __typename }').expect(200);
-    expect(response.body).toEqual({ data: { __typename: 'Query' } });
+  it("answers a query at /api/graphql", async () => {
+    const response = await graphql("{ __typename }").expect(200);
+    expect(response.body).toEqual({ data: { __typename: "Query" } });
   });
 
-  it('answers introspection, which gh sends to enterprise hosts', async () => {
-    const response = await graphql('{ __type(name: "Query") { name } }').expect(200);
-    expect(response.body.data.__type.name).toBe('Query');
+  it("answers introspection, which gh sends to enterprise hosts", async () => {
+    const response = await graphql('{ __type(name: "Query") { name } }').expect(
+      200,
+    );
+    expect(response.body.data.__type.name).toBe("Query");
   });
 });
 ```
@@ -345,14 +356,16 @@ Expected: FAIL, 404 on `/api/graphql`.
 `apps/api/src/lib/github/origins.ts`:
 
 ```ts
-import type { ConfigService } from '@nestjs/config';
+import type { ConfigService } from "@nestjs/config";
 
 /** Where GitHub-shaped responses point: browser links at the web app, API links and clone URLs at the API, SSH clone URLs at the SSH host. */
 export function githubOrigins(config: ConfigService) {
   return {
-    api: config.getOrThrow<string>('BETTER_AUTH_URL').replace(/\/$/, ''),
-    web: config.get<string>('WEB_APP_URL', 'http://localhost:3000').replace(/\/$/, ''),
-    sshHost: config.get<string>('SSH_CLONE_HOST', ''),
+    api: config.getOrThrow<string>("BETTER_AUTH_URL").replace(/\/$/, ""),
+    web: config
+      .get<string>("WEB_APP_URL", "http://localhost:3000")
+      .replace(/\/$/, ""),
+    sshHost: config.get<string>("SSH_CLONE_HOST", ""),
   };
 }
 
@@ -364,15 +377,15 @@ export type GithubOrigins = ReturnType<typeof githubOrigins>;
 `apps/api/src/github/github.module.ts`:
 
 ```ts
-import path from 'node:path';
-import type { Database } from '@ghost/db';
-import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
-import { Module } from '@nestjs/common';
-import { GraphQLModule } from '@nestjs/graphql';
-import type { Request, Response } from 'express';
+import path from "node:path";
+import type { Database } from "@ghost/db";
+import { ApolloDriver, type ApolloDriverConfig } from "@nestjs/apollo";
+import { Module } from "@nestjs/common";
+import { GraphQLModule } from "@nestjs/graphql";
+import type { Request, Response } from "express";
 
-import { DATABASE, DatabaseModule } from '../database/database.module.js';
-import { createLoaders } from '../lib/github/loaders.js';
+import { DATABASE, DatabaseModule } from "../database/database.module.js";
+import { createLoaders } from "../lib/github/loaders.js";
 
 @Module({
   imports: [
@@ -381,15 +394,18 @@ import { createLoaders } from '../lib/github/loaders.js';
       imports: [DatabaseModule],
       inject: [DATABASE],
       useFactory: (db: Database) => ({
-        path: '/graphql',
+        path: "/graphql",
         useGlobalPrefix: true,
         // Committed and diffed in CI, so a schema change shows in review; production builds it in memory.
         autoSchemaFile:
-          process.env.NODE_ENV === 'production'
+          process.env.NODE_ENV === "production"
             ? true
-            : path.join(import.meta.dirname, '../../github.schema.gql'),
+            : path.join(import.meta.dirname, "../../github.schema.gql"),
         sortSchema: true,
-        buildSchemaOptions: { dateScalarMode: 'isoDate', numberScalarMode: 'integer' },
+        buildSchemaOptions: {
+          dateScalarMode: "isoDate",
+          numberScalarMode: "integer",
+        },
         // gh sends introspection queries to every enterprise host; Apollo turns it off under NODE_ENV=production unless told.
         introspection: true,
         graphiql: true,
@@ -409,7 +425,7 @@ export class GithubModule {}
 `createLoaders` comes from Task 7; until then create `apps/api/src/lib/github/loaders.ts` with:
 
 ```ts
-import type { Database } from '@ghost/db';
+import type { Database } from "@ghost/db";
 
 /** Per-request batch loaders; one set per GraphQL request so nothing is cached across viewers. */
 export function createLoaders(_db: Database) {
@@ -422,13 +438,16 @@ export type Loaders = ReturnType<typeof createLoaders>;
 Apollo refuses a schema with no query fields, so add a placeholder resolver that Task 7 deletes. `apps/api/src/github/graphql/resolvers/viewer.resolver.ts`:
 
 ```ts
-import { Query, Resolver } from '@nestjs/graphql';
-import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
+import { Query, Resolver } from "@nestjs/graphql";
+import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 
 @Resolver()
 @AllowAnonymous()
 export class ViewerResolver {
-  @Query(() => String, { nullable: true, deprecationReason: 'Placeholder until Task 7.' })
+  @Query(() => String, {
+    nullable: true,
+    deprecationReason: "Placeholder until Task 7.",
+  })
   placeholder() {
     return null;
   }
@@ -476,13 +495,33 @@ and
 In `apps/api/test/global-setup.ts`, after the bucket is created, add the certificate (the `gh` suite needs it; other suites ignore it):
 
 ```ts
-  // gh trusts the certificate through SSL_CERT_FILE, git through GIT_SSL_CAINFO.
-  const host = process.env.GH_E2E_HOST;
-  if (host) {
-    const dir = path.resolve(import.meta.dirname, '../.gh-e2e');
-    mkdirSync(dir, { recursive: true });
-    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', `/CN=${host}`, '-addext', `subjectAltName=DNS:${host}`, '-keyout', path.join(dir, 'key.pem'), '-out', path.join(dir, 'cert.pem')], { stdio: 'ignore' });
-  }
+// gh trusts the certificate through SSL_CERT_FILE, git through GIT_SSL_CAINFO.
+const host = process.env.GH_E2E_HOST;
+if (host) {
+  const dir = path.resolve(import.meta.dirname, "../.gh-e2e");
+  mkdirSync(dir, { recursive: true });
+  execFileSync(
+    "openssl",
+    [
+      "req",
+      "-x509",
+      "-newkey",
+      "rsa:2048",
+      "-nodes",
+      "-days",
+      "1",
+      "-subj",
+      `/CN=${host}`,
+      "-addext",
+      `subjectAltName=DNS:${host}`,
+      "-keyout",
+      path.join(dir, "key.pem"),
+      "-out",
+      path.join(dir, "cert.pem"),
+    ],
+    { stdio: "ignore" },
+  );
+}
 ```
 
 Import `execFileSync` from `node:child_process` and `mkdirSync` from `node:fs`. Add `.gh-e2e/` to `apps/api/.gitignore` (create the file if missing).
@@ -492,19 +531,19 @@ Import `execFileSync` from `node:child_process` and `mkdirSync` from `node:fs`. 
 `apps/api/test/gh.ts`:
 
 ```ts
-import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 /** The hostname the gh suite serves on port 443; set in CI, where /etc/hosts maps it. The suite is skipped without it. */
 export const GH_E2E_HOST = process.env.GH_E2E_HOST;
 
-const certDir = path.resolve(import.meta.dirname, '../.gh-e2e');
+const certDir = path.resolve(import.meta.dirname, "../.gh-e2e");
 
 export function tlsFiles() {
-  const certPath = path.join(certDir, 'cert.pem');
+  const certPath = path.join(certDir, "cert.pem");
   return {
-    key: readFileSync(path.join(certDir, 'key.pem')),
+    key: readFileSync(path.join(certDir, "key.pem")),
     cert: readFileSync(certPath),
     certPath,
   };
@@ -513,19 +552,23 @@ export function tlsFiles() {
 /** Runs gh against the e2e host with its own config dir. Async because the server runs in this process. */
 export function runGh(
   args: string[],
-  { configDir, token, input }: { configDir: string; token?: string; input?: string },
+  {
+    configDir,
+    token,
+    input,
+  }: { configDir: string; token?: string; input?: string },
 ) {
   const { certPath } = tlsFiles();
-  const child = spawn('gh', args, {
+  const child = spawn("gh", args, {
     env: {
-      PATH: process.env.PATH ?? '',
+      PATH: process.env.PATH ?? "",
       HOME: configDir,
       GH_CONFIG_DIR: configDir,
-      GH_HOST: GH_E2E_HOST ?? '',
-      GH_PROMPT_DISABLED: '1',
-      GH_NO_UPDATE_NOTIFIER: '1',
-      NO_COLOR: '1',
-      GH_BROWSER: 'true',
+      GH_HOST: GH_E2E_HOST ?? "",
+      GH_PROMPT_DISABLED: "1",
+      GH_NO_UPDATE_NOTIFIER: "1",
+      NO_COLOR: "1",
+      GH_BROWSER: "true",
       SSL_CERT_FILE: certPath,
       GIT_SSL_CAINFO: certPath,
       ...(token && { GH_ENTERPRISE_TOKEN: token }),
@@ -534,12 +577,15 @@ export function runGh(
   if (input !== undefined) child.stdin.end(input);
   else child.stdin.end();
 
-  let stdout = '';
-  let stderr = '';
-  child.stdout.on('data', (chunk) => (stdout += chunk));
-  child.stderr.on('data', (chunk) => (stderr += chunk));
-  return new Promise<{ stdout: string; stderr: string; code: number }>((resolve) =>
-    child.on('close', (code) => resolve({ stdout, stderr, code: code ?? -1 })),
+  let stdout = "";
+  let stderr = "";
+  child.stdout.on("data", (chunk) => (stdout += chunk));
+  child.stderr.on("data", (chunk) => (stderr += chunk));
+  return new Promise<{ stdout: string; stderr: string; code: number }>(
+    (resolve) =>
+      child.on("close", (code) =>
+        resolve({ stdout, stderr, code: code ?? -1 }),
+      ),
   );
 }
 ```
@@ -549,16 +595,16 @@ export function runGh(
 `apps/api/test/gh-cli.e2e-spec.ts`:
 
 ```ts
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import type { INestApplication } from '@nestjs/common';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { INestApplication } from "@nestjs/common";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { GH_E2E_HOST, runGh, tlsFiles } from './gh.js';
-import { hasBackends, signUp, startApp } from './harness.js';
+import { GH_E2E_HOST, runGh, tlsFiles } from "./gh.js";
+import { hasBackends, signUp, startApp } from "./harness.js";
 
-describe.skipIf(!hasBackends || !GH_E2E_HOST)('gh CLI', () => {
+describe.skipIf(!hasBackends || !GH_E2E_HOST)("gh CLI", () => {
   let app: INestApplication;
   let owner: { cookie: string; key: string; userId: string };
   let configDir: string;
@@ -574,12 +620,15 @@ describe.skipIf(!hasBackends || !GH_E2E_HOST)('gh CLI', () => {
   beforeAll(async () => {
     const { key, cert } = tlsFiles();
     ({ app } = await startApp(
-      { BETTER_AUTH_URL: `https://${GH_E2E_HOST}`, WEB_APP_URL: `https://web.${GH_E2E_HOST}` },
+      {
+        BETTER_AUTH_URL: `https://${GH_E2E_HOST}`,
+        WEB_APP_URL: `https://web.${GH_E2E_HOST}`,
+      },
       443,
       { key, cert },
     ));
     owner = await signUp(app, username);
-    configDir = mkdtempSync(path.join(tmpdir(), 'gh-e2e-'));
+    configDir = mkdtempSync(path.join(tmpdir(), "gh-e2e-"));
   });
 
   afterAll(async () => {
@@ -587,9 +636,9 @@ describe.skipIf(!hasBackends || !GH_E2E_HOST)('gh CLI', () => {
     if (configDir) rmSync(configDir, { recursive: true, force: true });
   });
 
-  it('reaches /api/graphql through gh api graphql', async () => {
-    const out = await ok(['api', 'graphql', '-f', 'query={ __typename }']);
-    expect(JSON.parse(out)).toEqual({ data: { __typename: 'Query' } });
+  it("reaches /api/graphql through gh api graphql", async () => {
+    const out = await ok(["api", "graphql", "-f", "query={ __typename }"]);
+    expect(JSON.parse(out)).toEqual({ data: { __typename: "Query" } });
   });
 });
 ```
@@ -615,6 +664,7 @@ Run `git add` from the repository root.
 ### Task 4: Token middleware, scope headers, and `/api/v3`, `/api/v3/meta`, `/api/v3/user`
 
 **Files:**
+
 - Create: `apps/api/src/github/auth/github-request.ts`, `apps/api/src/github/auth/github-auth.middleware.ts`, `apps/api/src/github/auth/viewer.decorator.ts`
 - Create: `apps/api/src/lib/github/scopes.ts`, `apps/api/src/lib/github/github.errors.ts`
 - Create: `apps/api/src/github/rest/github-rest.filter.ts`, `apps/api/src/github/rest/meta.controller.ts`, `apps/api/src/github/rest/users.controller.ts`
@@ -623,6 +673,7 @@ Run `git add` from the repository root.
 - Modify: `apps/api/test/gh-cli.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces `type GithubViewer = { userId: string; scopes: readonly string[] }` and `type GithubRequest = Request & { githubViewer: GithubViewer | null }`.
 - Produces `@Viewer()` param decorator returning `GithubViewer | null`, working in both HTTP and GraphQL contexts.
 - Produces `ALL_SCOPES: readonly string[]`.
@@ -634,19 +685,19 @@ Run `git add` from the repository root.
 `apps/api/test/github-rest.e2e-spec.ts`:
 
 ```ts
-import type { INestApplication } from '@nestjs/common';
-import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { INestApplication } from "@nestjs/common";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { hasBackends, signUp, startApp } from './harness.js';
+import { hasBackends, signUp, startApp } from "./harness.js";
 
-describe.skipIf(!hasBackends)('GitHub REST v3', () => {
+describe.skipIf(!hasBackends)("GitHub REST v3", () => {
   let app: INestApplication;
   let owner: { cookie: string; key: string; userId: string };
   const username = `ghrest${Date.now()}`;
   const v3 = (path: string, token?: string) => {
     const call = request(app.getHttpServer()).get(`/api/v3${path}`);
-    return token ? call.set('authorization', `token ${token}`) : call;
+    return token ? call.set("authorization", `token ${token}`) : call;
   };
 
   beforeAll(async () => {
@@ -658,37 +709,46 @@ describe.skipIf(!hasBackends)('GitHub REST v3', () => {
     await app?.close();
   });
 
-  it('answers the root with the scopes gh checks for', async () => {
-    const response = await v3('/', owner.key).expect(200);
-    expect(response.headers['x-oauth-scopes']).toContain('repo');
-    expect(response.headers['x-oauth-scopes']).toContain('read:org');
-    expect(response.headers['x-github-media-type']).toBe('github.v3; format=json');
+  it("answers the root with the scopes gh checks for", async () => {
+    const response = await v3("/", owner.key).expect(200);
+    expect(response.headers["x-oauth-scopes"]).toContain("repo");
+    expect(response.headers["x-oauth-scopes"]).toContain("read:org");
+    expect(response.headers["x-github-media-type"]).toBe(
+      "github.v3; format=json",
+    );
   });
 
-  it('accepts a Bearer token as well as token', async () => {
+  it("accepts a Bearer token as well as token", async () => {
     await request(app.getHttpServer())
-      .get('/api/v3/user')
-      .set('authorization', `Bearer ${owner.key}`)
+      .get("/api/v3/user")
+      .set("authorization", `Bearer ${owner.key}`)
       .expect(200);
   });
 
-  it('refuses a wrong token with Bad credentials instead of treating it as anonymous', async () => {
-    const response = await v3('/user', 'ghost_pat_nope').expect(401);
-    expect(response.body).toEqual({ message: 'Bad credentials', documentation_url: 'https://docs.github.com/rest' });
+  it("refuses a wrong token with Bad credentials instead of treating it as anonymous", async () => {
+    const response = await v3("/user", "ghost_pat_nope").expect(401);
+    expect(response.body).toEqual({
+      message: "Bad credentials",
+      documentation_url: "https://docs.github.com/rest",
+    });
   });
 
-  it('answers /user for the token owner and 401 without a token', async () => {
-    const response = await v3('/user', owner.key).expect(200);
-    expect(response.body).toMatchObject({ login: username, type: 'User', site_admin: false });
+  it("answers /user for the token owner and 401 without a token", async () => {
+    const response = await v3("/user", owner.key).expect(200);
+    expect(response.body).toMatchObject({
+      login: username,
+      type: "User",
+      site_admin: false,
+    });
     expect(response.body.node_id).toMatch(/^U_/);
     expect(response.body.html_url).toMatch(new RegExp(`/${username}$`));
-    const anonymous = await v3('/user').expect(401);
-    expect(anonymous.body.message).toBe('Requires authentication');
+    const anonymous = await v3("/user").expect(401);
+    expect(anonymous.body.message).toBe("Requires authentication");
   });
 
-  it('reports an installed version below 3.18 so gh keeps the classic search syntax', async () => {
-    const response = await v3('/meta').expect(200);
-    expect(response.body.installed_version).toBe('3.17.0');
+  it("reports an installed version below 3.18 so gh keeps the classic search syntax", async () => {
+    const response = await v3("/meta").expect(200);
+    expect(response.body.installed_version).toBe("3.17.0");
   });
 });
 ```
@@ -696,10 +756,12 @@ describe.skipIf(!hasBackends)('GitHub REST v3', () => {
 Add to `test/github-graphql.e2e-spec.ts`:
 
 ```ts
-  it('refuses a wrong token with 401 Bad credentials', async () => {
-    const response = await graphql('{ __typename }', {}, 'ghost_pat_nope').expect(401);
-    expect(response.body.message).toBe('Bad credentials');
-  });
+it("refuses a wrong token with 401 Bad credentials", async () => {
+  const response = await graphql("{ __typename }", {}, "ghost_pat_nope").expect(
+    401,
+  );
+  expect(response.body.message).toBe("Bad credentials");
+});
 ```
 
 - [x] **Step 2: Run them to see them fail**
@@ -712,7 +774,7 @@ Expected: FAIL, 404s on `/api/v3/*` and 200 instead of 401 on GraphQL.
 `apps/api/src/github/auth/github-request.ts`:
 
 ```ts
-import type { Request } from 'express';
+import type { Request } from "express";
 
 export type GithubViewer = { userId: string; scopes: readonly string[] };
 
@@ -724,15 +786,25 @@ export type GithubRequest = Request & { githubViewer: GithubViewer | null };
 
 ```ts
 /** What a Ghost API key or session may do, in GitHub's scope names. Plan 2 narrows keys issued to OAuth apps. */
-export const ALL_SCOPES = ['repo', 'read:org', 'write:org', 'user', 'read:user', 'user:email', 'admin:public_key', 'delete_repo', 'gist'] as const;
+export const ALL_SCOPES = [
+  "repo",
+  "read:org",
+  "write:org",
+  "user",
+  "read:user",
+  "user:email",
+  "admin:public_key",
+  "delete_repo",
+  "gist",
+] as const;
 ```
 
 `apps/api/src/lib/github/github.errors.ts`:
 
 ```ts
-import { HttpStatus } from '@nestjs/common';
+import { HttpStatus } from "@nestjs/common";
 
-import { DomainError } from '../../domain/errors.js';
+import { DomainError } from "../../domain/errors.js";
 
 /** GitHub's NOT_FOUND, worded as GitHub words it, e.g. "Could not resolve to a Repository with the name 'o/r'." */
 export class CouldNotResolveError extends DomainError {
@@ -743,7 +815,7 @@ export class BadCredentialsError extends DomainError {
   readonly status = HttpStatus.UNAUTHORIZED;
 
   constructor() {
-    super('Bad credentials');
+    super("Bad credentials");
   }
 }
 
@@ -751,7 +823,7 @@ export class RequiresAuthenticationError extends DomainError {
   readonly status = HttpStatus.UNAUTHORIZED;
 
   constructor() {
-    super('Requires authentication');
+    super("Requires authentication");
   }
 }
 
@@ -769,14 +841,14 @@ export class UnprocessableError extends DomainError {
 `apps/api/src/github/auth/github-auth.middleware.ts`:
 
 ```ts
-import { Injectable, type NestMiddleware } from '@nestjs/common';
-import { AuthService } from '@thallesp/nestjs-better-auth';
-import { fromNodeHeaders } from 'better-auth/node';
-import type { NextFunction, Response } from 'express';
+import { Injectable, type NestMiddleware } from "@nestjs/common";
+import { AuthService } from "@thallesp/nestjs-better-auth";
+import { fromNodeHeaders } from "better-auth/node";
+import type { NextFunction, Response } from "express";
 
-import type { Auth } from '../../lib/auth.js';
-import { ALL_SCOPES } from '../../lib/github/scopes.js';
-import type { GithubRequest, GithubViewer } from './github-request.js';
+import type { Auth } from "../../lib/auth.js";
+import { ALL_SCOPES } from "../../lib/github/scopes.js";
+import type { GithubRequest, GithubViewer } from "./github-request.js";
 
 const TOKEN = /^(?:token|bearer)\s+(\S+)$/i;
 
@@ -786,31 +858,42 @@ export class GithubAuthMiddleware implements NestMiddleware {
   constructor(private readonly auth: AuthService<Auth>) {}
 
   async use(req: GithubRequest, res: Response, next: NextFunction) {
-    res.setHeader('X-GitHub-Media-Type', 'github.v3; format=json');
+    res.setHeader("X-GitHub-Media-Type", "github.v3; format=json");
     const header = req.headers.authorization;
     const token = header ? TOKEN.exec(header)?.[1] : undefined;
 
     if (header && !token) return this.badCredentials(res);
-    const viewer = token ? await this.fromKey(token) : await this.fromSession(req);
+    const viewer = token
+      ? await this.fromKey(token)
+      : await this.fromSession(req);
     if (token && !viewer) return this.badCredentials(res);
 
     req.githubViewer = viewer;
-    res.setHeader('X-OAuth-Scopes', viewer ? viewer.scopes.join(', ') : '');
+    res.setHeader("X-OAuth-Scopes", viewer ? viewer.scopes.join(", ") : "");
     next();
   }
 
   private async fromKey(key: string): Promise<GithubViewer | null> {
-    const { valid, key: apiKey } = await this.auth.api.verifyApiKey({ body: { key } });
-    return valid && apiKey ? { userId: apiKey.referenceId, scopes: ALL_SCOPES } : null;
+    const { valid, key: apiKey } = await this.auth.api.verifyApiKey({
+      body: { key },
+    });
+    return valid && apiKey
+      ? { userId: apiKey.referenceId, scopes: ALL_SCOPES }
+      : null;
   }
 
   private async fromSession(req: GithubRequest): Promise<GithubViewer | null> {
-    const session = await this.auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+    const session = await this.auth.api.getSession({
+      headers: fromNodeHeaders(req.headers),
+    });
     return session ? { userId: session.user.id, scopes: ALL_SCOPES } : null;
   }
 
   private badCredentials(res: Response) {
-    res.status(401).json({ message: 'Bad credentials', documentation_url: 'https://docs.github.com/rest' });
+    res.status(401).json({
+      message: "Bad credentials",
+      documentation_url: "https://docs.github.com/rest",
+    });
   }
 }
 ```
@@ -822,16 +905,18 @@ The 401 is written here rather than thrown because Apollo would otherwise wrap i
 `apps/api/src/github/auth/viewer.decorator.ts`:
 
 ```ts
-import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
-import { GqlExecutionContext } from '@nestjs/graphql';
+import { createParamDecorator, type ExecutionContext } from "@nestjs/common";
+import { GqlExecutionContext } from "@nestjs/graphql";
 
-import type { GithubRequest, GithubViewer } from './github-request.js';
+import type { GithubRequest, GithubViewer } from "./github-request.js";
 
 export const Viewer = createParamDecorator(
   (_: unknown, context: ExecutionContext): GithubViewer | null => {
     const req =
-      context.getType<string>() === 'graphql'
-        ? GqlExecutionContext.create(context).getContext<{ req: GithubRequest }>().req
+      context.getType<string>() === "graphql"
+        ? GqlExecutionContext.create(context).getContext<{
+            req: GithubRequest;
+          }>().req
         : context.switchToHttp().getRequest<GithubRequest>();
     return req.githubViewer;
   },
@@ -843,24 +928,39 @@ export const Viewer = createParamDecorator(
 `apps/api/src/github/rest/github-rest.filter.ts`:
 
 ```ts
-import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, Logger } from '@nestjs/common';
-import type { Response } from 'express';
+import {
+  type ArgumentsHost,
+  Catch,
+  type ExceptionFilter,
+  HttpException,
+  Logger,
+} from "@nestjs/common";
+import type { Response } from "express";
 
-import { DomainError } from '../../domain/errors.js';
+import { DomainError } from "../../domain/errors.js";
 
-const DOCUMENTATION_URL = 'https://docs.github.com/rest';
+const DOCUMENTATION_URL = "https://docs.github.com/rest";
 
 /** GitHub's REST error body, `{ message, documentation_url }`, for the compat controllers only; Ghost's own routes keep DomainErrorFilter. */
 @Catch(DomainError, HttpException)
-export class GithubRestFilter implements ExceptionFilter<DomainError | HttpException> {
+export class GithubRestFilter
+  implements ExceptionFilter<DomainError | HttpException>
+{
   private readonly logger = new Logger(GithubRestFilter.name);
 
   catch(exception: DomainError | HttpException, host: ArgumentsHost) {
-    const status = exception instanceof HttpException ? exception.getStatus() : exception.status;
+    const status =
+      exception instanceof HttpException
+        ? exception.getStatus()
+        : exception.status;
     if (status >= 500) this.logger.error(exception);
     // GitHub says "Not Found" for every 404, so a private repository and a missing one read the same.
-    const message = status === 404 ? 'Not Found' : exception.message;
-    host.switchToHttp().getResponse<Response>().status(status).json({ message, documentation_url: DOCUMENTATION_URL });
+    const message = status === 404 ? "Not Found" : exception.message;
+    host
+      .switchToHttp()
+      .getResponse<Response>()
+      .status(status)
+      .json({ message, documentation_url: DOCUMENTATION_URL });
   }
 }
 ```
@@ -870,27 +970,35 @@ export class GithubRestFilter implements ExceptionFilter<DomainError | HttpExcep
 `apps/api/src/github/rest/meta.controller.ts`:
 
 ```ts
-import { Controller, Get, UseFilters } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
+import { Controller, Get, UseFilters } from "@nestjs/common";
+import { ApiOperation, ApiTags } from "@nestjs/swagger";
+import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 
-import { GithubRestFilter } from './github-rest.filter.js';
+import { GithubRestFilter } from "./github-rest.filter.js";
 
-@Controller('v3')
-@ApiTags('GitHub compatibility')
+@Controller("v3")
+@ApiTags("GitHub compatibility")
 @AllowAnonymous()
 @UseFilters(GithubRestFilter)
 export class MetaController {
   @Get()
-  @ApiOperation({ summary: 'GitHub API root; gh reads the X-OAuth-Scopes header it carries' })
+  @ApiOperation({
+    summary: "GitHub API root; gh reads the X-OAuth-Scopes header it carries",
+  })
   root() {
     return {};
   }
 
-  @Get('meta')
-  @ApiOperation({ summary: 'GitHub Enterprise meta; installed_version decides which search syntax gh uses' })
+  @Get("meta")
+  @ApiOperation({
+    summary:
+      "GitHub Enterprise meta; installed_version decides which search syntax gh uses",
+  })
   meta() {
-    return { installed_version: '3.17.0', verifiable_password_authentication: false };
+    return {
+      installed_version: "3.17.0",
+      verifiable_password_authentication: false,
+    };
   }
 }
 ```
@@ -952,15 +1060,22 @@ export class UsersController {
 In `github.module.ts`:
 
 ```ts
-import { type MiddlewareConsumer, Module, type NestModule, RequestMethod } from '@nestjs/common';
+import {
+  type MiddlewareConsumer,
+  Module,
+  type NestModule,
+  RequestMethod,
+} from "@nestjs/common";
 // …
-import { UsersService } from '../services/users/users.service.js';
-import { GithubAuthMiddleware } from './auth/github-auth.middleware.js';
-import { MetaController } from './rest/meta.controller.js';
-import { UsersController } from './rest/users.controller.js';
+import { UsersService } from "../services/users/users.service.js";
+import { GithubAuthMiddleware } from "./auth/github-auth.middleware.js";
+import { MetaController } from "./rest/meta.controller.js";
+import { UsersController } from "./rest/users.controller.js";
 
 @Module({
-  imports: [/* GraphQLModule as before */],
+  imports: [
+    /* GraphQLModule as before */
+  ],
   controllers: [MetaController, UsersController],
   providers: [ViewerResolver, UsersService],
 })
@@ -969,9 +1084,9 @@ export class GithubModule implements NestModule {
     consumer
       .apply(GithubAuthMiddleware)
       .forRoutes(
-        { path: 'graphql', method: RequestMethod.ALL },
-        { path: 'v3', method: RequestMethod.ALL },
-        { path: 'v3/*path', method: RequestMethod.ALL },
+        { path: "graphql", method: RequestMethod.ALL },
+        { path: "v3", method: RequestMethod.ALL },
+        { path: "v3/*path", method: RequestMethod.ALL },
       );
   }
 }
@@ -982,17 +1097,24 @@ export class GithubModule implements NestModule {
 Add to `test/gh-cli.e2e-spec.ts`:
 
 ```ts
-  it('logs in with a pasted token and reports it in auth status', async () => {
-    const login = await runGh(['auth', 'login', '--hostname', GH_E2E_HOST!, '--with-token'], { configDir, input: owner.key });
-    expect(login, login.stderr).toMatchObject({ code: 0 });
-    const status = await runGh(['auth', 'status', '--hostname', GH_E2E_HOST!], { configDir });
-    expect(status, status.stderr).toMatchObject({ code: 0 });
-    expect(status.stdout + status.stderr).toContain(username);
+it("logs in with a pasted token and reports it in auth status", async () => {
+  const login = await runGh(
+    ["auth", "login", "--hostname", GH_E2E_HOST!, "--with-token"],
+    { configDir, input: owner.key },
+  );
+  expect(login, login.stderr).toMatchObject({ code: 0 });
+  const status = await runGh(["auth", "status", "--hostname", GH_E2E_HOST!], {
+    configDir,
   });
+  expect(status, status.stderr).toMatchObject({ code: 0 });
+  expect(status.stdout + status.stderr).toContain(username);
+});
 
-  it('answers gh api user', async () => {
-    expect(JSON.parse(await ok(['api', 'user']))).toMatchObject({ login: username });
+it("answers gh api user", async () => {
+  expect(JSON.parse(await ok(["api", "user"]))).toMatchObject({
+    login: username,
   });
+});
 ```
 
 `gh auth status` also reads `viewer { login }`, so this case passes only after Task 7. Mark it `it.todo` here and switch it to `it` in Task 7 Step 7.
@@ -1014,11 +1136,13 @@ git commit -m "api: resolve gh's token to a viewer and serve the v3 root, meta a
 ### Task 5: Node IDs and GraphQL error types
 
 **Files:**
+
 - Create: `apps/api/src/lib/github/node-id.ts`, `apps/api/src/lib/github/node-id.spec.ts`
 - Create: `apps/api/src/lib/github/error-type.ts`, `apps/api/src/lib/github/error-type.spec.ts`
 - Modify: `apps/api/src/github/github.module.ts` (`formatError`)
 
 **Interfaces:**
+
 - Produces `type NodeType = 'User' | 'Organization' | 'Repository' | 'Issue' | 'PullRequest' | 'IssueComment' | 'Label'`.
 - Produces `encodeNodeId(type: NodeType, id: string): string`.
 - Produces `decodeNodeId(nodeId: string): { type: NodeType; id: string } | null` (null for anything malformed or unknown).
@@ -1030,33 +1154,46 @@ git commit -m "api: resolve gh's token to a viewer and serve the v3 root, meta a
 `apps/api/src/lib/github/node-id.spec.ts`:
 
 ```ts
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from "vitest";
 
-import { CouldNotResolveError } from './github.errors.js';
-import { decodeNodeId, decodeNodeIdAs, encodeNodeId } from './node-id.js';
+import { CouldNotResolveError } from "./github.errors.js";
+import { decodeNodeId, decodeNodeIdAs, encodeNodeId } from "./node-id.js";
 
-describe('node ids', () => {
-  it('round-trips every type with GitHub prefixes', () => {
-    expect(encodeNodeId('Issue', 'issue_abc')).toMatch(/^I_/);
-    expect(encodeNodeId('IssueComment', 'ic_abc')).toMatch(/^IC_/);
-    expect(encodeNodeId('Label', 'label_x')).toMatch(/^LA_/);
-    expect(encodeNodeId('PullRequest', 'issue_y')).toMatch(/^PR_/);
-    for (const type of ['User', 'Organization', 'Repository', 'Issue', 'PullRequest', 'IssueComment', 'Label'] as const) {
-      expect(decodeNodeId(encodeNodeId(type, 'some_id-1'))).toEqual({ type, id: 'some_id-1' });
+describe("node ids", () => {
+  it("round-trips every type with GitHub prefixes", () => {
+    expect(encodeNodeId("Issue", "issue_abc")).toMatch(/^I_/);
+    expect(encodeNodeId("IssueComment", "ic_abc")).toMatch(/^IC_/);
+    expect(encodeNodeId("Label", "label_x")).toMatch(/^LA_/);
+    expect(encodeNodeId("PullRequest", "issue_y")).toMatch(/^PR_/);
+    for (const type of [
+      "User",
+      "Organization",
+      "Repository",
+      "Issue",
+      "PullRequest",
+      "IssueComment",
+      "Label",
+    ] as const) {
+      expect(decodeNodeId(encodeNodeId(type, "some_id-1"))).toEqual({
+        type,
+        id: "some_id-1",
+      });
     }
   });
 
-  it('rejects unknown prefixes, missing separators and empty ids', () => {
-    expect(decodeNodeId('ZZ_abc')).toBeNull();
-    expect(decodeNodeId('nounderscore')).toBeNull();
-    expect(decodeNodeId('I_')).toBeNull();
+  it("rejects unknown prefixes, missing separators and empty ids", () => {
+    expect(decodeNodeId("ZZ_abc")).toBeNull();
+    expect(decodeNodeId("nounderscore")).toBeNull();
+    expect(decodeNodeId("I_")).toBeNull();
   });
 
-  it('refuses an id of another type with GitHub wording', () => {
-    const label = encodeNodeId('Label', 'label_x');
-    expect(() => decodeNodeIdAs(label, 'Issue')).toThrow(CouldNotResolveError);
-    expect(() => decodeNodeIdAs(label, 'Issue')).toThrow(`Could not resolve to a node with the global id of '${label}'`);
-    expect(decodeNodeIdAs(label, 'Label')).toBe('label_x');
+  it("refuses an id of another type with GitHub wording", () => {
+    const label = encodeNodeId("Label", "label_x");
+    expect(() => decodeNodeIdAs(label, "Issue")).toThrow(CouldNotResolveError);
+    expect(() => decodeNodeIdAs(label, "Issue")).toThrow(
+      `Could not resolve to a node with the global id of '${label}'`,
+    );
+    expect(decodeNodeIdAs(label, "Label")).toBe("label_x");
   });
 });
 ```
@@ -1064,20 +1201,20 @@ describe('node ids', () => {
 `apps/api/src/lib/github/error-type.spec.ts`:
 
 ```ts
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from "vitest";
 
-import { graphqlErrorType } from './error-type.js';
+import { graphqlErrorType } from "./error-type.js";
 
-describe('graphqlErrorType', () => {
+describe("graphqlErrorType", () => {
   it.each([
-    [404, 'NOT_FOUND'],
-    [401, 'FORBIDDEN'],
-    [403, 'FORBIDDEN'],
-    [400, 'UNPROCESSABLE'],
-    [409, 'UNPROCESSABLE'],
-    [422, 'UNPROCESSABLE'],
-    [500, 'INTERNAL'],
-  ])('maps %i to %s', (status, type) => {
+    [404, "NOT_FOUND"],
+    [401, "FORBIDDEN"],
+    [403, "FORBIDDEN"],
+    [400, "UNPROCESSABLE"],
+    [409, "UNPROCESSABLE"],
+    [422, "UNPROCESSABLE"],
+    [500, "INTERNAL"],
+  ])("maps %i to %s", (status, type) => {
     expect(graphqlErrorType(status)).toBe(type);
   });
 });
@@ -1093,38 +1230,47 @@ Expected: FAIL, modules not found.
 `apps/api/src/lib/github/node-id.ts`:
 
 ```ts
-import { CouldNotResolveError } from './github.errors.js';
+import { CouldNotResolveError } from "./github.errors.js";
 
 const PREFIXES = {
-  User: 'U',
-  Organization: 'O',
-  Repository: 'R',
-  Issue: 'I',
-  PullRequest: 'PR',
-  IssueComment: 'IC',
-  Label: 'LA',
+  User: "U",
+  Organization: "O",
+  Repository: "R",
+  Issue: "I",
+  PullRequest: "PR",
+  IssueComment: "IC",
+  Label: "LA",
 } as const;
 
 export type NodeType = keyof typeof PREFIXES;
 
-const TYPES = new Map(Object.entries(PREFIXES).map(([type, prefix]) => [prefix, type as NodeType]));
+const TYPES = new Map(
+  Object.entries(PREFIXES).map(([type, prefix]) => [prefix, type as NodeType]),
+);
 
 /** GitHub-style global id: the type's GitHub prefix, then the Ghost id in base64url. Opaque to clients, which only hand it back. */
 export function encodeNodeId(type: NodeType, id: string) {
-  return `${PREFIXES[type]}_${Buffer.from(id).toString('base64url')}`;
+  return `${PREFIXES[type]}_${Buffer.from(id).toString("base64url")}`;
 }
 
-export function decodeNodeId(nodeId: string): { type: NodeType; id: string } | null {
-  const separator = nodeId.indexOf('_');
+export function decodeNodeId(
+  nodeId: string,
+): { type: NodeType; id: string } | null {
+  const separator = nodeId.indexOf("_");
   if (separator < 1) return null;
   const type = TYPES.get(nodeId.slice(0, separator));
-  const id = Buffer.from(nodeId.slice(separator + 1), 'base64url').toString('utf8');
+  const id = Buffer.from(nodeId.slice(separator + 1), "base64url").toString(
+    "utf8",
+  );
   return type && id ? { type, id } : null;
 }
 
 export function decodeNodeIdAs(nodeId: string, type: NodeType) {
   const decoded = decodeNodeId(nodeId);
-  if (decoded?.type !== type) throw new CouldNotResolveError(`Could not resolve to a node with the global id of '${nodeId}'`);
+  if (decoded?.type !== type)
+    throw new CouldNotResolveError(
+      `Could not resolve to a node with the global id of '${nodeId}'`,
+    );
   return decoded.id;
 }
 ```
@@ -1134,10 +1280,10 @@ export function decodeNodeIdAs(nodeId: string, type: NodeType) {
 ```ts
 /** GitHub's GraphQL error `type` for a DomainError's HTTP status. gh branches on NOT_FOUND and FORBIDDEN. */
 export function graphqlErrorType(status: number) {
-  if (status === 404) return 'NOT_FOUND';
-  if (status === 401 || status === 403) return 'FORBIDDEN';
-  if (status >= 400 && status < 500) return 'UNPROCESSABLE';
-  return 'INTERNAL';
+  if (status === 404) return "NOT_FOUND";
+  if (status === 401 || status === 403) return "FORBIDDEN";
+  if (status >= 400 && status < 500) return "UNPROCESSABLE";
+  return "INTERNAL";
 }
 ```
 
@@ -1178,6 +1324,7 @@ Replace the inline `U_` encoding from Task 4 Step 7 with `encodeNodeId('User', u
 Written now so it guards every type added after it.
 
 **Files:**
+
 - Create: `apps/api/src/github/graphql/schema-conformance.spec.ts`
 
 **Interfaces:** Consumes `apps/api/github.schema.gql` (generated by app start in any e2e run, and committed).
@@ -1185,9 +1332,9 @@ Written now so it guards every type added after it.
 - [x] **Step 1: Write the test**
 
 ```ts
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { schema as github } from '@octokit/graphql-schema';
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { schema as github } from "@octokit/graphql-schema";
 import {
   buildSchema,
   type GraphQLNamedType,
@@ -1199,10 +1346,15 @@ import {
   isNonNullType,
   isObjectType,
   isUnionType,
-} from 'graphql';
-import { describe, expect, it } from 'vitest';
+} from "graphql";
+import { describe, expect, it } from "vitest";
 
-const ours = buildSchema(readFileSync(path.join(import.meta.dirname, '../../../github.schema.gql'), 'utf8'));
+const ours = buildSchema(
+  readFileSync(
+    path.join(import.meta.dirname, "../../../github.schema.gql"),
+    "utf8",
+  ),
+);
 const theirs = buildSchema(github.idl);
 
 /** `[User!]!` -> `L!(N!(User))`: shape and name, so two types compare as strings. */
@@ -1214,63 +1366,128 @@ function shape(type: GraphQLType): string {
 
 /** Ours may be stricter than GitHub's output type (non-null where GitHub allows null) but never looser, and never a different name or list shape. */
 function outputConforms(ourType: GraphQLType, theirType: GraphQLType): boolean {
-  if (isNonNullType(theirType)) return isNonNullType(ourType) && outputConforms(ourType.ofType, theirType.ofType);
+  if (isNonNullType(theirType))
+    return (
+      isNonNullType(ourType) && outputConforms(ourType.ofType, theirType.ofType)
+    );
   if (isNonNullType(ourType)) return outputConforms(ourType.ofType, theirType);
-  if (isListType(theirType)) return isListType(ourType) && outputConforms(ourType.ofType, theirType.ofType);
-  return !isListType(ourType) && (ourType as GraphQLNamedType).name === (theirType as GraphQLNamedType).name;
+  if (isListType(theirType))
+    return (
+      isListType(ourType) && outputConforms(ourType.ofType, theirType.ofType)
+    );
+  return (
+    !isListType(ourType) &&
+    (ourType as GraphQLNamedType).name === (theirType as GraphQLNamedType).name
+  );
 }
 
-const ourTypes = Object.values(ours.getTypeMap()).filter((type) => !type.name.startsWith('__') && !['String', 'Int', 'Float', 'Boolean', 'ID'].includes(type.name));
+const ourTypes = Object.values(ours.getTypeMap()).filter(
+  (type) =>
+    !type.name.startsWith("__") &&
+    !["String", "Int", "Float", "Boolean", "ID"].includes(type.name),
+);
 
-describe('github.schema.gql conforms to GitHub', () => {
-  it.each(ourTypes.map((type) => [type.name, type] as const))('%s', (name, type) => {
-    const theirType = theirs.getType(name);
-    expect(theirType, `GitHub has no type ${name}`).toBeDefined();
-    expect(theirType!.constructor.name, `${name} is a different kind of type on GitHub`).toBe(type.constructor.name);
-    const problems: string[] = [];
+describe("github.schema.gql conforms to GitHub", () => {
+  it.each(ourTypes.map((type) => [type.name, type] as const))(
+    "%s",
+    (name, type) => {
+      const theirType = theirs.getType(name);
+      expect(theirType, `GitHub has no type ${name}`).toBeDefined();
+      expect(
+        theirType!.constructor.name,
+        `${name} is a different kind of type on GitHub`,
+      ).toBe(type.constructor.name);
+      const problems: string[] = [];
 
-    if ((isObjectType(type) || isInterfaceType(type)) && (isObjectType(theirType) || isInterfaceType(theirType))) {
-      const theirFields = theirType.getFields();
-      for (const field of Object.values(type.getFields())) {
-        const theirField = theirFields[field.name];
-        if (!theirField) {
-          problems.push(`${name}.${field.name} does not exist on GitHub`);
-          continue;
+      if (
+        (isObjectType(type) || isInterfaceType(type)) &&
+        (isObjectType(theirType) || isInterfaceType(theirType))
+      ) {
+        const theirFields = theirType.getFields();
+        for (const field of Object.values(type.getFields())) {
+          const theirField = theirFields[field.name];
+          if (!theirField) {
+            problems.push(`${name}.${field.name} does not exist on GitHub`);
+            continue;
+          }
+          if (!outputConforms(field.type, theirField.type))
+            problems.push(
+              `${name}.${field.name}: ours ${shape(field.type)}, GitHub ${shape(theirField.type)}`,
+            );
+          for (const arg of field.args) {
+            const theirArg = theirField.args.find(
+              (candidate) => candidate.name === arg.name,
+            );
+            if (!theirArg)
+              problems.push(
+                `${name}.${field.name}(${arg.name}) does not exist on GitHub`,
+              );
+            else if (
+              shape(arg.type) !== shape(theirArg.type) &&
+              !(
+                isNonNullType(theirArg.type) === false &&
+                shape(arg.type) === shape(theirArg.type).replace(/!$/, "")
+              )
+            )
+              problems.push(
+                `${name}.${field.name}(${arg.name}): ours ${shape(arg.type)}, GitHub ${shape(theirArg.type)}`,
+              );
+          }
         }
-        if (!outputConforms(field.type, theirField.type)) problems.push(`${name}.${field.name}: ours ${shape(field.type)}, GitHub ${shape(theirField.type)}`);
-        for (const arg of field.args) {
-          const theirArg = theirField.args.find((candidate) => candidate.name === arg.name);
-          if (!theirArg) problems.push(`${name}.${field.name}(${arg.name}) does not exist on GitHub`);
-          else if (shape(arg.type) !== shape(theirArg.type) && !(isNonNullType(theirArg.type) === false && shape(arg.type) === shape(theirArg.type).replace(/!$/, ''))) problems.push(`${name}.${field.name}(${arg.name}): ours ${shape(arg.type)}, GitHub ${shape(theirArg.type)}`);
+        const theirInterfaces = theirType.getInterfaces().map((i) => i.name);
+        for (const implemented of type.getInterfaces())
+          if (!theirInterfaces.includes(implemented.name))
+            problems.push(
+              `${name} implements ${implemented.name}, GitHub's does not`,
+            );
+      }
+
+      if (isEnumType(type) && isEnumType(theirType)) {
+        const theirValues = theirType.getValues().map((value) => value.name);
+        for (const value of type.getValues())
+          if (!theirValues.includes(value.name))
+            problems.push(`${name}.${value.name} is not a GitHub value`);
+      }
+
+      if (isUnionType(type) && isUnionType(theirType)) {
+        const theirMembers = theirType.getTypes().map((member) => member.name);
+        for (const member of type.getTypes())
+          if (!theirMembers.includes(member.name))
+            problems.push(`${name} includes ${member.name}, GitHub's does not`);
+      }
+
+      if (isInputObjectType(type) && isInputObjectType(theirType)) {
+        const theirFields = theirType.getFields();
+        for (const field of Object.values(type.getFields())) {
+          const theirField = theirFields[field.name];
+          if (!theirField)
+            problems.push(`${name}.${field.name} does not exist on GitHub`);
+          else if (
+            shape(field.type).replace(/!$/, "") !==
+            shape(theirField.type).replace(/!$/, "")
+          )
+            problems.push(
+              `${name}.${field.name}: ours ${shape(field.type)}, GitHub ${shape(theirField.type)}`,
+            );
+          else if (isNonNullType(field.type) && !isNonNullType(theirField.type))
+            problems.push(
+              `${name}.${field.name} is required here but optional on GitHub`,
+            );
         }
+        for (const theirField of Object.values(theirFields))
+          if (
+            isNonNullType(theirField.type) &&
+            theirField.defaultValue === undefined &&
+            !type.getFields()[theirField.name]
+          )
+            problems.push(
+              `${name}.${theirField.name} is required on GitHub, so gh sends it, but missing here`,
+            );
       }
-      const theirInterfaces = theirType.getInterfaces().map((i) => i.name);
-      for (const implemented of type.getInterfaces()) if (!theirInterfaces.includes(implemented.name)) problems.push(`${name} implements ${implemented.name}, GitHub's does not`);
-    }
 
-    if (isEnumType(type) && isEnumType(theirType)) {
-      const theirValues = theirType.getValues().map((value) => value.name);
-      for (const value of type.getValues()) if (!theirValues.includes(value.name)) problems.push(`${name}.${value.name} is not a GitHub value`);
-    }
-
-    if (isUnionType(type) && isUnionType(theirType)) {
-      const theirMembers = theirType.getTypes().map((member) => member.name);
-      for (const member of type.getTypes()) if (!theirMembers.includes(member.name)) problems.push(`${name} includes ${member.name}, GitHub's does not`);
-    }
-
-    if (isInputObjectType(type) && isInputObjectType(theirType)) {
-      const theirFields = theirType.getFields();
-      for (const field of Object.values(type.getFields())) {
-        const theirField = theirFields[field.name];
-        if (!theirField) problems.push(`${name}.${field.name} does not exist on GitHub`);
-        else if (shape(field.type).replace(/!$/, '') !== shape(theirField.type).replace(/!$/, '')) problems.push(`${name}.${field.name}: ours ${shape(field.type)}, GitHub ${shape(theirField.type)}`);
-        else if (isNonNullType(field.type) && !isNonNullType(theirField.type)) problems.push(`${name}.${field.name} is required here but optional on GitHub`);
-      }
-      for (const theirField of Object.values(theirFields)) if (isNonNullType(theirField.type) && theirField.defaultValue === undefined && !type.getFields()[theirField.name]) problems.push(`${name}.${theirField.name} is required on GitHub, so gh sends it, but missing here`);
-    }
-
-    expect(problems).toEqual([]);
-  });
+      expect(problems).toEqual([]);
+    },
+  );
 });
 ```
 
@@ -1297,6 +1514,7 @@ The suite is red until Task 7; that is expected on this branch.
 ### Task 7: Scalars, interfaces, User, Organization, `viewer`, `user`, `organization`, `repositoryOwner`, `node(s)`
 
 **Files:**
+
 - Create: `apps/api/src/github/graphql/scalars.ts`, `apps/api/src/github/graphql/enums.ts`, `apps/api/src/github/graphql/connection.ts`
 - Create: `apps/api/src/github/graphql/types/node.interface.ts`, `user.type.ts`, `organization.type.ts`
 - Create: `apps/api/src/lib/github/nodes.ts`, `apps/api/src/lib/github/nodes.spec.ts`
@@ -1305,6 +1523,7 @@ The suite is red until Task 7; that is expected on this branch.
 - Modify: `apps/api/test/github-graphql.e2e-spec.ts`, `apps/api/test/gh-cli.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces scalars `URI`, `HTML`, `GitObjectID` (`GraphQLScalarType`s); DateTime is Nest's `GraphQLISODateTime`.
 - Produces interfaces `Node { id }`, `Actor { avatarUrl login resourcePath url }`, `RepositoryOwner { avatarUrl id login resourcePath url }`, `UniformResourceLocatable { resourcePath url }`; every object node class carries a non-GraphQL `kind: string` used by `resolveType`.
 - Produces `PageInfo` and `Connection<T>(node: Type<T>, name: string)` returning an `@ObjectType(`${name}Connection`)` class with `nodes: [T]` (nullable items and list), `pageInfo: PageInfo!`, `totalCount: Int!`.
@@ -1316,33 +1535,52 @@ The suite is red until Task 7; that is expected on this branch.
 Add to `test/github-graphql.e2e-spec.ts`:
 
 ```ts
-  it('answers viewer with the token owner', async () => {
-    const response = await graphql('{ viewer { __typename id login name url resourcePath avatarUrl } }', {}, owner.key).expect(200);
-    expect(response.body.errors).toBeUndefined();
-    expect(response.body.data.viewer).toMatchObject({ __typename: 'User', login: username, resourcePath: `/${username}` });
-    expect(response.body.data.viewer.id).toMatch(/^U_/);
+it("answers viewer with the token owner", async () => {
+  const response = await graphql(
+    "{ viewer { __typename id login name url resourcePath avatarUrl } }",
+    {},
+    owner.key,
+  ).expect(200);
+  expect(response.body.errors).toBeUndefined();
+  expect(response.body.data.viewer).toMatchObject({
+    __typename: "User",
+    login: username,
+    resourcePath: `/${username}`,
   });
+  expect(response.body.data.viewer.id).toMatch(/^U_/);
+});
 
-  it('refuses viewer anonymously, as GitHub does', async () => {
-    const response = await graphql('{ viewer { login } }').expect(200);
-    expect(response.body.errors[0].type).toBe('FORBIDDEN');
-  });
+it("refuses viewer anonymously, as GitHub does", async () => {
+  const response = await graphql("{ viewer { login } }").expect(200);
+  expect(response.body.errors[0].type).toBe("FORBIDDEN");
+});
 
-  it('resolves user, repositoryOwner and node by id', async () => {
-    const response = await graphql(
-      'query($login: String!) { user(login: $login) { id login } repositoryOwner(login: $login) { __typename login } }',
-      { login: username },
-    ).expect(200);
-    expect(response.body.data.repositoryOwner).toEqual({ __typename: 'User', login: username });
-    const node = await graphql('query($id: ID!) { node(id: $id) { __typename ... on User { login } } }', { id: response.body.data.user.id }).expect(200);
-    expect(node.body.data.node).toEqual({ __typename: 'User', login: username });
+it("resolves user, repositoryOwner and node by id", async () => {
+  const response = await graphql(
+    "query($login: String!) { user(login: $login) { id login } repositoryOwner(login: $login) { __typename login } }",
+    { login: username },
+  ).expect(200);
+  expect(response.body.data.repositoryOwner).toEqual({
+    __typename: "User",
+    login: username,
   });
+  const node = await graphql(
+    "query($id: ID!) { node(id: $id) { __typename ... on User { login } } }",
+    { id: response.body.data.user.id },
+  ).expect(200);
+  expect(node.body.data.node).toEqual({ __typename: "User", login: username });
+});
 
-  it('answers a missing user as NOT_FOUND with GitHub wording', async () => {
-    const response = await graphql('{ user(login: "nobody-here-xyz") { login } }').expect(200);
-    expect(response.body.data.user).toBeNull();
-    expect(response.body.errors[0]).toMatchObject({ type: 'NOT_FOUND', message: "Could not resolve to a User with the login of 'nobody-here-xyz'." });
+it("answers a missing user as NOT_FOUND with GitHub wording", async () => {
+  const response = await graphql(
+    '{ user(login: "nobody-here-xyz") { login } }',
+  ).expect(200);
+  expect(response.body.data.user).toBeNull();
+  expect(response.body.errors[0]).toMatchObject({
+    type: "NOT_FOUND",
+    message: "Could not resolve to a User with the login of 'nobody-here-xyz'.",
   });
+});
 ```
 
 Run: `$E2E test/github-graphql.e2e-spec.ts` — Expected: FAIL.
@@ -1352,7 +1590,7 @@ Run: `$E2E test/github-graphql.e2e-spec.ts` — Expected: FAIL.
 `apps/api/src/github/graphql/scalars.ts`:
 
 ```ts
-import { GraphQLScalarType, Kind } from 'graphql';
+import { GraphQLScalarType, Kind } from "graphql";
 
 function stringScalar(name: string, description: string) {
   return new GraphQLScalarType({
@@ -1364,18 +1602,21 @@ function stringScalar(name: string, description: string) {
   });
 }
 
-export const URI = stringScalar('URI', 'An RFC 3986, RFC 3987, and RFC 6570 (level 4) compliant URI string.');
-export const HTML = stringScalar('HTML', 'A string containing HTML code.');
-export const GitObjectID = stringScalar('GitObjectID', 'A Git object ID.');
+export const URI = stringScalar(
+  "URI",
+  "An RFC 3986, RFC 3987, and RFC 6570 (level 4) compliant URI string.",
+);
+export const HTML = stringScalar("HTML", "A string containing HTML code.");
+export const GitObjectID = stringScalar("GitObjectID", "A Git object ID.");
 ```
 
 `apps/api/src/github/graphql/connection.ts`:
 
 ```ts
-import type { Type } from '@nestjs/common';
-import { Field, Int, ObjectType } from '@nestjs/graphql';
+import type { Type } from "@nestjs/common";
+import { Field, Int, ObjectType } from "@nestjs/graphql";
 
-@ObjectType('PageInfo')
+@ObjectType("PageInfo")
 export class PageInfo {
   @Field(() => String, { nullable: true })
   endCursor: string | null;
@@ -1390,13 +1631,17 @@ export class PageInfo {
   startCursor: string | null;
 }
 
-export type ConnectionOf<T> = { nodes: T[]; pageInfo: PageInfo; totalCount: number };
+export type ConnectionOf<T> = {
+  nodes: T[];
+  pageInfo: PageInfo;
+  totalCount: number;
+};
 
 /** GitHub's `<Name>Connection`. Edges are left out until a client asks for them; gh reads `nodes`. */
 export function Connection<T>(node: Type<T>, name: string) {
   @ObjectType(`${name}Connection`)
   class ConnectionType implements ConnectionOf<T> {
-    @Field(() => [node], { nullable: 'itemsAndList' })
+    @Field(() => [node], { nullable: "itemsAndList" })
     nodes: T[];
 
     @Field(() => PageInfo)
@@ -1409,8 +1654,13 @@ export function Connection<T>(node: Type<T>, name: string) {
 }
 
 /** One page of a list that is already fully in memory, such as an issue's labels. `first`/`last` slice it as GitHub does. */
-export function sliceConnection<T>(items: T[], { first, last }: { first?: number | null; last?: number | null }): ConnectionOf<T> {
-  const nodes = last ? items.slice(-last) : items.slice(0, first ?? items.length);
+export function sliceConnection<T>(
+  items: T[],
+  { first, last }: { first?: number | null; last?: number | null },
+): ConnectionOf<T> {
+  const nodes = last
+    ? items.slice(-last)
+    : items.slice(0, first ?? items.length);
   return {
     nodes,
     totalCount: items.length,
@@ -1427,21 +1677,21 @@ export function sliceConnection<T>(items: T[], { first, last }: { first?: number
 `apps/api/src/github/graphql/types/node.interface.ts`:
 
 ```ts
-import { Field, ID, InterfaceType } from '@nestjs/graphql';
+import { Field, ID, InterfaceType } from "@nestjs/graphql";
 
-import { URI } from '../scalars.js';
+import { URI } from "../scalars.js";
 
 /** Every node class sets `kind` to its GraphQL type name; it is how interfaces and unions resolve. */
 export type Kinded = { kind: string };
 const resolveType = (value: Kinded) => value.kind;
 
-@InterfaceType('Node', { resolveType })
+@InterfaceType("Node", { resolveType })
 export abstract class Node {
   @Field(() => ID)
   id: string;
 }
 
-@InterfaceType('UniformResourceLocatable', { resolveType })
+@InterfaceType("UniformResourceLocatable", { resolveType })
 export abstract class UniformResourceLocatable {
   @Field(() => URI)
   resourcePath: string;
@@ -1450,7 +1700,7 @@ export abstract class UniformResourceLocatable {
   url: string;
 }
 
-@InterfaceType('Actor', { resolveType })
+@InterfaceType("Actor", { resolveType })
 export abstract class Actor {
   @Field(() => URI)
   avatarUrl: string;
@@ -1465,7 +1715,7 @@ export abstract class Actor {
   url: string;
 }
 
-@InterfaceType('RepositoryOwner', { resolveType })
+@InterfaceType("RepositoryOwner", { resolveType })
 export abstract class RepositoryOwner {
   @Field(() => URI)
   avatarUrl: string;
@@ -1491,14 +1741,27 @@ GitHub's `avatarUrl` takes `size: Int`; it is optional, so leaving it out confor
 `apps/api/src/github/graphql/types/user.type.ts`:
 
 ```ts
-import { Field, GraphQLISODateTime, ID, Int, ObjectType } from '@nestjs/graphql';
+import {
+  Field,
+  GraphQLISODateTime,
+  ID,
+  Int,
+  ObjectType,
+} from "@nestjs/graphql";
 
-import { URI } from '../scalars.js';
-import { Actor, Node, RepositoryOwner, UniformResourceLocatable } from './node.interface.js';
+import { URI } from "../scalars.js";
+import {
+  Actor,
+  Node,
+  RepositoryOwner,
+  UniformResourceLocatable,
+} from "./node.interface.js";
 
-@ObjectType('User', { implements: () => [Node, Actor, RepositoryOwner, UniformResourceLocatable] })
+@ObjectType("User", {
+  implements: () => [Node, Actor, RepositoryOwner, UniformResourceLocatable],
+})
 export class UserNode {
-  kind = 'User';
+  kind = "User";
   /** Ghost id, for resolvers; not a GraphQL field. */
   ghostId: string;
 
@@ -1531,14 +1794,21 @@ export class UserNode {
 `apps/api/src/github/graphql/types/organization.type.ts`:
 
 ```ts
-import { Field, ID, Int, ObjectType } from '@nestjs/graphql';
+import { Field, ID, Int, ObjectType } from "@nestjs/graphql";
 
-import { URI } from '../scalars.js';
-import { Actor, Node, RepositoryOwner, UniformResourceLocatable } from './node.interface.js';
+import { URI } from "../scalars.js";
+import {
+  Actor,
+  Node,
+  RepositoryOwner,
+  UniformResourceLocatable,
+} from "./node.interface.js";
 
-@ObjectType('Organization', { implements: () => [Node, Actor, RepositoryOwner, UniformResourceLocatable] })
+@ObjectType("Organization", {
+  implements: () => [Node, Actor, RepositoryOwner, UniformResourceLocatable],
+})
 export class OrganizationNode {
-  kind = 'Organization';
+  kind = "Organization";
   ghostId: string;
 
   @Field(() => ID)
@@ -1569,25 +1839,61 @@ export class OrganizationNode {
 `apps/api/src/lib/github/nodes.spec.ts`:
 
 ```ts
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from "vitest";
 
-import { toOrganizationNode, toUserNode } from './nodes.js';
+import { toOrganizationNode, toUserNode } from "./nodes.js";
 
-const origins = { api: 'https://api.ghost.test', web: 'https://ghost.test', sshHost: 'ghost.test:1031' };
+const origins = {
+  api: "https://api.ghost.test",
+  web: "https://ghost.test",
+  sshHost: "ghost.test:1031",
+};
 
-describe('toUserNode', () => {
-  it('builds GitHub user fields from a Ghost user row', () => {
-    const created = new Date('2026-01-01T00:00:00Z');
-    const node = toUserNode({ id: 'u1', username: 'ada', name: 'Ada', image: null, createdAt: created } as never, origins);
-    expect(node).toMatchObject({ kind: 'User', ghostId: 'u1', login: 'ada', name: 'Ada', avatarUrl: '', resourcePath: '/ada', url: 'https://ghost.test/ada', databaseId: null, createdAt: created });
+describe("toUserNode", () => {
+  it("builds GitHub user fields from a Ghost user row", () => {
+    const created = new Date("2026-01-01T00:00:00Z");
+    const node = toUserNode(
+      {
+        id: "u1",
+        username: "ada",
+        name: "Ada",
+        image: null,
+        createdAt: created,
+      } as never,
+      origins,
+    );
+    expect(node).toMatchObject({
+      kind: "User",
+      ghostId: "u1",
+      login: "ada",
+      name: "Ada",
+      avatarUrl: "",
+      resourcePath: "/ada",
+      url: "https://ghost.test/ada",
+      databaseId: null,
+      createdAt: created,
+    });
     expect(node.id).toMatch(/^U_/);
   });
 });
 
-describe('toOrganizationNode', () => {
-  it('uses the slug as the login', () => {
-    const node = toOrganizationNode({ id: 'o1', slug: 'acme', name: 'Acme', logo: 'https://x/logo.png' } as never, origins);
-    expect(node).toMatchObject({ kind: 'Organization', login: 'acme', avatarUrl: 'https://x/logo.png', url: 'https://ghost.test/acme' });
+describe("toOrganizationNode", () => {
+  it("uses the slug as the login", () => {
+    const node = toOrganizationNode(
+      {
+        id: "o1",
+        slug: "acme",
+        name: "Acme",
+        logo: "https://x/logo.png",
+      } as never,
+      origins,
+    );
+    expect(node).toMatchObject({
+      kind: "Organization",
+      login: "acme",
+      avatarUrl: "https://x/logo.png",
+      url: "https://ghost.test/acme",
+    });
     expect(node.id).toMatch(/^O_/);
   });
 });
@@ -1596,25 +1902,25 @@ describe('toOrganizationNode', () => {
 `apps/api/src/lib/github/nodes.ts` (later tasks append mappers to this file):
 
 ```ts
-import type { schema } from '@ghost/db';
+import type { schema } from "@ghost/db";
 
-import { OrganizationNode } from '../../github/graphql/types/organization.type.js';
-import { UserNode } from '../../github/graphql/types/user.type.js';
-import { encodeNodeId } from './node-id.js';
-import type { GithubOrigins } from './origins.js';
+import { OrganizationNode } from "../../github/graphql/types/organization.type.js";
+import { UserNode } from "../../github/graphql/types/user.type.js";
+import { encodeNodeId } from "./node-id.js";
+import type { GithubOrigins } from "./origins.js";
 
 export type UserRow = typeof schema.user.$inferSelect;
 export type OrganizationRow = typeof schema.organization.$inferSelect;
 
 // Mapper: loaders hand back whole rows shared by several GraphQL types, so the GitHub shape cannot be selected in the query.
 export function toUserNode(row: UserRow, { web }: GithubOrigins) {
-  const login = row.username ?? '';
+  const login = row.username ?? "";
   return Object.assign(new UserNode(), {
     ghostId: row.id,
-    id: encodeNodeId('User', row.id),
+    id: encodeNodeId("User", row.id),
     login,
     name: row.name,
-    avatarUrl: row.image ?? '',
+    avatarUrl: row.image ?? "",
     resourcePath: `/${login}`,
     url: `${web}/${login}`,
     databaseId: null,
@@ -1623,13 +1929,16 @@ export function toUserNode(row: UserRow, { web }: GithubOrigins) {
 }
 
 // Mapper: same reason as toUserNode.
-export function toOrganizationNode(row: OrganizationRow, { web }: GithubOrigins) {
+export function toOrganizationNode(
+  row: OrganizationRow,
+  { web }: GithubOrigins,
+) {
   return Object.assign(new OrganizationNode(), {
     ghostId: row.id,
-    id: encodeNodeId('Organization', row.id),
+    id: encodeNodeId("Organization", row.id),
     login: row.slug,
     name: row.name,
-    avatarUrl: row.logo ?? '',
+    avatarUrl: row.logo ?? "",
     resourcePath: `/${row.slug}`,
     url: `${web}/${row.slug}`,
     databaseId: null,
@@ -1646,26 +1955,43 @@ Run: `bunx vitest run src/lib/github/nodes.spec.ts` — Expected: PASS.
 Replace `apps/api/src/lib/github/loaders.ts`:
 
 ```ts
-import { type Database, schema } from '@ghost/db';
-import DataLoader from 'dataloader';
-import { inArray } from 'drizzle-orm';
+import { type Database, schema } from "@ghost/db";
+import DataLoader from "dataloader";
+import { inArray } from "drizzle-orm";
 
-import type { GithubRequest } from '../../github/auth/github-request.js';
-import type { UserRow } from './nodes.js';
+import type { GithubRequest } from "../../github/auth/github-request.js";
+import type { UserRow } from "./nodes.js";
 
 function byKey<Row>(rows: Row[], key: (row: Row) => string | null) {
-  return new Map(rows.flatMap((row) => { const k = key(row); return k ? [[k, row] as const] : []; }));
+  return new Map(
+    rows.flatMap((row) => {
+      const k = key(row);
+      return k ? [[k, row] as const] : [];
+    }),
+  );
 }
 
 /** Per-request batch loaders; one set per GraphQL request so nothing is cached across viewers. */
 export function createLoaders(db: Database) {
   return {
     usersById: new DataLoader<string, UserRow | null>(async (ids) => {
-      const found = byKey(await db.select().from(schema.user).where(inArray(schema.user.id, [...ids])), (row) => row.id);
+      const found = byKey(
+        await db
+          .select()
+          .from(schema.user)
+          .where(inArray(schema.user.id, [...ids])),
+        (row) => row.id,
+      );
       return ids.map((id) => found.get(id) ?? null);
     }),
     usersByLogin: new DataLoader<string, UserRow | null>(async (logins) => {
-      const found = byKey(await db.select().from(schema.user).where(inArray(schema.user.username, [...logins])), (row) => row.username);
+      const found = byKey(
+        await db
+          .select()
+          .from(schema.user)
+          .where(inArray(schema.user.username, [...logins])),
+        (row) => row.username,
+      );
       return logins.map((login) => found.get(login) ?? null);
     }),
   };
@@ -1787,12 +2113,14 @@ git commit -m "api: GitHub User, Organization, viewer, owner and node queries"
 ### Task 8: Repository: `repository(owner, name)`, Repository fields, REST repo and readme
 
 **Files:**
+
 - Create: `apps/api/src/github/graphql/types/repository.type.ts`, `apps/api/src/lib/github/permission.ts`, `apps/api/src/lib/github/permission.spec.ts`
 - Create: `apps/api/src/github/graphql/resolvers/repository.resolver.ts`, `apps/api/src/github/rest/repos.controller.ts`
 - Modify: `apps/api/src/github/graphql/enums.ts`, `apps/api/src/lib/github/nodes.ts`, `node.interface.ts` (`RepositoryOwner.repository`), `viewer.resolver.ts` (`lookup` for `Repository`), `github.module.ts`
 - Modify: tests
 
 **Interfaces:**
+
 - Produces `RepositoryNode` with non-GraphQL `ghostId`, `ownerLogin`, `slug`, `ownerGhostId`, `organizationGhostId: string | null`, `parentGhostId: string | null`, `viewerRole: Role | null`.
 - Produces `toRepositoryNode(row: AuthorizedRepository, ownerLogin: string, origins): RepositoryNode`.
 - Produces `repositoryPermissionOf(role: Role | null): 'ADMIN' | 'MAINTAIN' | 'WRITE' | 'TRIAGE' | 'READ' | null`.
@@ -1803,20 +2131,20 @@ git commit -m "api: GitHub User, Organization, viewer, owner and node queries"
 `apps/api/src/lib/github/permission.spec.ts`:
 
 ```ts
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from "vitest";
 
-import { repositoryPermissionOf } from './permission.js';
+import { repositoryPermissionOf } from "./permission.js";
 
-describe('repositoryPermissionOf', () => {
+describe("repositoryPermissionOf", () => {
   it.each([
-    ['owner', 'ADMIN'],
-    ['admin', 'ADMIN'],
-    ['maintain', 'MAINTAIN'],
-    ['write', 'WRITE'],
-    ['triage', 'TRIAGE'],
-    ['read', 'READ'],
+    ["owner", "ADMIN"],
+    ["admin", "ADMIN"],
+    ["maintain", "MAINTAIN"],
+    ["write", "WRITE"],
+    ["triage", "TRIAGE"],
+    ["read", "READ"],
     [null, null],
-  ] as const)('%s -> %s', (role, permission) => {
+  ] as const)("%s -> %s", (role, permission) => {
     expect(repositoryPermissionOf(role)).toBe(permission);
   });
 });
@@ -1825,41 +2153,53 @@ describe('repositoryPermissionOf', () => {
 Add to `test/github-graphql.e2e-spec.ts` (needs a repository; create it in `beforeAll` through Ghost's own API):
 
 ```ts
-  // in beforeAll, after signUp:
-  //   const api = request(app.getHttpServer());
-  //   await api.post('/api/repositories').set('cookie', owner.cookie).send({ name: 'public-repo', visibility: 'public' }).expect(201);
-  //   await api.post('/api/repositories').set('cookie', owner.cookie).send({ name: 'secret-repo', visibility: 'private' }).expect(201);
-  //   stranger = await signUp(app, `${username}x`);
+// in beforeAll, after signUp:
+//   const api = request(app.getHttpServer());
+//   await api.post('/api/repositories').set('cookie', owner.cookie).send({ name: 'public-repo', visibility: 'public' }).expect(201);
+//   await api.post('/api/repositories').set('cookie', owner.cookie).send({ name: 'secret-repo', visibility: 'private' }).expect(201);
+//   stranger = await signUp(app, `${username}x`);
 
-  const REPO_QUERY = 'query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id databaseId name nameWithOwner owner { login } sshUrl url hasIssuesEnabled hasWikiEnabled description isPrivate visibility viewerPermission defaultBranchRef { name } parent { name } mergeCommitAllowed rebaseMergeAllowed squashMergeAllowed } }';
+const REPO_QUERY =
+  "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id databaseId name nameWithOwner owner { login } sshUrl url hasIssuesEnabled hasWikiEnabled description isPrivate visibility viewerPermission defaultBranchRef { name } parent { name } mergeCommitAllowed rebaseMergeAllowed squashMergeAllowed } }";
 
-  it('answers the repository fields gh reads before every command', async () => {
-    const response = await graphql(REPO_QUERY, { owner: username, name: 'public-repo' }, owner.key).expect(200);
-    expect(response.body.errors).toBeUndefined();
-    expect(response.body.data.repository).toMatchObject({
-      databaseId: null,
-      name: 'public-repo',
-      nameWithOwner: `${username}/public-repo`,
-      owner: { login: username },
-      hasIssuesEnabled: true,
-      hasWikiEnabled: false,
-      isPrivate: false,
-      visibility: 'PUBLIC',
-      viewerPermission: 'ADMIN',
-      parent: null,
-      mergeCommitAllowed: true,
-    });
-    expect(response.body.data.repository.id).toMatch(/^R_/);
+it("answers the repository fields gh reads before every command", async () => {
+  const response = await graphql(
+    REPO_QUERY,
+    { owner: username, name: "public-repo" },
+    owner.key,
+  ).expect(200);
+  expect(response.body.errors).toBeUndefined();
+  expect(response.body.data.repository).toMatchObject({
+    databaseId: null,
+    name: "public-repo",
+    nameWithOwner: `${username}/public-repo`,
+    owner: { login: username },
+    hasIssuesEnabled: true,
+    hasWikiEnabled: false,
+    isPrivate: false,
+    visibility: "PUBLIC",
+    viewerPermission: "ADMIN",
+    parent: null,
+    mergeCommitAllowed: true,
   });
+  expect(response.body.data.repository.id).toMatch(/^R_/);
+});
 
-  it.each([
-    ['anonymous', () => undefined],
-    ['a stranger', () => stranger.key],
-  ])('answers a private repository as NOT_FOUND for %s', async (_, token) => {
-    const response = await graphql(REPO_QUERY, { owner: username, name: 'secret-repo' }, token()).expect(200);
-    expect(response.body.data.repository).toBeNull();
-    expect(response.body.errors[0]).toMatchObject({ type: 'NOT_FOUND', message: `Could not resolve to a Repository with the name '${username}/secret-repo'.` });
+it.each([
+  ["anonymous", () => undefined],
+  ["a stranger", () => stranger.key],
+])("answers a private repository as NOT_FOUND for %s", async (_, token) => {
+  const response = await graphql(
+    REPO_QUERY,
+    { owner: username, name: "secret-repo" },
+    token(),
+  ).expect(200);
+  expect(response.body.data.repository).toBeNull();
+  expect(response.body.errors[0]).toMatchObject({
+    type: "NOT_FOUND",
+    message: `Could not resolve to a Repository with the name '${username}/secret-repo'.`,
   });
+});
 ```
 
 Declare `let stranger: { cookie: string; key: string; userId: string };` beside `owner`.
@@ -1867,16 +2207,29 @@ Declare `let stranger: { cookie: string; key: string; userId: string };` beside 
 Add to `test/github-rest.e2e-spec.ts` (create `public-repo` the same way in `beforeAll`):
 
 ```ts
-  it('answers GET /repos/:owner/:repo in REST shape and 404 for a private one anonymously', async () => {
-    const response = await v3(`/repos/${username}/public-repo`, owner.key).expect(200);
-    expect(response.body).toMatchObject({ name: 'public-repo', full_name: `${username}/public-repo`, private: false, visibility: 'public', owner: { login: username } });
-    expect(response.body.clone_url).toMatch(new RegExp(`/${username}/public-repo\\.git$`));
-    await v3(`/repos/${username}/secret-repo`).expect(404, { message: 'Not Found', documentation_url: 'https://docs.github.com/rest' });
+it("answers GET /repos/:owner/:repo in REST shape and 404 for a private one anonymously", async () => {
+  const response = await v3(`/repos/${username}/public-repo`, owner.key).expect(
+    200,
+  );
+  expect(response.body).toMatchObject({
+    name: "public-repo",
+    full_name: `${username}/public-repo`,
+    private: false,
+    visibility: "public",
+    owner: { login: username },
   });
+  expect(response.body.clone_url).toMatch(
+    new RegExp(`/${username}/public-repo\\.git$`),
+  );
+  await v3(`/repos/${username}/secret-repo`).expect(404, {
+    message: "Not Found",
+    documentation_url: "https://docs.github.com/rest",
+  });
+});
 
-  it('answers the readme as base64 content, and 404 when there is none', async () => {
-    await v3(`/repos/${username}/public-repo/readme`, owner.key).expect(404);
-  });
+it("answers the readme as base64 content, and 404 when there is none", async () => {
+  await v3(`/repos/${username}/public-repo/readme`, owner.key).expect(404);
+});
 ```
 
 (A readme with content is covered by the `gh repo view` case in Step 8, which pushes one.)
@@ -1888,13 +2241,22 @@ Run both; Expected: FAIL.
 `apps/api/src/github/graphql/enums.ts` (later tasks append):
 
 ```ts
-import { registerEnumType } from '@nestjs/graphql';
+import { registerEnumType } from "@nestjs/graphql";
 
-export enum RepositoryVisibility { PRIVATE = 'PRIVATE', PUBLIC = 'PUBLIC' }
-registerEnumType(RepositoryVisibility, { name: 'RepositoryVisibility' });
+export enum RepositoryVisibility {
+  PRIVATE = "PRIVATE",
+  PUBLIC = "PUBLIC",
+}
+registerEnumType(RepositoryVisibility, { name: "RepositoryVisibility" });
 
-export enum RepositoryPermission { ADMIN = 'ADMIN', MAINTAIN = 'MAINTAIN', WRITE = 'WRITE', TRIAGE = 'TRIAGE', READ = 'READ' }
-registerEnumType(RepositoryPermission, { name: 'RepositoryPermission' });
+export enum RepositoryPermission {
+  ADMIN = "ADMIN",
+  MAINTAIN = "MAINTAIN",
+  WRITE = "WRITE",
+  TRIAGE = "TRIAGE",
+  READ = "READ",
+}
+registerEnumType(RepositoryPermission, { name: "RepositoryPermission" });
 ```
 
 - [x] **Step 3: Permission mapping**
@@ -1902,13 +2264,13 @@ registerEnumType(RepositoryPermission, { name: 'RepositoryPermission' });
 `apps/api/src/lib/github/permission.ts`:
 
 ```ts
-import type { Role } from '@ghost/permissions';
+import type { Role } from "@ghost/permissions";
 
 /** GitHub has no `owner` permission; a repository's owner holds ADMIN there. */
 export function repositoryPermissionOf(role: Role | null) {
   if (!role) return null;
-  if (role === 'owner' || role === 'admin') return 'ADMIN';
-  return role.toUpperCase() as 'MAINTAIN' | 'WRITE' | 'TRIAGE' | 'READ';
+  if (role === "owner" || role === "admin") return "ADMIN";
+  return role.toUpperCase() as "MAINTAIN" | "WRITE" | "TRIAGE" | "READ";
 }
 ```
 
@@ -1919,17 +2281,27 @@ Run: `bunx vitest run src/lib/github/permission.spec.ts` — Expected: PASS.
 `apps/api/src/github/graphql/types/repository.type.ts`:
 
 ```ts
-import type { Role } from '@ghost/permissions';
-import { Field, GraphQLISODateTime, ID, Int, ObjectType } from '@nestjs/graphql';
+import type { Role } from "@ghost/permissions";
+import {
+  Field,
+  GraphQLISODateTime,
+  ID,
+  Int,
+  ObjectType,
+} from "@nestjs/graphql";
 
-import { Connection } from '../connection.js';
-import { RepositoryPermission, RepositoryVisibility } from '../enums.js';
-import { URI } from '../scalars.js';
-import { Node, RepositoryOwner, UniformResourceLocatable } from './node.interface.js';
+import { Connection } from "../connection.js";
+import { RepositoryPermission, RepositoryVisibility } from "../enums.js";
+import { URI } from "../scalars.js";
+import {
+  Node,
+  RepositoryOwner,
+  UniformResourceLocatable,
+} from "./node.interface.js";
 
-@ObjectType('Ref', { implements: () => [Node] })
+@ObjectType("Ref", { implements: () => [Node] })
 export class RefNode {
-  kind = 'Ref';
+  kind = "Ref";
 
   @Field(() => ID)
   id: string;
@@ -1941,9 +2313,11 @@ export class RefNode {
   prefix: string;
 }
 
-@ObjectType('Repository', { implements: () => [Node, UniformResourceLocatable] })
+@ObjectType("Repository", {
+  implements: () => [Node, UniformResourceLocatable],
+})
 export class RepositoryNode {
-  kind = 'Repository';
+  kind = "Repository";
   ghostId: string;
   ownerGhostId: string;
   organizationGhostId: string | null;
@@ -2023,7 +2397,7 @@ export class RepositoryNode {
   viewerPermission: RepositoryPermission | null;
 }
 
-export const RepositoryConnection = Connection(RepositoryNode, 'Repository');
+export const RepositoryConnection = Connection(RepositoryNode, "Repository");
 ```
 
 `owner`, `parent`, `defaultBranchRef`, `labels`, `assignableUsers`, `issues`, `issue`, `issueOrPullRequest` are field resolvers (this task and Tasks 9–10). If the conformance test says `sshUrl` must be `GitSSHRemote`, change the type to a `GitSSHRemote` scalar defined in `scalars.ts` like `URI`; GitHub declares `sshUrl: GitSSHRemote!`.
@@ -2033,13 +2407,20 @@ export const RepositoryConnection = Connection(RepositoryNode, 'Repository');
 Append to `apps/api/src/lib/github/nodes.ts`:
 
 ```ts
-import type { AuthorizedRepository } from '../repositories/access/repository-access.js';
-import { RepositoryNode } from '../../github/graphql/types/repository.type.js';
-import { RepositoryPermission, RepositoryVisibility } from '../../github/graphql/enums.js';
-import { repositoryPermissionOf } from './permission.js';
+import type { AuthorizedRepository } from "../repositories/access/repository-access.js";
+import { RepositoryNode } from "../../github/graphql/types/repository.type.js";
+import {
+  RepositoryPermission,
+  RepositoryVisibility,
+} from "../../github/graphql/enums.js";
+import { repositoryPermissionOf } from "./permission.js";
 
 // Mapper: the access service returns the row the permission check already loaded; re-querying it in GitHub's shape would read it twice.
-export function toRepositoryNode(row: AuthorizedRepository, ownerLogin: string, { web, sshHost }: GithubOrigins) {
+export function toRepositoryNode(
+  row: AuthorizedRepository,
+  ownerLogin: string,
+  { web, sshHost }: GithubOrigins,
+) {
   const permission = repositoryPermissionOf(row.viewerRole);
   return Object.assign(new RepositoryNode(), {
     ghostId: row.id,
@@ -2050,16 +2431,19 @@ export function toRepositoryNode(row: AuthorizedRepository, ownerLogin: string, 
     slug: row.slug,
     defaultBranch: row.defaultBranch,
     viewerRole: row.viewerRole,
-    id: encodeNodeId('Repository', row.id),
+    id: encodeNodeId("Repository", row.id),
     databaseId: null,
     name: row.slug,
     nameWithOwner: `${ownerLogin}/${row.slug}`,
     description: row.description,
-    isPrivate: row.visibility === 'private',
+    isPrivate: row.visibility === "private",
     isFork: row.parentRepositoryId !== null,
     isArchived: false,
     isEmpty: false,
-    visibility: row.visibility === 'private' ? RepositoryVisibility.PRIVATE : RepositoryVisibility.PUBLIC,
+    visibility:
+      row.visibility === "private"
+        ? RepositoryVisibility.PRIVATE
+        : RepositoryVisibility.PUBLIC,
     hasIssuesEnabled: true,
     hasWikiEnabled: false,
     hasProjectsEnabled: false,
@@ -2067,7 +2451,7 @@ export function toRepositoryNode(row: AuthorizedRepository, ownerLogin: string, 
     mergeCommitAllowed: true,
     rebaseMergeAllowed: true,
     squashMergeAllowed: true,
-    sshUrl: sshHost ? `ssh://git@${sshHost}/${ownerLogin}/${row.slug}.git` : '',
+    sshUrl: sshHost ? `ssh://git@${sshHost}/${ownerLogin}/${row.slug}.git` : "",
     url: `${web}/${ownerLogin}/${row.slug}`,
     resourcePath: `/${ownerLogin}/${row.slug}`,
     createdAt: row.createdAt,
@@ -2083,22 +2467,45 @@ export function toRepositoryNode(row: AuthorizedRepository, ownerLogin: string, 
 `apps/api/src/lib/github/authorize.ts`:
 
 ```ts
-import { ownerNameOf, type RepositoryOperation } from '../repositories/access/repository-access.js';
-import { AuthenticationRequiredError } from '../repositories/access/repository-access.errors.js';
-import { RepositoryNotFoundError } from '../repositories/repositories.errors.js';
-import type { RepositoryAccessService } from '../../services/git/repository-access/repository-access.service.js';
-import { CouldNotResolveError } from './github.errors.js';
+import {
+  ownerNameOf,
+  type RepositoryOperation,
+} from "../repositories/access/repository-access.js";
+import { AuthenticationRequiredError } from "../repositories/access/repository-access.errors.js";
+import { RepositoryNotFoundError } from "../repositories/repositories.errors.js";
+import type { RepositoryAccessService } from "../../services/git/repository-access/repository-access.service.js";
+import { CouldNotResolveError } from "./github.errors.js";
 
 /** The access check, with "can't see it" in GitHub's words: anonymous and stranger reads of a private repository both read as missing. */
 export async function authorizeOrNotFound(
   access: RepositoryAccessService,
-  { owner, name, requesterId, operation }: { owner: string; name: string; requesterId?: string; operation?: RepositoryOperation },
+  {
+    owner,
+    name,
+    requesterId,
+    operation,
+  }: {
+    owner: string;
+    name: string;
+    requesterId?: string;
+    operation?: RepositoryOperation;
+  },
 ) {
   try {
-    return await access.authorize({ username: owner, repo: name, requesterId, operation });
+    return await access.authorize({
+      username: owner,
+      repo: name,
+      requesterId,
+      operation,
+    });
   } catch (error) {
-    if (error instanceof RepositoryNotFoundError || error instanceof AuthenticationRequiredError) {
-      throw new CouldNotResolveError(`Could not resolve to a Repository with the name '${owner}/${name}'.`);
+    if (
+      error instanceof RepositoryNotFoundError ||
+      error instanceof AuthenticationRequiredError
+    ) {
+      throw new CouldNotResolveError(
+        `Could not resolve to a Repository with the name '${owner}/${name}'.`,
+      );
     }
     throw error;
   }
@@ -2299,32 +2706,45 @@ Register in `GithubModule`: `imports: [RepositoriesModule, …]` (it exports `Re
 Add to `test/gh-cli.e2e-spec.ts` (`beforeAll` creates `public-repo` through Ghost's API, then pushes a README with git over HTTPS using the key):
 
 ```ts
-  // in beforeAll, after configDir:
-  //   await request(app.getHttpServer()).post('/api/repositories').set('cookie', owner.cookie).send({ name: 'tools', visibility: 'public' }).expect(201);
-  //   const work = mkdtempSync(path.join(tmpdir(), 'gh-e2e-work-'));
-  //   const git = (...args: string[]) => promisify(execFile)('git', args, { cwd: work, env: { ...process.env, GIT_SSL_CAINFO: tlsFiles().certPath } });
-  //   await git('init', '-q', '-b', 'main');
-  //   writeFileSync(path.join(work, 'README.md'), '# Tools\n\nHello from Ghost.\n');
-  //   await git('add', '.');
-  //   await git('-c', 'user.name=E2E', '-c', 'user.email=e2e@example.com', 'commit', '-qm', 'readme');
-  //   await git('push', '-q', `https://${username}:${owner.key}@${GH_E2E_HOST}/${username}/tools.git`, 'main');
+// in beforeAll, after configDir:
+//   await request(app.getHttpServer()).post('/api/repositories').set('cookie', owner.cookie).send({ name: 'tools', visibility: 'public' }).expect(201);
+//   const work = mkdtempSync(path.join(tmpdir(), 'gh-e2e-work-'));
+//   const git = (...args: string[]) => promisify(execFile)('git', args, { cwd: work, env: { ...process.env, GIT_SSL_CAINFO: tlsFiles().certPath } });
+//   await git('init', '-q', '-b', 'main');
+//   writeFileSync(path.join(work, 'README.md'), '# Tools\n\nHello from Ghost.\n');
+//   await git('add', '.');
+//   await git('-c', 'user.name=E2E', '-c', 'user.email=e2e@example.com', 'commit', '-qm', 'readme');
+//   await git('push', '-q', `https://${username}:${owner.key}@${GH_E2E_HOST}/${username}/tools.git`, 'main');
 
-  it('views a repository with its README', async () => {
-    const out = await ok(['repo', 'view', `${GH_E2E_HOST}/${username}/tools`]);
-    expect(out).toContain(`${username}/tools`);
-    expect(out).toContain('Hello from Ghost.');
-  });
+it("views a repository with its README", async () => {
+  const out = await ok(["repo", "view", `${GH_E2E_HOST}/${username}/tools`]);
+  expect(out).toContain(`${username}/tools`);
+  expect(out).toContain("Hello from Ghost.");
+});
 
-  it('views a repository as JSON', async () => {
-    const out = await ok(['repo', 'view', `${GH_E2E_HOST}/${username}/tools`, '--json', 'name,owner,visibility,defaultBranchRef']);
-    expect(JSON.parse(out)).toMatchObject({ name: 'tools', owner: { login: username }, visibility: 'PUBLIC', defaultBranchRef: { name: 'main' } });
+it("views a repository as JSON", async () => {
+  const out = await ok([
+    "repo",
+    "view",
+    `${GH_E2E_HOST}/${username}/tools`,
+    "--json",
+    "name,owner,visibility,defaultBranchRef",
+  ]);
+  expect(JSON.parse(out)).toMatchObject({
+    name: "tools",
+    owner: { login: username },
+    visibility: "PUBLIC",
+    defaultBranchRef: { name: "main" },
   });
+});
 
-  it('clones a repository', async () => {
-    const target = path.join(configDir, 'clone');
-    await ok(['repo', 'clone', `${GH_E2E_HOST}/${username}/tools`, target]);
-    expect(readFileSync(path.join(target, 'README.md'), 'utf8')).toContain('Hello from Ghost.');
-  });
+it("clones a repository", async () => {
+  const target = path.join(configDir, "clone");
+  await ok(["repo", "clone", `${GH_E2E_HOST}/${username}/tools`, target]);
+  expect(readFileSync(path.join(target, "README.md"), "utf8")).toContain(
+    "Hello from Ghost.",
+  );
+});
 ```
 
 `gh repo clone` uses git's credential helper; with `GH_ENTERPRISE_TOKEN` set and `gh auth setup-git` not run, the clone of a public repository needs no credentials. Imports to add: `execFile` from `node:child_process`, `readFileSync`, `writeFileSync` from `node:fs`, `promisify` from `node:util`, `request` from `supertest`.
@@ -2348,11 +2768,13 @@ git commit -m "api: GitHub Repository type and REST repository and readme routes
 ### Task 9: Labels and assignable users on Repository
 
 **Files:**
+
 - Create: `apps/api/src/github/graphql/types/label.type.ts`
 - Modify: `apps/api/src/lib/github/nodes.ts` (`toLabelNode`), `repository.resolver.ts` (`labels`, `label`, `assignableUsers`), `viewer.resolver.ts` (`Label` in `lookup`)
 - Modify: `apps/api/test/github-graphql.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces `LabelNode` (`id name color description isDefault url resourcePath createdAt updatedAt`) with non-GraphQL `ghostId`, `repositoryGhostId`; `LabelConnection`.
 - Produces `toLabelNode(label: LabelDTO, repository: { ghostId: string; nameWithOwner: string; url: string }): LabelNode` (`LabelDTO` from `resources/issues/dto/label.dto.ts`).
 - Produces `UserConnection` (`Connection(UserNode, 'User')`).
@@ -2360,21 +2782,31 @@ git commit -m "api: GitHub Repository type and REST repository and readme routes
 - [x] **Step 1: Failing e2e case**
 
 ```ts
-  it('lists labels and assignable users, which gh issue create resolves names against', async () => {
-    const api = request(app.getHttpServer());
-    await api.post(`/api/repositories/${username}/public-repo/labels`).set('cookie', owner.cookie).send({ name: 'bug', color: 'd73a4a' }).expect(201);
-    const response = await graphql(
-      'query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { labels(first: 100) { totalCount nodes { id name color description } } label(name: "bug") { name } assignableUsers(first: 100) { totalCount nodes { id login name } } } }',
-      { owner: username, name: 'public-repo' },
-      owner.key,
-    ).expect(200);
-    expect(response.body.errors).toBeUndefined();
-    const repository = response.body.data.repository;
-    expect(repository.labels.nodes).toContainEqual(expect.objectContaining({ name: 'bug', color: 'd73a4a' }));
-    expect(repository.labels.nodes[0].id).toMatch(/^LA_/);
-    expect(repository.label).toEqual({ name: 'bug' });
-    expect(repository.assignableUsers.nodes.map((user: { login: string }) => user.login)).toContain(username);
-  });
+it("lists labels and assignable users, which gh issue create resolves names against", async () => {
+  const api = request(app.getHttpServer());
+  await api
+    .post(`/api/repositories/${username}/public-repo/labels`)
+    .set("cookie", owner.cookie)
+    .send({ name: "bug", color: "d73a4a" })
+    .expect(201);
+  const response = await graphql(
+    'query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { labels(first: 100) { totalCount nodes { id name color description } } label(name: "bug") { name } assignableUsers(first: 100) { totalCount nodes { id login name } } } }',
+    { owner: username, name: "public-repo" },
+    owner.key,
+  ).expect(200);
+  expect(response.body.errors).toBeUndefined();
+  const repository = response.body.data.repository;
+  expect(repository.labels.nodes).toContainEqual(
+    expect.objectContaining({ name: "bug", color: "d73a4a" }),
+  );
+  expect(repository.labels.nodes[0].id).toMatch(/^LA_/);
+  expect(repository.label).toEqual({ name: "bug" });
+  expect(
+    repository.assignableUsers.nodes.map(
+      (user: { login: string }) => user.login,
+    ),
+  ).toContain(username);
+});
 ```
 
 Check the label-create route and body in `resources/issues/labels.controller.ts` first and adjust the path if it differs. Run; Expected: FAIL.
@@ -2384,15 +2816,15 @@ Check the label-create route and body in `resources/issues/labels.controller.ts`
 `apps/api/src/github/graphql/types/label.type.ts`:
 
 ```ts
-import { Field, GraphQLISODateTime, ID, ObjectType } from '@nestjs/graphql';
+import { Field, GraphQLISODateTime, ID, ObjectType } from "@nestjs/graphql";
 
-import { Connection } from '../connection.js';
-import { URI } from '../scalars.js';
-import { Node } from './node.interface.js';
+import { Connection } from "../connection.js";
+import { URI } from "../scalars.js";
+import { Node } from "./node.interface.js";
 
-@ObjectType('Label', { implements: () => [Node] })
+@ObjectType("Label", { implements: () => [Node] })
 export class LabelNode {
-  kind = 'Label';
+  kind = "Label";
   ghostId: string;
 
   @Field(() => ID)
@@ -2423,21 +2855,24 @@ export class LabelNode {
   updatedAt: string | null;
 }
 
-export const LabelConnection = Connection(LabelNode, 'Label');
+export const LabelConnection = Connection(LabelNode, "Label");
 ```
 
 Append to `nodes.ts`:
 
 ```ts
-import type { LabelDTO } from '../../resources/issues/dto/label.dto.js';
-import { LabelNode } from '../../github/graphql/types/label.type.js';
+import type { LabelDTO } from "../../resources/issues/dto/label.dto.js";
+import { LabelNode } from "../../github/graphql/types/label.type.js";
 
 // Mapper: labels arrive inside IssuesService's issue DTOs, already selected for Ghost's API; selecting them again in GitHub's shape would double the query.
-export function toLabelNode(label: LabelDTO, repository: { url: string; resourcePath: string }) {
+export function toLabelNode(
+  label: LabelDTO,
+  repository: { url: string; resourcePath: string },
+) {
   const path = `/labels/${encodeURIComponent(label.name)}`;
   return Object.assign(new LabelNode(), {
     ghostId: label.id,
-    id: encodeNodeId('Label', label.id),
+    id: encodeNodeId("Label", label.id),
     name: label.name,
     color: label.color,
     description: label.description,
@@ -2510,12 +2945,14 @@ git commit -m "api: GitHub labels and assignable users on Repository"
 ### Task 10: Issues: `Issue`, `IssueComment`, `issues`, `issue`, `issueOrPullRequest`, placeholders
 
 **Files:**
+
 - Create: `apps/api/src/github/graphql/types/issue.type.ts`, `issue-comment.type.ts`, `pull-request.type.ts`, `placeholders.type.ts`
 - Create: `apps/api/src/github/graphql/resolvers/issue.resolver.ts`, `issue-comment.resolver.ts`
 - Modify: `enums.ts`, `nodes.ts`, `repository.resolver.ts`, `viewer.resolver.ts`, `github.module.ts`
 - Modify: tests
 
 **Interfaces:**
+
 - Produces `IssueNode` with non-GraphQL `ghostId`, `ownerLogin`, `repoSlug`, `repositoryGhostId`, `authorLogin`, `assigneeLogins: string[]`, `labelDtos: LabelDTO[]`, `repositoryUrl`, `repositoryResourcePath`.
 - Produces `toIssueNode(issue: IssueDTO, repository: RepositoryNode): IssueNode`, `toPullRequestNode(issue: IssueDTO, repository: RepositoryNode): PullRequestNode`, `toIssueCommentNode(comment: CommentRow, issue: IssueNode): IssueCommentNode`.
 - Produces `IssueResolver.fromRepository(repository: RepositoryNode, number: number, requesterId?: string): Promise<IssueNode | PullRequestNode>` used by Task 12.
@@ -2524,58 +2961,116 @@ git commit -m "api: GitHub labels and assignable users on Repository"
 - [x] **Step 1: Failing e2e cases**
 
 ```ts
-  it('lists, filters and pages issues as gh issue list asks', async () => {
-    const api = request(app.getHttpServer());
-    for (const title of ['First', 'Second', 'Third']) {
-      await api.post(`/api/repositories/${username}/public-repo/issues`).set('cookie', owner.cookie).send({ title, labels: title === 'Second' ? ['bug'] : [] }).expect(201);
-    }
-    const LIST = 'query($owner: String!, $repo: String!, $limit: Int, $endCursor: String, $states: [IssueState!] = OPEN, $assignee: String, $author: String) { repository(owner: $owner, name: $repo) { hasIssuesEnabled issues(first: $limit, after: $endCursor, orderBy: {field: CREATED_AT, direction: DESC}, states: $states, filterBy: {assignee: $assignee, createdBy: $author}) { totalCount nodes { number title url state updatedAt labels(first: 100) { nodes { id name description color } totalCount } } pageInfo { hasNextPage endCursor } } } }';
-    const first = await graphql(LIST, { owner: username, repo: 'public-repo', limit: 2 }, owner.key).expect(200);
-    expect(first.body.errors).toBeUndefined();
-    const issues = first.body.data.repository.issues;
-    expect(issues.totalCount).toBe(3);
-    expect(issues.nodes.map((issue: { title: string }) => issue.title)).toEqual(['Third', 'Second']);
-    expect(issues.nodes[1].labels.nodes[0].name).toBe('bug');
-    expect(issues.nodes[0].state).toBe('OPEN');
-    expect(issues.pageInfo.hasNextPage).toBe(true);
-    const second = await graphql(LIST, { owner: username, repo: 'public-repo', limit: 2, endCursor: issues.pageInfo.endCursor }, owner.key).expect(200);
-    expect(second.body.data.repository.issues.nodes.map((issue: { title: string }) => issue.title)).toEqual(['First']);
-  });
+it("lists, filters and pages issues as gh issue list asks", async () => {
+  const api = request(app.getHttpServer());
+  for (const title of ["First", "Second", "Third"]) {
+    await api
+      .post(`/api/repositories/${username}/public-repo/issues`)
+      .set("cookie", owner.cookie)
+      .send({ title, labels: title === "Second" ? ["bug"] : [] })
+      .expect(201);
+  }
+  const LIST =
+    "query($owner: String!, $repo: String!, $limit: Int, $endCursor: String, $states: [IssueState!] = OPEN, $assignee: String, $author: String) { repository(owner: $owner, name: $repo) { hasIssuesEnabled issues(first: $limit, after: $endCursor, orderBy: {field: CREATED_AT, direction: DESC}, states: $states, filterBy: {assignee: $assignee, createdBy: $author}) { totalCount nodes { number title url state updatedAt labels(first: 100) { nodes { id name description color } totalCount } } pageInfo { hasNextPage endCursor } } } }";
+  const first = await graphql(
+    LIST,
+    { owner: username, repo: "public-repo", limit: 2 },
+    owner.key,
+  ).expect(200);
+  expect(first.body.errors).toBeUndefined();
+  const issues = first.body.data.repository.issues;
+  expect(issues.totalCount).toBe(3);
+  expect(issues.nodes.map((issue: { title: string }) => issue.title)).toEqual([
+    "Third",
+    "Second",
+  ]);
+  expect(issues.nodes[1].labels.nodes[0].name).toBe("bug");
+  expect(issues.nodes[0].state).toBe("OPEN");
+  expect(issues.pageInfo.hasNextPage).toBe(true);
+  const second = await graphql(
+    LIST,
+    {
+      owner: username,
+      repo: "public-repo",
+      limit: 2,
+      endCursor: issues.pageInfo.endCursor,
+    },
+    owner.key,
+  ).expect(200);
+  expect(
+    second.body.data.repository.issues.nodes.map(
+      (issue: { title: string }) => issue.title,
+    ),
+  ).toEqual(["First"]);
+});
 
-  it('answers every field gh issue view asks for, with empty values for what Ghost lacks', async () => {
-    const api = request(app.getHttpServer());
-    const created = await api.post(`/api/repositories/${username}/public-repo/issues`).set('cookie', owner.cookie).send({ title: 'Viewed', body: 'Body text' }).expect(201);
-    await api.post(`/api/repositories/${username}/public-repo/issues/${created.body.number}/comments`).set('cookie', owner.cookie).send({ body: 'A comment' }).expect(201);
-    const VIEW = `query($owner: String!, $repo: String!, $number: Int!) { repository(owner: $owner, name: $repo) { hasIssuesEnabled issue: issueOrPullRequest(number: $number) { __typename ...on Issue { id number url state stateReason createdAt title body author { login ...on User { id name } } milestone { number title description dueOn } assignees(first: 100) { nodes { id login name databaseId } totalCount } labels(first: 100) { nodes { id name description color } totalCount } reactionGroups { content users { totalCount } } comments(last: 1) { nodes { author { login ...on User { id name } } authorAssociation body createdAt includesCreatedEdit isMinimized minimizedReason reactionGroups { content users { totalCount } } } totalCount } issueType { id name description color } parent { id number title url state repository { nameWithOwner } } subIssues(first: 100) { nodes { id number } totalCount } subIssuesSummary { total completed percentCompleted } } } } }`;
-    const response = await graphql(VIEW, { owner: username, repo: 'public-repo', number: created.body.number }, owner.key).expect(200);
-    expect(response.body.errors).toBeUndefined();
-    expect(response.body.data.repository.issue).toMatchObject({
-      __typename: 'Issue',
-      title: 'Viewed',
-      body: 'Body text',
-      state: 'OPEN',
-      stateReason: null,
-      author: { login: username },
-      milestone: null,
-      reactionGroups: [],
-      issueType: null,
-      parent: null,
-      subIssues: { nodes: [], totalCount: 0 },
-      subIssuesSummary: { total: 0, completed: 0, percentCompleted: 0 },
-      comments: { totalCount: 1, nodes: [{ body: 'A comment', authorAssociation: 'OWNER', isMinimized: false }] },
-    });
+it("answers every field gh issue view asks for, with empty values for what Ghost lacks", async () => {
+  const api = request(app.getHttpServer());
+  const created = await api
+    .post(`/api/repositories/${username}/public-repo/issues`)
+    .set("cookie", owner.cookie)
+    .send({ title: "Viewed", body: "Body text" })
+    .expect(201);
+  await api
+    .post(
+      `/api/repositories/${username}/public-repo/issues/${created.body.number}/comments`,
+    )
+    .set("cookie", owner.cookie)
+    .send({ body: "A comment" })
+    .expect(201);
+  const VIEW = `query($owner: String!, $repo: String!, $number: Int!) { repository(owner: $owner, name: $repo) { hasIssuesEnabled issue: issueOrPullRequest(number: $number) { __typename ...on Issue { id number url state stateReason createdAt title body author { login ...on User { id name } } milestone { number title description dueOn } assignees(first: 100) { nodes { id login name databaseId } totalCount } labels(first: 100) { nodes { id name description color } totalCount } reactionGroups { content users { totalCount } } comments(last: 1) { nodes { author { login ...on User { id name } } authorAssociation body createdAt includesCreatedEdit isMinimized minimizedReason reactionGroups { content users { totalCount } } } totalCount } issueType { id name description color } parent { id number title url state repository { nameWithOwner } } subIssues(first: 100) { nodes { id number } totalCount } subIssuesSummary { total completed percentCompleted } } } } }`;
+  const response = await graphql(
+    VIEW,
+    { owner: username, repo: "public-repo", number: created.body.number },
+    owner.key,
+  ).expect(200);
+  expect(response.body.errors).toBeUndefined();
+  expect(response.body.data.repository.issue).toMatchObject({
+    __typename: "Issue",
+    title: "Viewed",
+    body: "Body text",
+    state: "OPEN",
+    stateReason: null,
+    author: { login: username },
+    milestone: null,
+    reactionGroups: [],
+    issueType: null,
+    parent: null,
+    subIssues: { nodes: [], totalCount: 0 },
+    subIssuesSummary: { total: 0, completed: 0, percentCompleted: 0 },
+    comments: {
+      totalCount: 1,
+      nodes: [
+        { body: "A comment", authorAssociation: "OWNER", isMinimized: false },
+      ],
+    },
   });
+});
 
-  it('answers a pull request number in issueOrPullRequest as a PullRequest', async () => {
-    // Ghost numbers pull requests and issues together; create a pull request through Ghost's API in beforeAll for this case, or insert an issue row with isPullRequest true through the database the harness exposes.
-    const response = await graphql('query($owner: String!, $repo: String!, $number: Int!) { repository(owner: $owner, name: $repo) { issueOrPullRequest(number: $number) { __typename ...on PullRequest { number title } } } }', { owner: username, repo: 'public-repo', number: pullRequestNumber }, owner.key).expect(200);
-    expect(response.body.data.repository.issueOrPullRequest).toMatchObject({ __typename: 'PullRequest', number: pullRequestNumber });
+it("answers a pull request number in issueOrPullRequest as a PullRequest", async () => {
+  // Ghost numbers pull requests and issues together; create a pull request through Ghost's API in beforeAll for this case, or insert an issue row with isPullRequest true through the database the harness exposes.
+  const response = await graphql(
+    "query($owner: String!, $repo: String!, $number: Int!) { repository(owner: $owner, name: $repo) { issueOrPullRequest(number: $number) { __typename ...on PullRequest { number title } } } }",
+    { owner: username, repo: "public-repo", number: pullRequestNumber },
+    owner.key,
+  ).expect(200);
+  expect(response.body.data.repository.issueOrPullRequest).toMatchObject({
+    __typename: "PullRequest",
+    number: pullRequestNumber,
   });
+});
 
-  it('answers a missing issue number as NOT_FOUND', async () => {
-    const response = await graphql('query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { issue(number: 9999) { title } } }', { owner: username, repo: 'public-repo' }, owner.key).expect(200);
-    expect(response.body.errors[0]).toMatchObject({ type: 'NOT_FOUND', message: `Could not resolve to an Issue with the number of 9999.` });
+it("answers a missing issue number as NOT_FOUND", async () => {
+  const response = await graphql(
+    "query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { issue(number: 9999) { title } } }",
+    { owner: username, repo: "public-repo" },
+    owner.key,
+  ).expect(200);
+  expect(response.body.errors[0]).toMatchObject({
+    type: "NOT_FOUND",
+    message: `Could not resolve to an Issue with the number of 9999.`,
   });
+});
 ```
 
 For `pullRequestNumber`, follow how `test/pull-request-reviews.e2e-spec.ts` opens a pull request (push a branch, `POST /api/repositories/:u/:r/pulls`) and copy its setup into this file's `beforeAll`. Run; Expected: FAIL.
@@ -2585,29 +3080,77 @@ For `pullRequestNumber`, follow how `test/pull-request-reviews.e2e-spec.ts` open
 Append to `enums.ts`:
 
 ```ts
-export enum IssueState { OPEN = 'OPEN', CLOSED = 'CLOSED' }
-registerEnumType(IssueState, { name: 'IssueState' });
+export enum IssueState {
+  OPEN = "OPEN",
+  CLOSED = "CLOSED",
+}
+registerEnumType(IssueState, { name: "IssueState" });
 
-export enum IssueStateReason { COMPLETED = 'COMPLETED', NOT_PLANNED = 'NOT_PLANNED', REOPENED = 'REOPENED', DUPLICATE = 'DUPLICATE' }
-registerEnumType(IssueStateReason, { name: 'IssueStateReason' });
+export enum IssueStateReason {
+  COMPLETED = "COMPLETED",
+  NOT_PLANNED = "NOT_PLANNED",
+  REOPENED = "REOPENED",
+  DUPLICATE = "DUPLICATE",
+}
+registerEnumType(IssueStateReason, { name: "IssueStateReason" });
 
-export enum PullRequestState { OPEN = 'OPEN', CLOSED = 'CLOSED', MERGED = 'MERGED' }
-registerEnumType(PullRequestState, { name: 'PullRequestState' });
+export enum PullRequestState {
+  OPEN = "OPEN",
+  CLOSED = "CLOSED",
+  MERGED = "MERGED",
+}
+registerEnumType(PullRequestState, { name: "PullRequestState" });
 
-export enum IssueOrderField { CREATED_AT = 'CREATED_AT', UPDATED_AT = 'UPDATED_AT', COMMENTS = 'COMMENTS' }
-registerEnumType(IssueOrderField, { name: 'IssueOrderField' });
+export enum IssueOrderField {
+  CREATED_AT = "CREATED_AT",
+  UPDATED_AT = "UPDATED_AT",
+  COMMENTS = "COMMENTS",
+}
+registerEnumType(IssueOrderField, { name: "IssueOrderField" });
 
-export enum OrderDirection { ASC = 'ASC', DESC = 'DESC' }
-registerEnumType(OrderDirection, { name: 'OrderDirection' });
+export enum OrderDirection {
+  ASC = "ASC",
+  DESC = "DESC",
+}
+registerEnumType(OrderDirection, { name: "OrderDirection" });
 
-export enum CommentAuthorAssociation { OWNER = 'OWNER', MEMBER = 'MEMBER', COLLABORATOR = 'COLLABORATOR', CONTRIBUTOR = 'CONTRIBUTOR', FIRST_TIMER = 'FIRST_TIMER', FIRST_TIME_CONTRIBUTOR = 'FIRST_TIME_CONTRIBUTOR', MANNEQUIN = 'MANNEQUIN', NONE = 'NONE' }
-registerEnumType(CommentAuthorAssociation, { name: 'CommentAuthorAssociation' });
+export enum CommentAuthorAssociation {
+  OWNER = "OWNER",
+  MEMBER = "MEMBER",
+  COLLABORATOR = "COLLABORATOR",
+  CONTRIBUTOR = "CONTRIBUTOR",
+  FIRST_TIMER = "FIRST_TIMER",
+  FIRST_TIME_CONTRIBUTOR = "FIRST_TIME_CONTRIBUTOR",
+  MANNEQUIN = "MANNEQUIN",
+  NONE = "NONE",
+}
+registerEnumType(CommentAuthorAssociation, {
+  name: "CommentAuthorAssociation",
+});
 
-export enum ReactionContent { THUMBS_UP = 'THUMBS_UP', THUMBS_DOWN = 'THUMBS_DOWN', LAUGH = 'LAUGH', HOORAY = 'HOORAY', CONFUSED = 'CONFUSED', HEART = 'HEART', ROCKET = 'ROCKET', EYES = 'EYES' }
-registerEnumType(ReactionContent, { name: 'ReactionContent' });
+export enum ReactionContent {
+  THUMBS_UP = "THUMBS_UP",
+  THUMBS_DOWN = "THUMBS_DOWN",
+  LAUGH = "LAUGH",
+  HOORAY = "HOORAY",
+  CONFUSED = "CONFUSED",
+  HEART = "HEART",
+  ROCKET = "ROCKET",
+  EYES = "EYES",
+}
+registerEnumType(ReactionContent, { name: "ReactionContent" });
 
-export enum ReportedContentClassifiers { SPAM = 'SPAM', ABUSE = 'ABUSE', OFF_TOPIC = 'OFF_TOPIC', OUTDATED = 'OUTDATED', DUPLICATE = 'DUPLICATE', RESOLVED = 'RESOLVED' }
-registerEnumType(ReportedContentClassifiers, { name: 'ReportedContentClassifiers' });
+export enum ReportedContentClassifiers {
+  SPAM = "SPAM",
+  ABUSE = "ABUSE",
+  OFF_TOPIC = "OFF_TOPIC",
+  OUTDATED = "OUTDATED",
+  DUPLICATE = "DUPLICATE",
+  RESOLVED = "RESOLVED",
+}
+registerEnumType(ReportedContentClassifiers, {
+  name: "ReportedContentClassifiers",
+});
 ```
 
 - [x] **Step 3: Placeholder types for what Ghost lacks**
@@ -2615,14 +3158,21 @@ registerEnumType(ReportedContentClassifiers, { name: 'ReportedContentClassifiers
 `apps/api/src/github/graphql/types/placeholders.type.ts`:
 
 ```ts
-import { Field, Float, GraphQLISODateTime, ID, Int, ObjectType } from '@nestjs/graphql';
+import {
+  Field,
+  Float,
+  GraphQLISODateTime,
+  ID,
+  Int,
+  ObjectType,
+} from "@nestjs/graphql";
 
-import { Connection } from '../connection.js';
-import { ReactionContent } from '../enums.js';
+import { Connection } from "../connection.js";
+import { ReactionContent } from "../enums.js";
 
 /** Ghost has no milestones, reactions, issue types or sub-issues. These types exist so gh's fixed queries validate; resolvers answer them empty. */
 
-@ObjectType('Milestone')
+@ObjectType("Milestone")
 export class MilestoneNode {
   @Field(() => ID)
   id: string;
@@ -2640,13 +3190,13 @@ export class MilestoneNode {
   dueOn: Date | null;
 }
 
-@ObjectType('ReactorConnection')
+@ObjectType("ReactorConnection")
 export class ReactorConnection {
   @Field(() => Int)
   totalCount: number;
 }
 
-@ObjectType('ReactionGroup')
+@ObjectType("ReactionGroup")
 export class ReactionGroup {
   @Field(() => ReactionContent)
   content: ReactionContent;
@@ -2655,7 +3205,7 @@ export class ReactionGroup {
   users: ReactorConnection;
 }
 
-@ObjectType('IssueType')
+@ObjectType("IssueType")
 export class IssueTypeNode {
   @Field(() => ID)
   id: string;
@@ -2670,7 +3220,7 @@ export class IssueTypeNode {
   color: string;
 }
 
-@ObjectType('SubIssuesSummary')
+@ObjectType("SubIssuesSummary")
 export class SubIssuesSummary {
   @Field(() => Int)
   total: number;
@@ -2690,18 +3240,25 @@ If the conformance test reports a different type for `ReactionGroup.users` (GitH
 `apps/api/src/github/graphql/types/issue.type.ts`:
 
 ```ts
-import { createUnionType, Field, GraphQLISODateTime, ID, Int, ObjectType } from '@nestjs/graphql';
+import {
+  createUnionType,
+  Field,
+  GraphQLISODateTime,
+  ID,
+  Int,
+  ObjectType,
+} from "@nestjs/graphql";
 
-import type { LabelDTO } from '../../../resources/issues/dto/label.dto.js';
-import { Connection } from '../connection.js';
-import { IssueState, IssueStateReason } from '../enums.js';
-import { HTML, URI } from '../scalars.js';
-import { Node, UniformResourceLocatable } from './node.interface.js';
-import { PullRequestNode } from './pull-request.type.js';
+import type { LabelDTO } from "../../../resources/issues/dto/label.dto.js";
+import { Connection } from "../connection.js";
+import { IssueState, IssueStateReason } from "../enums.js";
+import { HTML, URI } from "../scalars.js";
+import { Node, UniformResourceLocatable } from "./node.interface.js";
+import { PullRequestNode } from "./pull-request.type.js";
 
-@ObjectType('Issue', { implements: () => [Node, UniformResourceLocatable] })
+@ObjectType("Issue", { implements: () => [Node, UniformResourceLocatable] })
 export class IssueNode {
-  kind = 'Issue';
+  kind = "Issue";
   ghostId: string;
   ownerLogin: string;
   repoSlug: string;
@@ -2770,10 +3327,10 @@ export class IssueNode {
   resourcePath: string;
 }
 
-export const IssueConnection = Connection(IssueNode, 'Issue');
+export const IssueConnection = Connection(IssueNode, "Issue");
 
 export const IssueOrPullRequest = createUnionType({
-  name: 'IssueOrPullRequest',
+  name: "IssueOrPullRequest",
   types: () => [IssueNode, PullRequestNode] as const,
   resolveType: (value: { kind: string }) => value.kind,
 });
@@ -2784,16 +3341,18 @@ export const IssueOrPullRequest = createUnionType({
 `apps/api/src/github/graphql/types/pull-request.type.ts`:
 
 ```ts
-import { Field, ID, Int, ObjectType } from '@nestjs/graphql';
+import { Field, ID, Int, ObjectType } from "@nestjs/graphql";
 
-import { PullRequestState } from '../enums.js';
-import { URI } from '../scalars.js';
-import { Node, UniformResourceLocatable } from './node.interface.js';
+import { PullRequestState } from "../enums.js";
+import { URI } from "../scalars.js";
+import { Node, UniformResourceLocatable } from "./node.interface.js";
 
 /** Identity only, so issueOrPullRequest can answer a pull request's number; the full type arrives with milestone 3. */
-@ObjectType('PullRequest', { implements: () => [Node, UniformResourceLocatable] })
+@ObjectType("PullRequest", {
+  implements: () => [Node, UniformResourceLocatable],
+})
 export class PullRequestNode {
-  kind = 'PullRequest';
+  kind = "PullRequest";
 
   @Field(() => ID)
   id: string;
@@ -2818,16 +3377,18 @@ export class PullRequestNode {
 `apps/api/src/github/graphql/types/issue-comment.type.ts`:
 
 ```ts
-import { Field, GraphQLISODateTime, ID, ObjectType } from '@nestjs/graphql';
+import { Field, GraphQLISODateTime, ID, ObjectType } from "@nestjs/graphql";
 
-import { Connection } from '../connection.js';
-import { CommentAuthorAssociation } from '../enums.js';
-import { URI } from '../scalars.js';
-import { Node, UniformResourceLocatable } from './node.interface.js';
+import { Connection } from "../connection.js";
+import { CommentAuthorAssociation } from "../enums.js";
+import { URI } from "../scalars.js";
+import { Node, UniformResourceLocatable } from "./node.interface.js";
 
-@ObjectType('IssueComment', { implements: () => [Node, UniformResourceLocatable] })
+@ObjectType("IssueComment", {
+  implements: () => [Node, UniformResourceLocatable],
+})
 export class IssueCommentNode {
-  kind = 'IssueComment';
+  kind = "IssueComment";
   ghostId: string;
   authorLogin: string;
 
@@ -2865,7 +3426,10 @@ export class IssueCommentNode {
   resourcePath: string;
 }
 
-export const IssueCommentConnection = Connection(IssueCommentNode, 'IssueComment');
+export const IssueCommentConnection = Connection(
+  IssueCommentNode,
+  "IssueComment",
+);
 ```
 
 - [x] **Step 5: Mappers with a unit test**
@@ -2873,21 +3437,58 @@ export const IssueCommentConnection = Connection(IssueCommentNode, 'IssueComment
 Append to `nodes.spec.ts`:
 
 ```ts
-import { IssueState } from '../../github/graphql/enums.js';
-import { toIssueNode } from './nodes.js';
+import { IssueState } from "../../github/graphql/enums.js";
+import { toIssueNode } from "./nodes.js";
 
-describe('toIssueNode', () => {
-  const repository = { ghostId: 'repo_1', ownerLogin: 'ada', slug: 'tools', url: 'https://ghost.test/ada/tools', resourcePath: '/ada/tools' } as never;
-  const dto = { id: 'issue_1', number: 7, title: 'T', body: null, state: 'closed', isPullRequest: false, authorUsername: 'ada', closedByUsername: 'ada', labels: [], assignees: ['bob'], commentCount: 0, closedAt: '2026-01-02T00:00:00.000Z', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z', viewerCanEdit: true };
+describe("toIssueNode", () => {
+  const repository = {
+    ghostId: "repo_1",
+    ownerLogin: "ada",
+    slug: "tools",
+    url: "https://ghost.test/ada/tools",
+    resourcePath: "/ada/tools",
+  } as never;
+  const dto = {
+    id: "issue_1",
+    number: 7,
+    title: "T",
+    body: null,
+    state: "closed",
+    isPullRequest: false,
+    authorUsername: "ada",
+    closedByUsername: "ada",
+    labels: [],
+    assignees: ["bob"],
+    commentCount: 0,
+    closedAt: "2026-01-02T00:00:00.000Z",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-02T00:00:00.000Z",
+    viewerCanEdit: true,
+  };
 
-  it('maps Ghost issue state, empty body and URLs onto GitHub fields', () => {
+  it("maps Ghost issue state, empty body and URLs onto GitHub fields", () => {
     const node = toIssueNode(dto as never, repository);
-    expect(node).toMatchObject({ number: 7, body: '', state: IssueState.CLOSED, closed: true, stateReason: 'COMPLETED', url: 'https://ghost.test/ada/tools/issues/7', resourcePath: '/ada/tools/issues/7', assigneeLogins: ['bob'], viewerCanUpdate: true });
+    expect(node).toMatchObject({
+      number: 7,
+      body: "",
+      state: IssueState.CLOSED,
+      closed: true,
+      stateReason: "COMPLETED",
+      url: "https://ghost.test/ada/tools/issues/7",
+      resourcePath: "/ada/tools/issues/7",
+      assigneeLogins: ["bob"],
+      viewerCanUpdate: true,
+    });
     expect(node.id).toMatch(/^I_/);
   });
 
-  it('leaves stateReason null on an open issue', () => {
-    expect(toIssueNode({ ...dto, state: 'open', closedAt: null } as never, repository).stateReason).toBeNull();
+  it("leaves stateReason null on an open issue", () => {
+    expect(
+      toIssueNode(
+        { ...dto, state: "open", closedAt: null } as never,
+        repository,
+      ).stateReason,
+    ).toBeNull();
   });
 });
 ```
@@ -2895,19 +3496,27 @@ describe('toIssueNode', () => {
 Append to `nodes.ts`:
 
 ```ts
-import type { IssueDTO } from '../../resources/issues/dto/issue.dto.js';
-import { IssueState, IssueStateReason, PullRequestState, CommentAuthorAssociation } from '../../github/graphql/enums.js';
-import { IssueNode } from '../../github/graphql/types/issue.type.js';
-import { PullRequestNode } from '../../github/graphql/types/pull-request.type.js';
-import { IssueCommentNode } from '../../github/graphql/types/issue-comment.type.js';
-import type { RepositoryNode } from '../../github/graphql/types/repository.type.js';
+import type { IssueDTO } from "../../resources/issues/dto/issue.dto.js";
+import {
+  IssueState,
+  IssueStateReason,
+  PullRequestState,
+  CommentAuthorAssociation,
+} from "../../github/graphql/enums.js";
+import { IssueNode } from "../../github/graphql/types/issue.type.js";
+import { PullRequestNode } from "../../github/graphql/types/pull-request.type.js";
+import { IssueCommentNode } from "../../github/graphql/types/issue-comment.type.js";
+import type { RepositoryNode } from "../../github/graphql/types/repository.type.js";
 
-type RepositoryRefs = Pick<RepositoryNode, 'ghostId' | 'ownerLogin' | 'slug' | 'url' | 'resourcePath'>;
+type RepositoryRefs = Pick<
+  RepositoryNode,
+  "ghostId" | "ownerLogin" | "slug" | "url" | "resourcePath"
+>;
 
 // Mapper: IssuesService.getIssues/getIssue already expand authors, labels and assignees for Ghost's API; the GitHub shape renames and re-cases those fields.
 export function toIssueNode(issue: IssueDTO, repository: RepositoryRefs) {
   const path = `${repository.resourcePath}/issues/${issue.number}`;
-  const closed = issue.state === 'closed';
+  const closed = issue.state === "closed";
   return Object.assign(new IssueNode(), {
     ghostId: issue.id,
     ownerLogin: repository.ownerLogin,
@@ -2918,13 +3527,13 @@ export function toIssueNode(issue: IssueDTO, repository: RepositoryRefs) {
     labelDtos: issue.labels,
     repositoryUrl: repository.url,
     repositoryResourcePath: repository.resourcePath,
-    id: encodeNodeId('Issue', issue.id),
+    id: encodeNodeId("Issue", issue.id),
     databaseId: null,
     number: issue.number,
     title: issue.title,
-    body: issue.body ?? '',
-    bodyHTML: '',
-    bodyText: issue.body ?? '',
+    body: issue.body ?? "",
+    bodyHTML: "",
+    bodyText: issue.body ?? "",
     state: closed ? IssueState.CLOSED : IssueState.OPEN,
     // ponytail: Ghost records no close reason; every close reads as COMPLETED until it does.
     stateReason: closed ? IssueStateReason.COMPLETED : null,
@@ -2944,24 +3553,37 @@ export function toIssueNode(issue: IssueDTO, repository: RepositoryRefs) {
 // Mapper: same source as toIssueNode; a number that belongs to a pull request answers as one.
 export function toPullRequestNode(issue: IssueDTO, repository: RepositoryRefs) {
   return Object.assign(new PullRequestNode(), {
-    id: encodeNodeId('PullRequest', issue.id),
+    id: encodeNodeId("PullRequest", issue.id),
     number: issue.number,
     title: issue.title,
     // ponytail: merged requests read as CLOSED until milestone 3 reads pull_request.state.
-    state: issue.state === 'closed' ? PullRequestState.CLOSED : PullRequestState.OPEN,
+    state:
+      issue.state === "closed"
+        ? PullRequestState.CLOSED
+        : PullRequestState.OPEN,
     url: `${repository.url}/pull/${issue.number}`,
     resourcePath: `${repository.resourcePath}/pull/${issue.number}`,
   });
 }
 
-export type CommentRow = { id: string; body: string; createdAt: string; updatedAt: string; authorUsername: string };
+export type CommentRow = {
+  id: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+  authorUsername: string;
+};
 
 // Mapper: IssuesService.getComments selects Ghost's comment columns for its own API.
-export function toIssueCommentNode(comment: CommentRow, issue: IssueNode, viewerLogin: string | null) {
+export function toIssueCommentNode(
+  comment: CommentRow,
+  issue: IssueNode,
+  viewerLogin: string | null,
+) {
   return Object.assign(new IssueCommentNode(), {
     ghostId: comment.id,
     authorLogin: comment.authorUsername,
-    id: encodeNodeId('IssueComment', comment.id),
+    id: encodeNodeId("IssueComment", comment.id),
     body: comment.body,
     createdAt: comment.createdAt,
     updatedAt: comment.updatedAt,
@@ -2969,7 +3591,10 @@ export function toIssueCommentNode(comment: CommentRow, issue: IssueNode, viewer
     isMinimized: false,
     minimizedReason: null,
     // ponytail: OWNER or NONE only; MEMBER and COLLABORATOR need a role lookup per author.
-    authorAssociation: comment.authorUsername === issue.ownerLogin ? CommentAuthorAssociation.OWNER : CommentAuthorAssociation.NONE,
+    authorAssociation:
+      comment.authorUsername === issue.ownerLogin
+        ? CommentAuthorAssociation.OWNER
+        : CommentAuthorAssociation.NONE,
     viewerDidAuthor: comment.authorUsername === viewerLogin,
     url: `${issue.url}#issuecomment-${comment.id}`,
     resourcePath: `${issue.resourcePath}#issuecomment-${comment.id}`,
@@ -2984,9 +3609,9 @@ Use `comment.updatedAt !== comment.createdAt`, accepting that ISO strings from t
 Append to `enums.ts` (or a new `inputs.ts` beside it):
 
 ```ts
-import { Field, InputType } from '@nestjs/graphql';
+import { Field, InputType } from "@nestjs/graphql";
 
-@InputType('IssueOrder')
+@InputType("IssueOrder")
 export class IssueOrder {
   @Field(() => IssueOrderField)
   field: IssueOrderField;
@@ -2995,7 +3620,7 @@ export class IssueOrder {
   direction: OrderDirection;
 }
 
-@InputType('IssueFilters')
+@InputType("IssueFilters")
 export class IssueFilters {
   @Field(() => String, { nullable: true })
   assignee?: string | null;
@@ -3200,31 +3825,56 @@ Register in `GithubModule`: `IssueResolver`, `IssueCommentResolver`, and `Issues
 Extract the id-to-ref queries into `apps/api/src/lib/github/node-lookup.ts`:
 
 ```ts
-import { type Database, schema } from '@ghost/db';
-import { eq } from 'drizzle-orm';
+import { type Database, schema } from "@ghost/db";
+import { eq } from "drizzle-orm";
 
 /** The repository and number behind an issue's Ghost id, or null. */
 export async function issueRefOf(db: Database, issueId: string) {
-  const [row] = await db.select({ repositoryId: schema.issue.repositoryId, number: schema.issue.number }).from(schema.issue).where(eq(schema.issue.id, issueId));
+  const [row] = await db
+    .select({
+      repositoryId: schema.issue.repositoryId,
+      number: schema.issue.number,
+    })
+    .from(schema.issue)
+    .where(eq(schema.issue.id, issueId));
   return row ?? null;
 }
 
 /** The issue a comment belongs to, or null. */
 export async function commentIssueOf(db: Database, commentId: string) {
-  const [row] = await db.select({ issueId: schema.issueComment.issueId }).from(schema.issueComment).where(eq(schema.issueComment.id, commentId));
+  const [row] = await db
+    .select({ issueId: schema.issueComment.issueId })
+    .from(schema.issueComment)
+    .where(eq(schema.issueComment.id, commentId));
   return row ?? null;
 }
 
 /** Label names for label ids within one repository, in the order given; ids from another repository are dropped. */
-export async function labelNamesOf(db: Database, repositoryId: string, labelIds: string[]) {
-  const rows = await db.select({ id: schema.label.id, name: schema.label.name, repositoryId: schema.label.repositoryId }).from(schema.label);
-  const byId = new Map(rows.filter((row) => row.repositoryId === repositoryId).map((row) => [row.id, row.name]));
+export async function labelNamesOf(
+  db: Database,
+  repositoryId: string,
+  labelIds: string[],
+) {
+  const rows = await db
+    .select({
+      id: schema.label.id,
+      name: schema.label.name,
+      repositoryId: schema.label.repositoryId,
+    })
+    .from(schema.label);
+  const byId = new Map(
+    rows
+      .filter((row) => row.repositoryId === repositoryId)
+      .map((row) => [row.id, row.name]),
+  );
   return labelIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
 }
 
 /** Usernames for user ids, in the order given; unknown ids are dropped. */
 export async function usernamesOf(db: Database, userIds: string[]) {
-  const rows = await db.select({ id: schema.user.id, username: schema.user.username }).from(schema.user);
+  const rows = await db
+    .select({ id: schema.user.id, username: schema.user.username })
+    .from(schema.user);
   const byId = new Map(rows.map((row) => [row.id, row.username]));
   return userIds.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []));
 }
@@ -3237,23 +3887,50 @@ Filter in SQL, not in memory: `labelNamesOf` must use `where(and(eq(schema.label
 Add to `test/gh-cli.e2e-spec.ts` (create two issues and one comment through Ghost's API in `beforeAll`):
 
 ```ts
-  it('lists issues', async () => {
-    const out = await ok(['issue', 'list', '-R', `${GH_E2E_HOST}/${username}/tools`, '--json', 'number,title,state,labels,author,url']);
-    const issues = JSON.parse(out);
-    expect(issues.map((issue: { title: string }) => issue.title)).toEqual(expect.arrayContaining(['Broken build', 'Docs typo']));
-    expect(issues[0].state).toBe('OPEN');
-  });
+it("lists issues", async () => {
+  const out = await ok([
+    "issue",
+    "list",
+    "-R",
+    `${GH_E2E_HOST}/${username}/tools`,
+    "--json",
+    "number,title,state,labels,author,url",
+  ]);
+  const issues = JSON.parse(out);
+  expect(issues.map((issue: { title: string }) => issue.title)).toEqual(
+    expect.arrayContaining(["Broken build", "Docs typo"]),
+  );
+  expect(issues[0].state).toBe("OPEN");
+});
 
-  it('views an issue with comments', async () => {
-    const out = await ok(['issue', 'view', '1', '-R', `${GH_E2E_HOST}/${username}/tools`, '--comments']);
-    expect(out).toContain('Broken build');
-    expect(out).toContain('Seen it too');
-  });
+it("views an issue with comments", async () => {
+  const out = await ok([
+    "issue",
+    "view",
+    "1",
+    "-R",
+    `${GH_E2E_HOST}/${username}/tools`,
+    "--comments",
+  ]);
+  expect(out).toContain("Broken build");
+  expect(out).toContain("Seen it too");
+});
 
-  it('filters issues by state, label, author and assignee', async () => {
-    const out = await ok(['issue', 'list', '-R', `${GH_E2E_HOST}/${username}/tools`, '--state', 'all', '--author', username, '--json', 'number']);
-    expect(JSON.parse(out).length).toBeGreaterThanOrEqual(2);
-  });
+it("filters issues by state, label, author and assignee", async () => {
+  const out = await ok([
+    "issue",
+    "list",
+    "-R",
+    `${GH_E2E_HOST}/${username}/tools`,
+    "--state",
+    "all",
+    "--author",
+    username,
+    "--json",
+    "number",
+  ]);
+  expect(JSON.parse(out).length).toBeGreaterThanOrEqual(2);
+});
 ```
 
 - [x] **Step 10: Run, then commit**
@@ -3270,45 +3947,59 @@ git commit -m "api: GitHub Issue, IssueComment and issueOrPullRequest, with empt
 ### Task 11: `search(type: ISSUE)`
 
 **Files:**
+
 - Create: `apps/api/src/lib/github/issue-search.ts`, `issue-search.spec.ts`
 - Create: `apps/api/src/github/graphql/types/search.type.ts`, `apps/api/src/github/graphql/resolvers/search.resolver.ts`
 - Modify: `enums.ts` (`SearchType`), `github.module.ts`, tests
 
 **Interfaces:**
+
 - Produces `parseIssueSearch(query: string): { repo: { owner: string; name: string } | null; state: 'open' | 'closed' | 'all'; isPullRequest: boolean | null; author?: string; assignee?: string; labels: string[]; text: string }`.
 - Produces `SearchResultItemConnection { issueCount: Int!, nodes: [SearchResultItem], pageInfo: PageInfo! }` and union `SearchResultItem = Issue | PullRequest | Repository | User | Organization` (only Issue and PullRequest are returned in milestone 1).
 
 - [x] **Step 1: Failing unit test**
 
 ```ts
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from "vitest";
 
-import { parseIssueSearch } from './issue-search.js';
+import { parseIssueSearch } from "./issue-search.js";
 
-describe('parseIssueSearch', () => {
-  it('reads the qualifiers gh writes for issue list --search', () => {
-    expect(parseIssueSearch('repo:ada/tools is:issue is:open label:bug label:"help wanted" author:ada assignee:bob crash on start')).toEqual({
-      repo: { owner: 'ada', name: 'tools' },
-      state: 'open',
+describe("parseIssueSearch", () => {
+  it("reads the qualifiers gh writes for issue list --search", () => {
+    expect(
+      parseIssueSearch(
+        'repo:ada/tools is:issue is:open label:bug label:"help wanted" author:ada assignee:bob crash on start',
+      ),
+    ).toEqual({
+      repo: { owner: "ada", name: "tools" },
+      state: "open",
       isPullRequest: false,
-      author: 'ada',
-      assignee: 'bob',
-      labels: ['bug', 'help wanted'],
-      text: 'crash on start',
+      author: "ada",
+      assignee: "bob",
+      labels: ["bug", "help wanted"],
+      text: "crash on start",
     });
   });
 
-  it('ignores qualifiers Ghost cannot filter on instead of failing', () => {
-    expect(parseIssueSearch('repo:ada/tools milestone:v1 reason:completed sort:created-desc type:issue state:closed fix')).toMatchObject({
-      state: 'closed',
+  it("ignores qualifiers Ghost cannot filter on instead of failing", () => {
+    expect(
+      parseIssueSearch(
+        "repo:ada/tools milestone:v1 reason:completed sort:created-desc type:issue state:closed fix",
+      ),
+    ).toMatchObject({
+      state: "closed",
       isPullRequest: false,
       labels: [],
-      text: 'fix',
+      text: "fix",
     });
   });
 
-  it('defaults to every state and both kinds', () => {
-    expect(parseIssueSearch('repo:ada/tools')).toMatchObject({ state: 'all', isPullRequest: null, text: '' });
+  it("defaults to every state and both kinds", () => {
+    expect(parseIssueSearch("repo:ada/tools")).toMatchObject({
+      state: "all",
+      isPullRequest: null,
+      text: "",
+    });
   });
 });
 ```
@@ -3324,50 +4015,50 @@ const TOKEN = /(-?[\w-]+):("[^"]*"|\S+)|("[^"]*"|\S+)/g;
 export function parseIssueSearch(query: string) {
   const result = {
     repo: null as { owner: string; name: string } | null,
-    state: 'all' as 'open' | 'closed' | 'all',
+    state: "all" as "open" | "closed" | "all",
     isPullRequest: null as boolean | null,
     author: undefined as string | undefined,
     assignee: undefined as string | undefined,
     labels: [] as string[],
-    text: '',
+    text: "",
   };
   const words: string[] = [];
   for (const [, key, rawValue, bare] of query.matchAll(TOKEN)) {
     if (bare) {
-      words.push(bare.replace(/^"|"$/g, ''));
+      words.push(bare.replace(/^"|"$/g, ""));
       continue;
     }
-    const value = rawValue!.replace(/^"|"$/g, '');
+    const value = rawValue!.replace(/^"|"$/g, "");
     switch (key) {
-      case 'repo': {
-        const [owner, name] = value.split('/');
+      case "repo": {
+        const [owner, name] = value.split("/");
         if (owner && name) result.repo = { owner, name };
         break;
       }
-      case 'is':
-        if (value === 'open' || value === 'closed') result.state = value;
-        if (value === 'issue') result.isPullRequest = false;
-        if (value === 'pr') result.isPullRequest = true;
+      case "is":
+        if (value === "open" || value === "closed") result.state = value;
+        if (value === "issue") result.isPullRequest = false;
+        if (value === "pr") result.isPullRequest = true;
         break;
-      case 'state':
-        if (value === 'open' || value === 'closed') result.state = value;
+      case "state":
+        if (value === "open" || value === "closed") result.state = value;
         break;
-      case 'type':
-        if (value === 'issue') result.isPullRequest = false;
-        if (value === 'pr') result.isPullRequest = true;
+      case "type":
+        if (value === "issue") result.isPullRequest = false;
+        if (value === "pr") result.isPullRequest = true;
         break;
-      case 'author':
+      case "author":
         result.author = value;
         break;
-      case 'assignee':
+      case "assignee":
         result.assignee = value;
         break;
-      case 'label':
+      case "label":
         result.labels.push(value);
         break;
     }
   }
-  result.text = words.join(' ');
+  result.text = words.join(" ");
   return result;
 }
 ```
@@ -3379,24 +4070,24 @@ Run the unit test; Expected: PASS.
 `search.type.ts`:
 
 ```ts
-import { createUnionType, Field, Int, ObjectType } from '@nestjs/graphql';
+import { createUnionType, Field, Int, ObjectType } from "@nestjs/graphql";
 
-import { PageInfo } from '../connection.js';
-import { IssueNode } from './issue.type.js';
-import { PullRequestNode } from './pull-request.type.js';
+import { PageInfo } from "../connection.js";
+import { IssueNode } from "./issue.type.js";
+import { PullRequestNode } from "./pull-request.type.js";
 
 export const SearchResultItem = createUnionType({
-  name: 'SearchResultItem',
+  name: "SearchResultItem",
   types: () => [IssueNode, PullRequestNode] as const,
   resolveType: (value: { kind: string }) => value.kind,
 });
 
-@ObjectType('SearchResultItemConnection')
+@ObjectType("SearchResultItemConnection")
 export class SearchResultItemConnection {
   @Field(() => Int)
   issueCount: number;
 
-  @Field(() => [SearchResultItem], { nullable: 'itemsAndList' })
+  @Field(() => [SearchResultItem], { nullable: "itemsAndList" })
   nodes: Array<IssueNode | PullRequestNode>;
 
   @Field(() => PageInfo)
@@ -3467,24 +4158,35 @@ Register `SearchResolver` in `GithubModule`.
 `test/github-graphql.e2e-spec.ts`:
 
 ```ts
-  it('searches issues with gh qualifiers and ignores ones Ghost cannot apply', async () => {
-    const response = await graphql(
-      'query($q: String!) { search(type: ISSUE, last: 30, query: $q) { issueCount nodes { ...on Issue { title } } } }',
-      { q: `repo:${username}/public-repo is:issue is:open label:bug milestone:v1 sort:created-desc` },
-      owner.key,
-    ).expect(200);
-    expect(response.body.errors).toBeUndefined();
-    expect(response.body.data.search.nodes).toEqual([{ title: 'Second' }]);
-  });
+it("searches issues with gh qualifiers and ignores ones Ghost cannot apply", async () => {
+  const response = await graphql(
+    "query($q: String!) { search(type: ISSUE, last: 30, query: $q) { issueCount nodes { ...on Issue { title } } } }",
+    {
+      q: `repo:${username}/public-repo is:issue is:open label:bug milestone:v1 sort:created-desc`,
+    },
+    owner.key,
+  ).expect(200);
+  expect(response.body.errors).toBeUndefined();
+  expect(response.body.data.search.nodes).toEqual([{ title: "Second" }]);
+});
 ```
 
 `test/gh-cli.e2e-spec.ts`:
 
 ```ts
-  it('searches issues', async () => {
-    const out = await ok(['issue', 'list', '-R', `${GH_E2E_HOST}/${username}/tools`, '--search', 'build', '--json', 'title']);
-    expect(JSON.parse(out)).toEqual([{ title: 'Broken build' }]);
-  });
+it("searches issues", async () => {
+  const out = await ok([
+    "issue",
+    "list",
+    "-R",
+    `${GH_E2E_HOST}/${username}/tools`,
+    "--search",
+    "build",
+    "--json",
+    "title",
+  ]);
+  expect(JSON.parse(out)).toEqual([{ title: "Broken build" }]);
+});
 ```
 
 Also `gh issue list --label bug` goes through search in `gh`; add that command to the case if the first passes.
@@ -3503,10 +4205,12 @@ git commit -m "api: GitHub issue search for gh issue list --search"
 ### Task 12: Issue mutations
 
 **Files:**
+
 - Create: `apps/api/src/github/graphql/types/mutations.type.ts`, `apps/api/src/github/graphql/resolvers/issue-mutations.resolver.ts`
 - Modify: `github.module.ts`, tests
 
 **Interfaces:**
+
 - Produces inputs `CreateIssueInput { repositoryId: ID!, title: String!, body, labelIds: [ID!], assigneeIds: [ID!], clientMutationId }`, `UpdateIssueInput { id: ID!, title, body, state: IssueState, labelIds, assigneeIds, clientMutationId }`, `CloseIssueInput { issueId: ID!, stateReason: IssueClosedStateReason, clientMutationId }`, `ReopenIssueInput { issueId: ID!, clientMutationId }`, `AddCommentInput { subjectId: ID!, body: String!, clientMutationId }`, `AddLabelsToLabelableInput { labelableId: ID!, labelIds: [ID!]!, clientMutationId }`, `RemoveLabelsFromLabelableInput` (same shape), `AddAssigneesToAssignableInput { assignableId: ID!, assigneeIds: [ID!]!, clientMutationId }`, `RemoveAssigneesFromAssignableInput` (same).
 - Produces payloads `CreateIssuePayload { issue, clientMutationId }`, `UpdateIssuePayload { issue, clientMutationId }`, `CloseIssuePayload { issue, clientMutationId }`, `ReopenIssuePayload { issue, clientMutationId }`, `AddCommentPayload { commentEdge { node }, subject, timelineEdge, clientMutationId }` (only `commentEdge` and `clientMutationId`), `AddLabelsToLabelablePayload { labelable, clientMutationId }`, `RemoveLabelsFromLabelablePayload`, `AddAssigneesToAssignablePayload { assignable, clientMutationId }`, `RemoveAssigneesFromAssignablePayload`.
 
@@ -3515,47 +4219,110 @@ Each input's field set must match GitHub's; the conformance test's input check (
 - [x] **Step 1: Failing e2e cases**
 
 ```ts
-  it('creates, edits, comments on, labels, closes and reopens an issue through mutations', async () => {
-    const repo = await graphql('query($o: String!, $n: String!) { repository(owner: $o, name: $n) { id label(name: "bug") { id } } viewer { id } }', { o: username, n: 'public-repo' }, owner.key).expect(200);
-    const { id: repositoryId, label } = repo.body.data.repository;
-    const viewerId = repo.body.data.viewer.id;
+it("creates, edits, comments on, labels, closes and reopens an issue through mutations", async () => {
+  const repo = await graphql(
+    'query($o: String!, $n: String!) { repository(owner: $o, name: $n) { id label(name: "bug") { id } } viewer { id } }',
+    { o: username, n: "public-repo" },
+    owner.key,
+  ).expect(200);
+  const { id: repositoryId, label } = repo.body.data.repository;
+  const viewerId = repo.body.data.viewer.id;
 
-    const created = await graphql('mutation($input: CreateIssueInput!) { createIssue(input: $input) { clientMutationId issue { id number title url labels(first: 10) { nodes { name } } assignees(first: 10) { nodes { login } } } } }', { input: { repositoryId, title: 'From gh', body: 'Body', labelIds: [label.id], assigneeIds: [viewerId], clientMutationId: 'c1' } }, owner.key).expect(200);
-    expect(created.body.errors).toBeUndefined();
-    const issue = created.body.data.createIssue.issue;
-    expect(created.body.data.createIssue.clientMutationId).toBe('c1');
-    expect(issue.labels.nodes).toEqual([{ name: 'bug' }]);
-    expect(issue.assignees.nodes).toEqual([{ login: username }]);
+  const created = await graphql(
+    "mutation($input: CreateIssueInput!) { createIssue(input: $input) { clientMutationId issue { id number title url labels(first: 10) { nodes { name } } assignees(first: 10) { nodes { login } } } } }",
+    {
+      input: {
+        repositoryId,
+        title: "From gh",
+        body: "Body",
+        labelIds: [label.id],
+        assigneeIds: [viewerId],
+        clientMutationId: "c1",
+      },
+    },
+    owner.key,
+  ).expect(200);
+  expect(created.body.errors).toBeUndefined();
+  const issue = created.body.data.createIssue.issue;
+  expect(created.body.data.createIssue.clientMutationId).toBe("c1");
+  expect(issue.labels.nodes).toEqual([{ name: "bug" }]);
+  expect(issue.assignees.nodes).toEqual([{ login: username }]);
 
-    const updated = await graphql('mutation($input: UpdateIssueInput!) { updateIssue(input: $input) { issue { title } } }', { input: { id: issue.id, title: 'Renamed' } }, owner.key).expect(200);
-    expect(updated.body.data.updateIssue.issue.title).toBe('Renamed');
+  const updated = await graphql(
+    "mutation($input: UpdateIssueInput!) { updateIssue(input: $input) { issue { title } } }",
+    { input: { id: issue.id, title: "Renamed" } },
+    owner.key,
+  ).expect(200);
+  expect(updated.body.data.updateIssue.issue.title).toBe("Renamed");
 
-    const comment = await graphql('mutation($input: AddCommentInput!) { addComment(input: $input) { commentEdge { node { body url } } } }', { input: { subjectId: issue.id, body: 'Thanks' } }, owner.key).expect(200);
-    expect(comment.body.data.addComment.commentEdge.node.body).toBe('Thanks');
+  const comment = await graphql(
+    "mutation($input: AddCommentInput!) { addComment(input: $input) { commentEdge { node { body url } } } }",
+    { input: { subjectId: issue.id, body: "Thanks" } },
+    owner.key,
+  ).expect(200);
+  expect(comment.body.data.addComment.commentEdge.node.body).toBe("Thanks");
 
-    const removed = await graphql('mutation($input: RemoveLabelsFromLabelableInput!) { removeLabelsFromLabelable(input: $input) { labelable { ...on Issue { labels(first: 10) { totalCount } } } } }', { input: { labelableId: issue.id, labelIds: [label.id] } }, owner.key).expect(200);
-    expect(removed.body.data.removeLabelsFromLabelable.labelable.labels.totalCount).toBe(0);
+  const removed = await graphql(
+    "mutation($input: RemoveLabelsFromLabelableInput!) { removeLabelsFromLabelable(input: $input) { labelable { ...on Issue { labels(first: 10) { totalCount } } } } }",
+    { input: { labelableId: issue.id, labelIds: [label.id] } },
+    owner.key,
+  ).expect(200);
+  expect(
+    removed.body.data.removeLabelsFromLabelable.labelable.labels.totalCount,
+  ).toBe(0);
 
-    const closed = await graphql('mutation($input: CloseIssueInput!) { closeIssue(input: $input) { issue { state stateReason } } }', { input: { issueId: issue.id, stateReason: 'NOT_PLANNED' } }, owner.key).expect(200);
-    expect(closed.body.data.closeIssue.issue.state).toBe('CLOSED');
+  const closed = await graphql(
+    "mutation($input: CloseIssueInput!) { closeIssue(input: $input) { issue { state stateReason } } }",
+    { input: { issueId: issue.id, stateReason: "NOT_PLANNED" } },
+    owner.key,
+  ).expect(200);
+  expect(closed.body.data.closeIssue.issue.state).toBe("CLOSED");
 
-    const reopened = await graphql('mutation($input: ReopenIssueInput!) { reopenIssue(input: $input) { issue { state } } }', { input: { issueId: issue.id } }, owner.key).expect(200);
-    expect(reopened.body.data.reopenIssue.issue.state).toBe('OPEN');
+  const reopened = await graphql(
+    "mutation($input: ReopenIssueInput!) { reopenIssue(input: $input) { issue { state } } }",
+    { input: { issueId: issue.id } },
+    owner.key,
+  ).expect(200);
+  expect(reopened.body.data.reopenIssue.issue.state).toBe("OPEN");
+});
+
+it("refuses mutations without a viewer, and refuses a node id of the wrong type", async () => {
+  const repo = await graphql(
+    "query($o: String!, $n: String!) { repository(owner: $o, name: $n) { id } }",
+    { o: username, n: "public-repo" },
+    owner.key,
+  ).expect(200);
+  const anonymous = await graphql(
+    "mutation($input: CreateIssueInput!) { createIssue(input: $input) { issue { id } } }",
+    { input: { repositoryId: repo.body.data.repository.id, title: "x" } },
+  ).expect(200);
+  expect(anonymous.body.errors[0].type).toBe("FORBIDDEN");
+  const wrongType = await graphql(
+    "mutation($input: CloseIssueInput!) { closeIssue(input: $input) { issue { id } } }",
+    { input: { issueId: repo.body.data.repository.id } },
+    owner.key,
+  ).expect(200);
+  expect(wrongType.body.errors[0]).toMatchObject({
+    type: "NOT_FOUND",
+    message: expect.stringContaining(
+      "Could not resolve to a node with the global id of",
+    ),
   });
+});
 
-  it('refuses mutations without a viewer, and refuses a node id of the wrong type', async () => {
-    const repo = await graphql('query($o: String!, $n: String!) { repository(owner: $o, name: $n) { id } }', { o: username, n: 'public-repo' }, owner.key).expect(200);
-    const anonymous = await graphql('mutation($input: CreateIssueInput!) { createIssue(input: $input) { issue { id } } }', { input: { repositoryId: repo.body.data.repository.id, title: 'x' } }).expect(200);
-    expect(anonymous.body.errors[0].type).toBe('FORBIDDEN');
-    const wrongType = await graphql('mutation($input: CloseIssueInput!) { closeIssue(input: $input) { issue { id } } }', { input: { issueId: repo.body.data.repository.id } }, owner.key).expect(200);
-    expect(wrongType.body.errors[0]).toMatchObject({ type: 'NOT_FOUND', message: expect.stringContaining('Could not resolve to a node with the global id of') });
-  });
-
-  it('refuses a stranger writing to a public repository with FORBIDDEN', async () => {
-    const repo = await graphql('query($o: String!, $n: String!) { repository(owner: $o, name: $n) { issues(first: 1) { nodes { id } } } }', { o: username, n: 'public-repo' }, owner.key).expect(200);
-    const response = await graphql('mutation($input: CloseIssueInput!) { closeIssue(input: $input) { issue { id } } }', { input: { issueId: repo.body.data.repository.issues.nodes[0].id } }, stranger.key).expect(200);
-    expect(response.body.errors[0].type).toBe('FORBIDDEN');
-  });
+it("refuses a stranger writing to a public repository with FORBIDDEN", async () => {
+  const repo = await graphql(
+    "query($o: String!, $n: String!) { repository(owner: $o, name: $n) { issues(first: 1) { nodes { id } } } }",
+    { o: username, n: "public-repo" },
+    owner.key,
+  ).expect(200);
+  const response = await graphql(
+    "mutation($input: CloseIssueInput!) { closeIssue(input: $input) { issue { id } } }",
+    { input: { issueId: repo.body.data.repository.issues.nodes[0].id } },
+    stranger.key,
+  ).expect(200);
+  expect(response.body.errors[0].type).toBe("FORBIDDEN");
+});
 ```
 
 Run; Expected: FAIL.
@@ -3759,19 +4526,58 @@ Register `IssueMutationsResolver` in `GithubModule`.
 - [x] **Step 4: `gh` cases**
 
 ```ts
-  it('creates an issue with a label and an assignee', async () => {
-    const out = await ok(['issue', 'create', '-R', `${GH_E2E_HOST}/${username}/tools`, '--title', 'Made by gh', '--body', 'Body', '--label', 'bug', '--assignee', username]);
-    expect(out).toMatch(new RegExp(`/${username}/tools/issues/\\d+`));
-  });
+it("creates an issue with a label and an assignee", async () => {
+  const out = await ok([
+    "issue",
+    "create",
+    "-R",
+    `${GH_E2E_HOST}/${username}/tools`,
+    "--title",
+    "Made by gh",
+    "--body",
+    "Body",
+    "--label",
+    "bug",
+    "--assignee",
+    username,
+  ]);
+  expect(out).toMatch(new RegExp(`/${username}/tools/issues/\\d+`));
+});
 
-  it('comments on, edits, closes and reopens an issue', async () => {
-    const repo = `${GH_E2E_HOST}/${username}/tools`;
-    await ok(['issue', 'comment', '1', '-R', repo, '--body', 'From gh']);
-    await ok(['issue', 'edit', '1', '-R', repo, '--title', 'Broken build (edited)', '--add-label', 'bug']);
-    await ok(['issue', 'close', '1', '-R', repo]);
-    expect(JSON.parse(await ok(['issue', 'view', '1', '-R', repo, '--json', 'state,title,labels']))).toMatchObject({ state: 'CLOSED', title: 'Broken build (edited)', labels: [{ name: 'bug' }] });
-    await ok(['issue', 'reopen', '1', '-R', repo]);
+it("comments on, edits, closes and reopens an issue", async () => {
+  const repo = `${GH_E2E_HOST}/${username}/tools`;
+  await ok(["issue", "comment", "1", "-R", repo, "--body", "From gh"]);
+  await ok([
+    "issue",
+    "edit",
+    "1",
+    "-R",
+    repo,
+    "--title",
+    "Broken build (edited)",
+    "--add-label",
+    "bug",
+  ]);
+  await ok(["issue", "close", "1", "-R", repo]);
+  expect(
+    JSON.parse(
+      await ok([
+        "issue",
+        "view",
+        "1",
+        "-R",
+        repo,
+        "--json",
+        "state,title,labels",
+      ]),
+    ),
+  ).toMatchObject({
+    state: "CLOSED",
+    title: "Broken build (edited)",
+    labels: [{ name: "bug" }],
   });
+  await ok(["issue", "reopen", "1", "-R", repo]);
+});
 ```
 
 Create label `bug` on `tools` in `beforeAll`.
@@ -3790,10 +4596,12 @@ git commit -m "api: GitHub issue mutations for gh issue create, edit, comment, c
 ### Task 13: Repository creation (`createRepository`, REST `POST /user/repos`, `/orgs/:org/repos`, `GET /users/:login`)
 
 **Files:**
+
 - Create: `apps/api/src/github/graphql/resolvers/repository-mutations.resolver.ts`
 - Modify: `mutations.type.ts` (`CreateRepositoryInput`, `CreateRepositoryPayload`), `repos.controller.ts`, `users.controller.ts`, `github.module.ts`, tests
 
 **Interfaces:**
+
 - Consumes `RepositoriesService.createRepository(body: CreateRepositoryRequestDTO, userId: string): Promise<{ id; slug }>` and `RepositoryResolver.load`.
 - Produces `CreateRepositoryInput { name: String!, ownerId: ID, description: String, visibility: RepositoryVisibility!, template: Boolean, homepageUrl: URI, hasWikiEnabled: Boolean, hasIssuesEnabled: Boolean, teamId: ID, clientMutationId }` and `CreateRepositoryPayload { repository, clientMutationId }`.
 
@@ -3802,33 +4610,63 @@ git commit -m "api: GitHub issue mutations for gh issue create, edit, comment, c
 GraphQL e2e:
 
 ```ts
-  it('creates a repository for the viewer and for an organization through createRepository', async () => {
-    const viewer = await graphql('{ viewer { id } }', {}, owner.key).expect(200);
-    const response = await graphql('mutation($input: CreateRepositoryInput!) { createRepository(input: $input) { repository { name nameWithOwner visibility url } } }', { input: { name: 'made-by-gh', visibility: 'PRIVATE', ownerId: viewer.body.data.viewer.id, description: 'x' } }, owner.key).expect(200);
-    expect(response.body.errors).toBeUndefined();
-    expect(response.body.data.createRepository.repository).toMatchObject({ name: 'made-by-gh', nameWithOwner: `${username}/made-by-gh`, visibility: 'PRIVATE' });
+it("creates a repository for the viewer and for an organization through createRepository", async () => {
+  const viewer = await graphql("{ viewer { id } }", {}, owner.key).expect(200);
+  const response = await graphql(
+    "mutation($input: CreateRepositoryInput!) { createRepository(input: $input) { repository { name nameWithOwner visibility url } } }",
+    {
+      input: {
+        name: "made-by-gh",
+        visibility: "PRIVATE",
+        ownerId: viewer.body.data.viewer.id,
+        description: "x",
+      },
+    },
+    owner.key,
+  ).expect(200);
+  expect(response.body.errors).toBeUndefined();
+  expect(response.body.data.createRepository.repository).toMatchObject({
+    name: "made-by-gh",
+    nameWithOwner: `${username}/made-by-gh`,
+    visibility: "PRIVATE",
   });
+});
 ```
 
 REST e2e:
 
 ```ts
-  it('creates a repository with POST /user/repos and answers GET /users/:login', async () => {
-    const created = await request(app.getHttpServer()).post('/api/v3/user/repos').set('authorization', `token ${owner.key}`).send({ name: 'rest-made', private: true, auto_init: true }).expect(201);
-    expect(created.body).toMatchObject({ name: 'rest-made', full_name: `${username}/rest-made`, private: true });
-    const user = await v3(`/users/${username}`).expect(200);
-    expect(user.body).toMatchObject({ login: username, type: 'User' });
-    await v3('/users/nobody-xyz').expect(404);
+it("creates a repository with POST /user/repos and answers GET /users/:login", async () => {
+  const created = await request(app.getHttpServer())
+    .post("/api/v3/user/repos")
+    .set("authorization", `token ${owner.key}`)
+    .send({ name: "rest-made", private: true, auto_init: true })
+    .expect(201);
+  expect(created.body).toMatchObject({
+    name: "rest-made",
+    full_name: `${username}/rest-made`,
+    private: true,
   });
+  const user = await v3(`/users/${username}`).expect(200);
+  expect(user.body).toMatchObject({ login: username, type: "User" });
+  await v3("/users/nobody-xyz").expect(404);
+});
 ```
 
 `gh`:
 
 ```ts
-  it('creates a repository', async () => {
-    const out = await ok(['repo', 'create', `${GH_E2E_HOST}/${username}/gh-made`, '--private', '--description', 'from gh']);
-    expect(out).toContain(`${username}/gh-made`);
-  });
+it("creates a repository", async () => {
+  const out = await ok([
+    "repo",
+    "create",
+    `${GH_E2E_HOST}/${username}/gh-made`,
+    "--private",
+    "--description",
+    "from gh",
+  ]);
+  expect(out).toContain(`${username}/gh-made`);
+});
 ```
 
 Run; Expected: FAIL.
@@ -3915,6 +4753,7 @@ git commit -m "api: create repositories through GitHub's createRepository and RE
 ### Task 14: SSH keys over REST (`gh ssh-key list/add`)
 
 **Files:**
+
 - Modify: `apps/api/src/github/rest/users.controller.ts`, `github.module.ts` (import `SshKeysModule`)
 - Create: `apps/api/src/github/rest/dto/add-key.dto.ts`
 - Modify: tests
@@ -3926,24 +4765,39 @@ git commit -m "api: create repositories through GitHub's createRepository and RE
 REST e2e:
 
 ```ts
-  it('lists and adds SSH keys in GitHub shape', async () => {
-    const key = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl e2e';
-    const added = await request(app.getHttpServer()).post('/api/v3/user/keys').set('authorization', `token ${owner.key}`).send({ title: 'laptop', key }).expect(201);
-    expect(added.body).toMatchObject({ title: 'laptop', key: expect.stringContaining('ssh-ed25519'), read_only: false, verified: true });
-    const listed = await v3('/user/keys', owner.key).expect(200);
-    expect(listed.body).toContainEqual(expect.objectContaining({ title: 'laptop' }));
+it("lists and adds SSH keys in GitHub shape", async () => {
+  const key =
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl e2e";
+  const added = await request(app.getHttpServer())
+    .post("/api/v3/user/keys")
+    .set("authorization", `token ${owner.key}`)
+    .send({ title: "laptop", key })
+    .expect(201);
+  expect(added.body).toMatchObject({
+    title: "laptop",
+    key: expect.stringContaining("ssh-ed25519"),
+    read_only: false,
+    verified: true,
   });
+  const listed = await v3("/user/keys", owner.key).expect(200);
+  expect(listed.body).toContainEqual(
+    expect.objectContaining({ title: "laptop" }),
+  );
+});
 ```
 
 `gh`:
 
 ```ts
-  it('adds and lists SSH keys', async () => {
-    const keyFile = path.join(configDir, 'id.pub');
-    writeFileSync(keyFile, 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA6dP3MFVcBMIcbhjAkmvG9w8Ojt1W2JaCC/JXLvK1Ow gh-e2e\n');
-    await ok(['ssh-key', 'add', keyFile, '--title', 'gh-e2e']);
-    expect(await ok(['ssh-key', 'list'])).toContain('gh-e2e');
-  });
+it("adds and lists SSH keys", async () => {
+  const keyFile = path.join(configDir, "id.pub");
+  writeFileSync(
+    keyFile,
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA6dP3MFVcBMIcbhjAkmvG9w8Ojt1W2JaCC/JXLvK1Ow gh-e2e\n",
+  );
+  await ok(["ssh-key", "add", keyFile, "--title", "gh-e2e"]);
+  expect(await ok(["ssh-key", "list"])).toContain("gh-e2e");
+});
 ```
 
 If either fixed key fails Ghost's parser, generate a fresh one with `ssh-keygen -t ed25519 -N '' -f /tmp/k -q && cat /tmp/k.pub` and paste it in.
@@ -3985,6 +4839,7 @@ git commit -m "api: list and add SSH keys through GitHub's REST routes"
 ### Task 15: GraphiQL with a session, OpenAPI tag check, error shapes for unknown fields
 
 **Files:**
+
 - Modify: `apps/api/test/github-graphql.e2e-spec.ts`, `apps/api/test/github-rest.e2e-spec.ts`
 
 **Interfaces:** none new. This task pins behavior other tasks produced.
@@ -3992,28 +4847,41 @@ git commit -m "api: list and add SSH keys through GitHub's REST routes"
 - [x] **Step 1: Cases**
 
 ```ts
-  it('serves GraphiQL to a browser and accepts the session cookie there', async () => {
-    const page = await request(app.getHttpServer()).get('/api/graphql').set('accept', 'text/html').expect(200);
-    expect(page.text).toContain('graphiql');
-    const response = await request(app.getHttpServer()).post('/api/graphql').set('cookie', owner.cookie).send({ query: '{ viewer { login } }' }).expect(200);
-    expect(response.body.data.viewer.login).toBe(username);
-  });
+it("serves GraphiQL to a browser and accepts the session cookie there", async () => {
+  const page = await request(app.getHttpServer())
+    .get("/api/graphql")
+    .set("accept", "text/html")
+    .expect(200);
+  expect(page.text).toContain("graphiql");
+  const response = await request(app.getHttpServer())
+    .post("/api/graphql")
+    .set("cookie", owner.cookie)
+    .send({ query: "{ viewer { login } }" })
+    .expect(200);
+  expect(response.body.data.viewer.login).toBe(username);
+});
 
-  it('answers an unknown field with a validation error naming it, which gh prints', async () => {
-    const response = await graphql('{ viewer { login notAField } }', {}, owner.key).expect(400);
-    expect(response.body.errors[0].message).toContain('notAField');
-  });
+it("answers an unknown field with a validation error naming it, which gh prints", async () => {
+  const response = await graphql(
+    "{ viewer { login notAField } }",
+    {},
+    owner.key,
+  ).expect(400);
+  expect(response.body.errors[0].message).toContain("notAField");
+});
 ```
 
 REST:
 
 ```ts
-  it('lists the compat routes in the OpenAPI document under GitHub compatibility', async () => {
-    const { SwaggerModule } = await import('@nestjs/swagger');
-    const { openApiConfig } = await import('../src/lib/openapi.js');
-    const document = SwaggerModule.createDocument(app, openApiConfig);
-    expect(document.paths['/api/v3/user']?.get?.tags).toEqual(['GitHub compatibility']);
-  });
+it("lists the compat routes in the OpenAPI document under GitHub compatibility", async () => {
+  const { SwaggerModule } = await import("@nestjs/swagger");
+  const { openApiConfig } = await import("../src/lib/openapi.js");
+  const document = SwaggerModule.createDocument(app, openApiConfig);
+  expect(document.paths["/api/v3/user"]?.get?.tags).toEqual([
+    "GitHub compatibility",
+  ]);
+});
 ```
 
 Apollo answers a validation error with HTTP 400; GitHub answers 200. `gh` handles both. If the reviewer wants GitHub's status, set Apollo's `status400ForVariableCoercionErrors: false` and check validation errors; otherwise keep 400 and record the difference on the compatibility page.
@@ -4032,6 +4900,7 @@ git commit -m "api: pin GraphiQL, unknown-field errors and the OpenAPI tag for t
 ### Task 16: ADR 0040, compatibility page, spec layout fix
 
 **Files:**
+
 - Create: `docs/0040-github-compatibility-is-a-translation-layer.md`
 - Create: `apps/docs/content/docs/github-compatibility.mdx`
 - Modify: `apps/docs/content/docs/meta.json` (add the page)

@@ -59,12 +59,14 @@ Nothing in the issue's scope is cut (user decision, 2026-11-06).
 Three tables. Migration via `bun db:generate` at the root; never hand-edit the SQL. Each table gets a `numericId` identity column for the GitHub layer, as `commit_status` does.
 
 **`check_suite`**: one per (repository, head sha, app).
+
 - `repositoryId`, `headSha`, `headBranch` (nullable), `appId` (not null), `installationId` (nullable, set null when the installation is deleted).
 - `status` (`queued`, `in_progress`, `completed`) and `conclusion` (nullable), both derived from its runs (below) and stored so lists do not recompute them.
 - `before`/`after` shas of the push that created it, nullable, as GitHub returns.
 - `createdAt`, `updatedAt`. Unique on (`repositoryId`, `headSha`, `appId`).
 
 **`check_run`**: mutable, unlike statuses. A PATCH updates the row in place.
+
 - `suiteId`, `repositoryId`, `headSha` (denormalised for per-commit queries), `name`.
 - `status`, `conclusion`, `startedAt`, `completedAt`.
 - `externalId`, `detailsUrl`.
@@ -73,6 +75,7 @@ Three tables. Migration via `bun db:generate` at the root; never hand-edit the S
 - `createdAt`, `updatedAt`. Index on (`repositoryId`, `headSha`, `name`).
 
 **`check_annotation`**: appended, never replaced.
+
 - `runId`, `path`, `startLine`, `endLine`, `startColumn`, `endColumn` (nullable), `annotationLevel` (`notice`, `warning`, `failure`), `message`, `title`, `rawDetails`.
 
 A deleted app keeps its suites and runs. The app row is soft-deleted, so attribution survives, as for statuses.
@@ -80,12 +83,14 @@ A deleted app keeps its suites and runs. The app row is soft-deleted, so attribu
 ## Limits
 
 These are GitHub's numbers. Verify each before release.
+
 - `name`: 1 to 255 characters (Claude's call).
 - `output.title`: 255 characters (Claude's call). `output.summary` and `output.text`: 65535 characters each.
 - Annotations: at most 50 per request. Send more by repeating PATCH; each request appends.
 - Actions: at most 3. `label` up to 20 characters, `description` up to 40, `identifier` up to 20.
 
 Ghost-only caps, Claude's calls:
+
 - At most 1000 check runs per (repository, sha, name), matching `MAX_STATUSES_PER_CONTEXT`.
 - At most 1000 annotations per run. The 1001st request answers 422.
 
@@ -104,6 +109,7 @@ Ghost-only caps, Claude's calls:
 `check_suite.completed` fires every time the suite moves into `completed`. A suite that completes, gets a new run and completes again fires it twice, as GitHub does (Claude's call; verify). Re-requesting a suite changes nothing stored. The app answers with new runs, and those move the suite back to `in_progress`.
 
 **Automatic suites.** Two triggers:
+
 - When a branch moves to a new tip, every app whose live installation covers the repository and holds `checks: write` gets a suite for the new tip, plus a `check_suite.requested` event. This is GitHub's auto-trigger, and it is what lets the CI runner start without a push webhook (Claude's call).
   - **"Moves" means every path:** git pushes, web merges of pull requests, branch create and update through the API, and suggestion commits. Each of these is a push on GitHub. Today only git pushes (`git.service.ts`) publish `push`, so the hook goes in one place that every ref update passes through, not in each caller. The builder finds or makes that place. The existing `push` webhook gaps on the other paths are out of scope unless the same place fixes them for free.
   - **Not covered:** tag updates and branch deletions create no suite (Claude's call; verify that GitHub does the same for tags).
@@ -113,6 +119,7 @@ Ghost-only caps, Claude's calls:
 `POST /repos/:owner/:repo/check-suites` creates one explicitly, as on GitHub.
 
 **Re-run.** GitHub semantics:
+
 - Re-requesting a run does not reset it. It sends `check_run.rerequested` to the owning app, which then creates a new run with the same name.
 - Re-requesting a suite sends `check_suite.rerequested`.
 - A run's "current" state on a commit is the newest run per (app, name).
@@ -120,6 +127,7 @@ Ghost-only caps, Claude's calls:
 ## Combined state
 
 A check run counts in the commit's combined state as follows.
+
 - `queued` or `in_progress`: pending.
 - `success`, `neutral` or `skipped`: passing.
 - `failure`, `cancelled`, `timed_out` or `action_required`: failing.
@@ -133,10 +141,12 @@ The fork rule from statuses carries over. For display, the pull request rollup r
 ## Rulesets
 
 A required check `{ context, integration_id? }` is satisfied by the newest result matching `context`. A match is either a status with that context or a check run with that name. With `integration_id`, only results from that app count.
+
 - A status matches only when its state is `success`.
 - A check run matches only when it is completed with `success`, `neutral` or `skipped` (verify).
 
 Statuses and check runs are merged newest first into `RefFacts.statuses` (renamed if a clearer name fits). `evaluate-rulesets.ts` then needs no new branch.
+
 - A run's time is its `completedAt`, falling back to `updatedAt`.
 - A run maps to the same three states as in the combined state above.
 
@@ -150,15 +160,15 @@ Mirrored checks are attributed to the sync bot. Pinning `integration_id` to the 
 
 The events join `WEBHOOK_EVENTS` in `@ghost/webhooks` with permission `checks`, in Ghost's format:
 
-| Event | Fired when | Delivered to |
-|---|---|---|
-| `check_run.created` | a run is created | subscribed repository and organization webhooks, and subscribed apps with `checks: read` |
-| `check_run.completed` | a run first becomes completed | same as above |
-| `check_run.rerequested` | someone re-runs it | the owning app only |
-| `check_run.requested_action` | someone presses one of its action buttons; the payload carries `requested_action.identifier` | the owning app only |
-| `check_suite.completed` | all of a suite's runs are completed | subscribed webhooks and apps, as for `check_run.created` |
-| `check_suite.requested` | a suite is created automatically by a push | the owning app only |
-| `check_suite.rerequested` | someone re-runs all of it | the owning app only |
+| Event                        | Fired when                                                                                   | Delivered to                                                                             |
+| ---------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `check_run.created`          | a run is created                                                                             | subscribed repository and organization webhooks, and subscribed apps with `checks: read` |
+| `check_run.completed`        | a run first becomes completed                                                                | same as above                                                                            |
+| `check_run.rerequested`      | someone re-runs it                                                                           | the owning app only                                                                      |
+| `check_run.requested_action` | someone presses one of its action buttons; the payload carries `requested_action.identifier` | the owning app only                                                                      |
+| `check_suite.completed`      | all of a suite's runs are completed                                                          | subscribed webhooks and apps, as for `check_run.created`                                 |
+| `check_suite.requested`      | a suite is created automatically by a push                                                   | the owning app only                                                                      |
+| `check_suite.rerequested`    | someone re-runs all of it                                                                    | the owning app only                                                                      |
 
 The owning-app-only events are not subscribable, like the installation events. They reach the app whatever it subscribed to, as long as it holds `checks` (Claude's call; GitHub's apps subscribe to `check_run` as a whole, which Ghost's per-action names cannot mirror).
 
@@ -169,6 +179,7 @@ Chat-format renderers (Discord, Slack, `lib/webhooks/formats/`) render the creat
 ## GitHub REST (compat layer, `apps/api/src/github/rest/checks/`)
 
 GitHub's paths, request bodies and response shapes:
+
 - `POST /repos/:owner/:repo/check-runs`
 - `GET` and `PATCH /repos/:owner/:repo/check-runs/:id`
 - `GET /repos/:owner/:repo/check-runs/:id/annotations`
@@ -199,6 +210,7 @@ OpenAPI types regenerate from the API. Run `bun run openapi` against a throwaway
 ## GraphQL
 
 Replace the placeholders in `placeholders.type.ts` with real `CheckRun` and `CheckSuite` nodes:
+
 - `CheckRun`: name, status, conclusion, startedAt, completedAt, detailsUrl, title, summary, text, `annotations` (connection), `checkSuite`, `isRequired(pullRequestNumber:)`, plus the fields `gh pr checks` and `gh run` query (verify against gh's queries).
 - `CheckSuite`: `app`, status, conclusion, `checkRuns`, and `workflowRun: null`.
 

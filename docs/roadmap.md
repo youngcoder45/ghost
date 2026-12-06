@@ -6,6 +6,7 @@ API routes, DB schema, web pages and auth plugins.
 ## Done
 
 ### Git hosting
+
 - [x] Create repositories (public/private), fork
 - [x] Push/clone over HTTP (Basic auth)
 - [x] Push/clone over SSH, SSH key management
@@ -13,6 +14,7 @@ API routes, DB schema, web pages and auth plugins.
 - [x] GPG commit signature verification, Verified badges, GPG key management
 
 ### Code browsing
+
 - [x] Tree, blob, raw files, README rendering
 - [x] Branch list, commit history, single commit diff and patch
 - [x] Blame (cached in Redis by commit and path) and per-file history
@@ -21,28 +23,33 @@ API routes, DB schema, web pages and auth plugins.
 - [x] Git submodules: pinned commit and link in the tree, pointer changes in diffs, recursive clones
 
 ### Issues
+
 - [x] Create, edit, close, reopen
 - [x] Comments, labels, assignees, timeline
 - [x] `#123` cross references between issues and pull requests
 
 ### Pull requests
+
 - [x] Compare branches, create, view commits/files/patch
 - [x] Merge: merge commit, squash, rebase
 - [x] Closing issues from pull requests
 - [x] Review requests for users and teams, and CODEOWNERS (`.ghost/CODEOWNERS` first). The "require review from code owners" rule waits for branch protection rulesets (#62)
 
 ### Users and accounts
+
 - [x] Profile, contribution graph, avatar
 - [x] Stars, dashboard
 - [x] Multiple emails with verification, password reset, sessions, API keys
 - [x] Organizations: create/invite/accept UI (Better Auth plugin only)
 
 ### Other
+
 - [x] OG images, docs site, Grafana/metrics, themes
 
 ## Not done
 
 ### Tier 1: obvious gaps
+
 1. [x] **Repository settings.** `PATCH`/`DELETE /repositories/:username/:slug`
    and a Settings tab: rename, description, visibility, default branch,
    delete. Delete purges the log, cache and search shards before it answers
@@ -94,6 +101,7 @@ API routes, DB schema, web pages and auth plugins.
    by an edit, per-user email preferences.
 
 ### Tier 2: platform
+
 9. [x] **Webhooks.** Push/PR/issue events, HMAC signing, delivery log,
    redelivery. Already advertised on the landing page. Consume the outbox
    ([0029](0029-events-go-through-an-outbox.md)); push events are not
@@ -113,20 +121,23 @@ API routes, DB schema, web pages and auth plugins.
     rejects read-only actors. Verify and update the doc.
 
 ### Organizations, later
+
 - [ ] **Audit log.** Member added or removed, role changed, repository
-      transferred, settings changed; filterable by actor and action.
+  transferred, settings changed; filterable by actor and action.
 - [ ] **Custom organization roles.** Better Auth's dynamic access control is
-      on, but only the built-in roles grant repository access.
+  on, but only the built-in roles grant repository access.
 - [ ] **Blocking users** at organization level.
 - [x] **Organization webhooks.** Organization secrets come with the CI runner (#87).
 - [ ] **Security policy:** required two-factor for members (needs #11), SSO /
-      SAML, verified domains.
+  SAML, verified domains.
 
 ### Branches, later
+
 - [ ] **Branch protection.** Deferred from #7: required reviews (needs #5) and the code owner review rule (CODEOWNERS is done),
-      required status checks (needs #10), no force push, no deletion.
+  required status checks (needs #10), no force push, no deletion.
 
 ### Tier 3: nice to have
+
 14. [ ] Milestones, issue templates, reactions, lock conversation
 15. [ ] Follow users, activity feed, explore/trending
 16. [ ] Web file editor, file upload. Blame and per-file history are done.
@@ -142,6 +153,7 @@ API routes, DB schema, web pages and auth plugins.
 Every open issue, in the order to take it. The tiers above say what is missing; this says what comes next. Items in the same step can run side by side.
 
 ### 1. GitHub compatibility (#57)
+
 Tools built for GitHub working against Ghost unchanged. Milestones 1 (auth, repositories, issues over GraphQL), 2 (REST v3 for issues, comments and labels, #112), 3 (pull requests, #114) and 4 (releases, #115) are done, as are REST review comments and reviews (Ghost [#68](https://web.ghost.procrastinator.fyi/ghost/ghost/issues/68)), commit statuses with `gh pr checks` (#61), and token uploads on GitHub's user-attachments route (Ghost [#82](https://web.ghost.procrastinator.fyi/ghost/ghost/issues/82)). Review requests and CODEOWNERS are served too; two `gh` gaps remain: `gh pr edit --add-reviewer/--remove-reviewer` fails with 422 on hosts other than github.com while a pending user reviewer has a display name set (`gh` sends `login (Name)` back as a login), and `gh pr create --reviewer org/team` needs GraphQL `organization.teams`, which Ghost does not have yet.
 
 1. #109 Ghost Apps, then #106 OpenID Connect, then #107 dynamic client registration.
@@ -158,6 +170,7 @@ Alongside, small and independent: #116 search across repositories, #117 `updateR
 12. #65 Sign in with OIDC providers, then #79 organization security policy (needs #63 and #65).
 
 ### 3. Issues and pull requests (tier 3, roadmap 14)
+
 13. #82 Lock conversations (#111 is a duplicate with the GitHub compatibility part).
 14. #72 Milestones.
 15. #74 Reactions.
@@ -168,16 +181,19 @@ Alongside, small and independent: #116 search across repositories, #117 `updateR
 Each of 13 to 15 also fills a field the compatibility layer answers empty today (`locked`, `milestone`, `reactions`).
 
 ### 4. Code browsing and editing (roadmap 16, 18)
+
 19. ~~#71 Blame and per-file history.~~ Done.
 20. #70 Edit, create and upload files in the browser.
 21. #66 Download source archives.
 22. #88 Delete tags from the UI.
 
 ### 5. Organizations, later
+
 23. #77 Custom organization roles.
 24. #78 Block users at the organization level.
 
 ### 6. Larger projects
+
 25. #87 CI runner and organization secrets. Builds on #61.
 26. #75 Repository mirroring.
 27. #83 Follow users and an activity feed, then #84 explore and trending.

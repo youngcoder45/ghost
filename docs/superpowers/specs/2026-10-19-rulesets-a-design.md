@@ -65,12 +65,12 @@ Every active ruleset that targets a ref applies. The rules add up: if any applic
 
 ### Rules
 
-| Rule | Refuses |
-|---|---|
-| `creation` | creating a targeted ref |
-| `update` | moving a targeted ref, by push or by merging a pull request into it |
-| `deletion` | deleting a targeted ref |
-| `non_fast_forward` | moving a targeted ref to a commit that does not contain its current one |
+| Rule                      | Refuses                                                                                |
+| ------------------------- | -------------------------------------------------------------------------------------- |
+| `creation`                | creating a targeted ref                                                                |
+| `update`                  | moving a targeted ref, by push or by merging a pull request into it                    |
+| `deletion`                | deleting a targeted ref                                                                |
+| `non_fast_forward`        | moving a targeted ref to a commit that does not contain its current one                |
 | `required_linear_history` | moving or creating a targeted ref so it reaches a merge commit it did not reach before |
 
 Notes:
@@ -81,11 +81,11 @@ Notes:
 
 ### Bypass actors
 
-| `actor_type` | `actor_id` | Who it covers |
-|---|---|---|
-| `RepositoryRole` | the role (`write`, `maintain`, `admin`) | anyone whose role on the repository is at least this |
-| `Team` | the team id | members of that team |
-| `OrganizationAdmin` | ignored (GitHub sends `1`) | organization administrators (`administers`) |
+| `actor_type`        | `actor_id`                              | Who it covers                                        |
+| ------------------- | --------------------------------------- | ---------------------------------------------------- |
+| `RepositoryRole`    | the role (`write`, `maintain`, `admin`) | anyone whose role on the repository is at least this |
+| `Team`              | the team id                             | members of that team                                 |
+| `OrganizationAdmin` | ignored (GitHub sends `1`)              | organization administrators (`administers`)          |
 
 GitHub identifies the built-in repository roles by number (`2` maintain, `4` write, `5` admin, as GitHub's API and the Terraform provider use them; verify against a live GitHub response before release). Accept and return these numbers in the REST API, and map them to Ghost's roles. Teams are identified by a numeric id in REST, so `team` gains a `numeric_id` like `organization` has.
 
@@ -128,13 +128,13 @@ Evaluate in `git.service.ts` `commitToLog`, beside the existing `refs/pull/*` re
 
 **API writes.** These callers know their facts without git:
 
-| Caller | Transition | Facts |
-|---|---|---|
-| `repository-branches.service` create | create | none |
-| `repository-branches.service` delete | delete | none |
-| `pull-requests.service` merge | update | fast-forward; merge commit when the method is `merge` |
-| `reviews.service` apply suggestion | update of the head branch | fast-forward, no merge commit |
-| `releases.service` create and delete tag | create or delete | none |
+| Caller                                   | Transition                | Facts                                                 |
+| ---------------------------------------- | ------------------------- | ----------------------------------------------------- |
+| `repository-branches.service` create     | create                    | none                                                  |
+| `repository-branches.service` delete     | delete                    | none                                                  |
+| `pull-requests.service` merge            | update                    | fast-forward; merge commit when the method is `merge` |
+| `reviews.service` apply suggestion       | update of the head branch | fast-forward, no merge commit                         |
+| `releases.service` create and delete tag | create or delete          | none                                                  |
 
 ### Race safety
 
@@ -366,15 +366,15 @@ The failing tests written before the build pin these names and shapes. Change th
 
 Under `/api/repositories/:owner/:repo`:
 
-| Endpoint | Who | Answers |
-|---|---|---|
-| `GET /rulesets` | read | `{ rulesets }` |
-| `POST /rulesets` | admin | 201 with the ruleset |
-| `GET /rulesets/:id` | read | the ruleset |
-| `PUT /rulesets/:id` | admin | 200, replaces the whole ruleset |
-| `DELETE /rulesets/:id` | admin | 204 |
-| `POST /rulesets/preview` | admin | `{ target, include, exclude }` gives `{ refs }`: the existing full refs it targets, sorted |
-| `GET /protected-refs?target=branch\|tag` | read | `{ refs: { [ref]: { rules, bypass } } }`, where `rules` are the active rule types and `bypass` is `always`, `pull_requests_only` or `never` for the viewer |
+| Endpoint                                 | Who   | Answers                                                                                                                                                    |
+| ---------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /rulesets`                          | read  | `{ rulesets }`                                                                                                                                             |
+| `POST /rulesets`                         | admin | 201 with the ruleset                                                                                                                                       |
+| `GET /rulesets/:id`                      | read  | the ruleset                                                                                                                                                |
+| `PUT /rulesets/:id`                      | admin | 200, replaces the whole ruleset                                                                                                                            |
+| `DELETE /rulesets/:id`                   | admin | 204                                                                                                                                                        |
+| `POST /rulesets/preview`                 | admin | `{ target, include, exclude }` gives `{ refs }`: the existing full refs it targets, sorted                                                                 |
+| `GET /protected-refs?target=branch\|tag` | read  | `{ refs: { [ref]: { rules, bypass } } }`, where `rules` are the active rule types and `bypass` is `always`, `pull_requests_only` or `never` for the viewer |
 
 - A ruleset is `{ id, name, target, enforcement, include, exclude, bypassActors, rules, createdAt, updatedAt }`, with patterns in stored form. `bypassActors` is left out for viewers who are not admins.
 - Status codes:

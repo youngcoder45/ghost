@@ -7,6 +7,7 @@
 **Goal:** One Redis-backed rate limiter that every Ghost transport counts against and every API response reports, with GitHub's headers.
 
 **Architecture:**
+
 - **Limiter:** an `@Injectable()` limiter does one atomic Lua call per budget against Redis, giving a fixed one-minute window that starts at the first request. Pure helpers in `lib/rate-limit/` turn its answer into headers and errors.
 - **Callers:** a global guard counts Ghost's own routes and GitHub REST, after `ApiKeyAuthGuard`. `GithubAuthMiddleware` counts GraphQL (and, first, all of `/api/v3`), so an over-budget GraphQL request is refused before Apollo. Express middleware counts the Better Auth sign-in routes. `GitBasicAuthMiddleware` and the SSH server count git.
 
@@ -53,18 +54,18 @@
 
 ## File Structure
 
-| Path | Responsibility |
-|---|---|
-| `apps/api/src/lib/rate-limit/budgets.ts` | Budget type, reading limits from config |
-| `apps/api/src/lib/rate-limit/headers.ts` | Decision to headers |
-| `apps/api/src/lib/rate-limit/rate-limit.errors.ts` | `RateLimitedError` (429), `RateLimiterUnavailableError` (503); replaces #115's `lib/api-keys/api-keys.errors.ts` |
-| `apps/api/src/lib/rate-limit/request-identity.ts` | Which account or IP a request is counted as, and whether it is the web app |
-| `apps/api/src/lib/http/secrets-match.ts` | Constant-time secret comparison, shared with `ImporterSecretGuard` |
-| `apps/api/src/services/rate-limit/rate-limiter.service.ts` | Redis client use, the Lua consume |
-| `apps/api/src/rate-limit/rate-limit.module.ts` | Global module: Redis client provider, limiter, guard |
-| `apps/api/src/rate-limit/rate-limit.guard.ts` | Global guard and the `@ExpensiveRead()` / `@NotRateLimited()` decorators |
-| `apps/api/src/rate-limit/auth-rate-limit.middleware.ts` | Better Auth sign-in, sign-up and reset budgets |
-| Deleted | `lib/http/rate-limit.ts` (+ spec), `lib/api-keys/api-keys.errors.ts`, `ThrottlerModule` in `repositories.module.ts`, `@nestjs/throttler` dependency |
+| Path                                                       | Responsibility                                                                                                                                      |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/src/lib/rate-limit/budgets.ts`                   | Budget type, reading limits from config                                                                                                             |
+| `apps/api/src/lib/rate-limit/headers.ts`                   | Decision to headers                                                                                                                                 |
+| `apps/api/src/lib/rate-limit/rate-limit.errors.ts`         | `RateLimitedError` (429), `RateLimiterUnavailableError` (503); replaces #115's `lib/api-keys/api-keys.errors.ts`                                    |
+| `apps/api/src/lib/rate-limit/request-identity.ts`          | Which account or IP a request is counted as, and whether it is the web app                                                                          |
+| `apps/api/src/lib/http/secrets-match.ts`                   | Constant-time secret comparison, shared with `ImporterSecretGuard`                                                                                  |
+| `apps/api/src/services/rate-limit/rate-limiter.service.ts` | Redis client use, the Lua consume                                                                                                                   |
+| `apps/api/src/rate-limit/rate-limit.module.ts`             | Global module: Redis client provider, limiter, guard                                                                                                |
+| `apps/api/src/rate-limit/rate-limit.guard.ts`              | Global guard and the `@ExpensiveRead()` / `@NotRateLimited()` decorators                                                                            |
+| `apps/api/src/rate-limit/auth-rate-limit.middleware.ts`    | Better Auth sign-in, sign-up and reset budgets                                                                                                      |
+| Deleted                                                    | `lib/http/rate-limit.ts` (+ spec), `lib/api-keys/api-keys.errors.ts`, `ThrottlerModule` in `repositories.module.ts`, `@nestjs/throttler` dependency |
 
 ---
 
@@ -73,39 +74,75 @@
 **Issue slice:** "Rate limiting 1/4: Redis-backed limiter and core budget"
 
 **Files:**
+
 - Create: `lib/rate-limit/budgets.ts`, `lib/rate-limit/headers.ts`, `lib/rate-limit/rate-limit.errors.ts`, `services/rate-limit/rate-limiter.service.ts`, `rate-limit/rate-limit.module.ts`
 - Modify: `apps/api/package.json` (add `ioredis`), `app.module.ts` (import `RateLimitModule`), `test/harness.ts`, `test/global-setup.ts`, `.github/workflows/api.yml` (redis service + `TEST_REDIS_URL`), `docker/compose.yaml`, `docker/setup.sh`, `docker/setup.ps1`, `apps/docs/content/docs/self-hosting/configuration.mdx`
 - Test: `services/rate-limit/rate-limiter.service.spec.ts` (runs against `TEST_REDIS_URL`, skipped without it), `lib/rate-limit/headers.spec.ts`
 
 **Interfaces (produces):**
+
 ```ts
 // lib/rate-limit/budgets.ts
-export type RateLimitResource = 'core' | 'search' | 'auth' | 'git' | 'web';
-export type Budget = { name: string; resource: RateLimitResource; limit: number };
-export type Budgets = Record<'core' | 'coreAnonymous' | 'search' | 'signIn' | 'failedSignIn' | 'signUp' | 'web' | 'webAnonymous' | 'git' | 'badToken', Budget>;
+export type RateLimitResource = "core" | "search" | "auth" | "git" | "web";
+export type Budget = {
+  name: string;
+  resource: RateLimitResource;
+  limit: number;
+};
+export type Budgets = Record<
+  | "core"
+  | "coreAnonymous"
+  | "search"
+  | "signIn"
+  | "failedSignIn"
+  | "signUp"
+  | "web"
+  | "webAnonymous"
+  | "git"
+  | "badToken",
+  Budget
+>;
 export function rateLimitBudgets(config: ConfigService): Budgets; // badToken: 20/min, resource 'auth', not configurable (as today)
 
 // lib/rate-limit/headers.ts
-export type RateLimitDecision = { budget: Budget; used: number; remaining: number; resetAt: number /* epoch s */; retryAfter: number /* s, >= 1 */; allowed: boolean };
-export function rateLimitHeaders(decision: RateLimitDecision): Record<string, string>; // adds Retry-After only when !allowed
+export type RateLimitDecision = {
+  budget: Budget;
+  used: number;
+  remaining: number;
+  resetAt: number /* epoch s */;
+  retryAfter: number /* s, >= 1 */;
+  allowed: boolean;
+};
+export function rateLimitHeaders(
+  decision: RateLimitDecision,
+): Record<string, string>; // adds Retry-After only when !allowed
 export function tightest(decisions: RateLimitDecision[]): RateLimitDecision; // refused first, else fewest remaining
 
 // lib/rate-limit/rate-limit.errors.ts
-export class RateLimitedError extends DomainError { status = 429; readonly headers: Record<string, string>; constructor(decision: RateLimitDecision) }
-export class RateLimiterUnavailableError extends DomainError { status = 503 }
-export const GITHUB_RATE_LIMIT_DOCUMENTATION_URL = 'https://docs.github.com/rest/using-the-rest-api/rate-limits-for-the-rest-api';
+export class RateLimitedError extends DomainError {
+  status = 429;
+  readonly headers: Record<string, string>;
+  constructor(decision: RateLimitDecision);
+}
+export class RateLimiterUnavailableError extends DomainError {
+  status = 503;
+}
+export const GITHUB_RATE_LIMIT_DOCUMENTATION_URL =
+  "https://docs.github.com/rest/using-the-rest-api/rate-limits-for-the-rest-api";
 
 // services/rate-limit/rate-limiter.service.ts
-export const REDIS = Symbol('REDIS');
-@Injectable() export class RateLimiterService {
+export const REDIS = Symbol("REDIS");
+@Injectable()
+export class RateLimiterService {
   consume(budget: Budget, key: string): Promise<RateLimitDecision>; // counts unless already over
-  peek(budget: Budget, key: string): Promise<RateLimitDecision>;    // never counts
+  peek(budget: Budget, key: string): Promise<RateLimitDecision>; // never counts
 }
 ```
 
 - [x] **Step 1 (Claude): Write the failing tests**
 
 `rate-limiter.service.spec.ts`. Each test uses a fresh random key.
+
 - `counts down and reports the window`: 3 consumes on a limit-3 budget give `used` 1, 2, 3, `remaining` 2, 1, 0, all `allowed`. `resetAt` is within `[now, now + 60]`.
 - `refuses past the limit without counting`: the 4th consume is `allowed: false` with `used: 3`. A following `peek` still shows `used: 3`.
 - `starts a fresh window when the old one expires`: a 1-second window budget, used up, then after 1.1 s `allowed` again with `used: 1`. (The service takes the window from a constructor-injected `windowMs`, default `60_000`, so the test can shorten it.)
@@ -114,6 +151,7 @@ export const REDIS = Symbol('REDIS');
 - `fails closed`: a service on a client pointed at a closed port rejects `consume` with `RateLimiterUnavailableError`.
 
 `headers.spec.ts`:
+
 - An allowed decision `{ limit 120, used 5, remaining 115, resetAt 1761480000 }` gives exactly `X-RateLimit-Limit: '120'`, `X-RateLimit-Remaining: '115'`, `X-RateLimit-Used: '5'`, `X-RateLimit-Reset: '1761480000'`, `X-RateLimit-Resource: 'core'`, and no `Retry-After`.
 - A refused one adds `Retry-After` equal to `String(retryAfter)`.
 - `tightest` prefers a refused decision, else the lowest `remaining`.
@@ -127,6 +165,7 @@ Expected: FAIL. The modules do not exist.
 
 - Key layout: `ratelimit:{budget.name}:{key}`.
 - Consume is a single `EVAL` of this script (`KEYS[1]` = key, `ARGV` = limit, windowMs, count 1/0), returning `{used, pttl, allowed}`:
+
   ```lua
   local used = tonumber(redis.call('GET', KEYS[1]) or '0')
   if used >= tonumber(ARGV[1]) then return {used, redis.call('PTTL', KEYS[1]), 0} end
@@ -164,6 +203,7 @@ Run the Step 2 command. Expected: PASS. Then audit the diff for weakened tests.
 **Issue slice:** same as Task 1 (1/4). The budget counts by account only if the account is known.
 
 **Files:**
+
 - Modify: `auth/api-key-auth.guard.ts`. With a token on a `PUBLIC` or `OPTIONAL` route, verify it and sign in exactly as on a protected route: same 401, scope 403 and `COOKIE_ONLY` 403 checks, and the same session shape. Skip this when `request.githubViewer !== undefined` or `'actor' in request`, because the transport's middleware already authenticated it. Without a token, keep `super.canActivate`.
 - Modify: `lib/openapi.ts`, the token scheme description: "A token on a public route acts as its owner; a bad one is refused with 401."
 - Test: `auth/api-key-auth.guard.spec.ts`, `test/github-scopes.e2e-spec.ts` (or a new `test/public-route-tokens.e2e-spec.ts`)
@@ -173,6 +213,7 @@ Run the Step 2 command. Expected: PASS. Then audit the diff for weakened tests.
 - [x] **Step 1 (Claude): Write the failing tests**
 
 Unit (`api-key-auth.guard.spec.ts`), replacing `leaves tokens on optional routes to their own auth, as git and LFS do` and `leaves tokens on public routes to the route`:
+
 - `signs a token in on a public route`: flag `PUBLIC` gives `resolves true`, and `request.user` is the owner.
 - `signs a token in on an optional route`: same with `OPTIONAL`.
 - `refuses a bad token on a public route`: rejects with `UnauthorizedException`.
@@ -180,6 +221,7 @@ Unit (`api-key-auth.guard.spec.ts`), replacing `leaves tokens on optional routes
 - `leaves requests the GitHub middleware authenticated alone`: `request.githubViewer = null` gives `verifyApiKey` not called.
 
 e2e:
+
 - `a token on a public route sees what its owner sees`: the owner creates a private repository. `GET /api/repositories/{owner}/{private}` with the owner's PAT is 200, and without it is 404.
 - `a bad token on a public route is 401`: `GET /api/repositories/{owner}/{public}` with `Bearer ghost_pat_nope` gives 401.
 
@@ -195,6 +237,7 @@ e2e:
 **Issue slice:** same as Task 1 (1/4). After this task the provider gets honest headers.
 
 **Files:**
+
 - Create: `rate-limit/rate-limit.guard.ts`, `lib/rate-limit/request-identity.ts`
 - Modify:
   - `app.module.ts`: register `RateLimitGuard` as `APP_GUARD` directly after `ApiKeyAuthGuard`.
@@ -212,6 +255,7 @@ e2e:
 - Test: `test/rate-limit.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 2's signed-in `request.user` for token callers; Task 1's `RateLimiterService`, `rateLimitBudgets`, `rateLimitHeaders`, `tightest`, `RateLimitedError`.
 - Produces:
 ```ts
@@ -229,6 +273,7 @@ export const NotRateLimited: () => ClassDecorator & MethodDecorator;
 - [ ] **Step 1 (Claude): Write the failing e2e tests** in `test/rate-limit.e2e-spec.ts`
 
 The app starts with `RATE_LIMIT_PER_MINUTE: '5'`, `RATE_LIMIT_ANONYMOUS_PER_MINUTE: '3'` and `RATE_LIMIT_SEARCH_PER_MINUTE: '2'`. One account signs up with a session cookie and two PATs.
+
 - `reports the core budget on a 200 from Ghost's API`: `GET /api/notifications` with PAT 1 gives `x-ratelimit-limit` `'5'`, `remaining` `'4'`, `used` `'1'`, `resource` `'core'`, and `reset` within 61 s of now as epoch seconds.
 - `shares one budget across tokens, the session and both APIs`: PAT 1 on `/api/notifications`, PAT 2 on `/api/v3/user`, then the cookie on `/api/notifications` give `remaining` `4`, `3`, `2`, in order, across one fresh account.
 - `counts a token on a sign-in-optional route by its account, not its IP`: on `GET /api/repositories/{owner}/{repo}` (public repo) with a PAT, `x-ratelimit-limit` is `'5'`, not `'3'`.
@@ -270,6 +315,7 @@ Expected: `rate-limit.e2e-spec.ts` passes, and the full suite shows no failures 
 **Issue slice:** "Rate limiting 2/4: separate budget for the web app"
 
 **Files:**
+
 - Create: `lib/http/secrets-match.ts`
 - Modify:
   - `lib/rate-limit/request-identity.ts`: add the web flag.
@@ -283,14 +329,22 @@ Expected: `rate-limit.e2e-spec.ts` passes, and the full suite shows no failures 
 - Test: `test/rate-limit.e2e-spec.ts` (new describe block), `lib/http/secrets-match.spec.ts`
 
 **Interfaces:**
+
 ```ts
-export function secretsMatch(given: string | undefined, expected: string | undefined): boolean; // false when either is empty; sha256 both, timingSafeEqual
-export function isWebApp(request: Pick<Request, 'headers'>, secret: string | undefined): boolean;
+export function secretsMatch(
+  given: string | undefined,
+  expected: string | undefined,
+): boolean; // false when either is empty; sha256 both, timingSafeEqual
+export function isWebApp(
+  request: Pick<Request, "headers">,
+  secret: string | undefined,
+): boolean;
 ```
 
 - [ ] **Step 1 (Claude): Write the failing tests**
 
 The app runs with `WEB_API_SECRET: 'web-secret'`, `RATE_LIMIT_WEB_PER_MINUTE: '7'` and `RATE_LIMIT_PER_MINUTE: '5'`.
+
 - `counts the web app against its own budget`: a cookie request with `x-ghost-web-secret: web-secret` reports `limit` `'7'` and `resource` `'web'`. A following request with the same cookie and no header reports `limit` `'5'` and `remaining` `'4'`, so `core` was untouched.
 - `counts a wrong secret against core`: header `wrong` gives `resource` `'core'`.
 - `counts anonymous web traffic by the forwarded IP` (with `RAILWAY_SERVICE_ID` set): two `x-real-ip` values each start at `used: 1`.
@@ -308,6 +362,7 @@ The app runs with `WEB_API_SECRET: 'web-secret'`, `RATE_LIMIT_WEB_PER_MINUTE: '7
 **Issue slice:** "Rate limiting 3/4: authentication budgets"
 
 **Files:**
+
 - Create: `rate-limit/auth-rate-limit.middleware.ts`
 - Modify:
   - `rate-limit.module.ts`: apply the middleware to the paths below, ahead of Better Auth's handler. If Nest middleware cannot run ahead of `@thallesp/nestjs-better-auth`'s mount, register it in `app.setup.ts` before the auth module mounts instead.
@@ -317,10 +372,12 @@ The app runs with `WEB_API_SECRET: 'web-secret'`, `RATE_LIMIT_WEB_PER_MINUTE: '7
 - Test: `test/auth-rate-limit.e2e-spec.ts`, `auth/api-key-auth.guard.spec.ts` (the fake limiter replaces the `Map`-based tests)
 
 **Paths** (under `/api/auth`):
+
 - `signIn`: `/sign-in/email`, `/sign-in/username`, `/two-factor/verify-totp`, `/two-factor/verify-otp`, `/two-factor/verify-backup-code`, `/passkey/verify-authentication`.
 - `signUp`: `/sign-up/email`, `/request-password-reset`, `/forget-password`, `/reset-password`, `/send-verification-email`. The last one is the plan's call: it sends mail like the rest, and Better Auth's limiter that guarded it is now off.
 
 **Behaviour:**
+
 - **Sign-in paths:** `peek` the `failedSignIn` budget first. If it is spent, refuse. Otherwise `consume` `signIn`. On `res.on('finish')` with a status of 400–499 other than 429, `consume` `failedSignIn`.
 - **Sign-up paths:** `consume` `signUp`.
 - **Key:** always the client IP (`clientIp`).
@@ -329,6 +386,7 @@ The app runs with `WEB_API_SECRET: 'web-secret'`, `RATE_LIMIT_WEB_PER_MINUTE: '7
 - [ ] **Step 1 (Claude): Write the failing tests**
 
 The app runs with `RATE_LIMIT_SIGN_IN_PER_MINUTE: '4'`, `RATE_LIMIT_FAILED_SIGN_IN_PER_MINUTE: '2'` and `RATE_LIMIT_SIGN_UP_PER_MINUTE: '2'`. Each test sends its own `x-real-ip` with `RAILWAY_SERVICE_ID` set.
+
 - `limits sign-in attempts per IP`: 4 correct sign-ins get 200, and the 5th gets 429 with `retry-after`, `x-ratelimit-resource` `'auth'` and `remaining` `'0'`.
 - `limits failed sign-ins more tightly`: 2 wrong passwords get 401, then the 3rd attempt, even with the right password, gets 429.
 - `limits sign-up and password reset per IP`: 2 sign-ups pass, and the 3rd is 429. The reset request on the same IP is also 429, because the budget is shared.
@@ -348,6 +406,7 @@ The app runs with `RATE_LIMIT_SIGN_IN_PER_MINUTE: '4'`, `RATE_LIMIT_FAILED_SIGN_
 **Issue slice:** "Rate limiting 4/4: git over HTTP and SSH"
 
 **Files:**
+
 - Modify:
   - `git/middleware/git-basic-auth/git-basic-auth.middleware.ts`: after `resolveKey`, skip `info/lfs/objects/` paths. Otherwise `consume` the `git` budget by `actor.userId`, else by `clientIp`. Set the headers. Over budget, send `429` with `Content-Type: text/plain` and body `API rate limit exceeded; try again in {n} seconds\n`, with no `WWW-Authenticate`.
   - `services/git/ssh/ssh-server.service.ts`: in `exec`, after parsing and before `authorize`, when `actor` is set, `consume` `git` by `actor.userId`. Over budget, write `ghost: API rate limit exceeded; try again in {n} seconds\n` to stderr and `end(channel, 1)`. Anonymous SSH is not counted, because Railway hides client IPs.
@@ -357,6 +416,7 @@ The app runs with `RATE_LIMIT_SIGN_IN_PER_MINUTE: '4'`, `RATE_LIMIT_FAILED_SIGN_
 - [ ] **Step 1 (Claude): Write the failing tests**
 
 The app runs with `RATE_LIMIT_GIT_PER_MINUTE: '3'`, SSH on (host key and port as in `lfs.e2e-spec.ts`), and one account with a PAT and an SSH key.
+
 - `limits git over HTTP per account`: 3 `info/refs` with the PAT get 200 with `x-ratelimit-resource` `'git'`. The 4th gets 429 with `retry-after`, a text body, and no `www-authenticate`.
 - `does not count LFS object transfers`: after the budget is spent, `GET info/lfs/objects/{oid}` is not a 429.
 - `shares the git budget with SSH`: spend 2 over HTTP. Then `git ls-remote` over SSH succeeds once, and a second `git ls-remote` over SSH fails with stderr containing `API rate limit exceeded`.

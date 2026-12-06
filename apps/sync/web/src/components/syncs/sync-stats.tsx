@@ -17,12 +17,21 @@ const STATS: [keyof SyncCounts, string][] = [
 export function SyncStats({ counts }: { counts: SyncCounts }) {
   return (
     <Panel as="section">
-      <h2 className="border-b border-zinc-200 px-4 py-3 text-sm font-medium dark:border-zinc-800">Paired on both sides</h2>
+      <h2 className="border-b border-zinc-200 px-4 py-3 text-sm font-medium dark:border-zinc-800">
+        Paired on both sides
+      </h2>
       <dl className="flex flex-col py-1.5">
         {STATS.map(([key, label]) => (
-          <div key={key} className="flex items-baseline justify-between px-4 py-1.5 text-[13px]">
+          <div
+            key={key}
+            className="flex items-baseline justify-between px-4 py-1.5 text-[13px]"
+          >
             <dt className="text-zinc-500 dark:text-zinc-400">{label}</dt>
-            <dd className={`font-medium tabular-nums ${counts[key] ? "" : "text-zinc-400 dark:text-zinc-600"}`}>{counts[key] ?? 0}</dd>
+            <dd
+              className={`font-medium tabular-nums ${counts[key] ? "" : "text-zinc-400 dark:text-zinc-600"}`}
+            >
+              {counts[key] ?? 0}
+            </dd>
           </div>
         ))}
       </dl>

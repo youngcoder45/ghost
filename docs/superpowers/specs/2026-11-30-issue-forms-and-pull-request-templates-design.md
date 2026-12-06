@@ -53,25 +53,25 @@ The first pass of #28 (uncommitted on `main` at the time of writing) added Markd
 
 Top level:
 
-| Key | Required | Notes |
-|---|---|---|
-| `name` | yes | non-empty string; shown in the chooser |
-| `description` | yes | non-empty string; shown in the chooser |
-| `body` | yes | non-empty array of elements; at least one element that is not `markdown` |
-| `title` | no | string the new issue's title starts with |
-| `labels` | no | list, or one comma-separated string |
-| `assignees` | no | list, or one comma-separated string; a leading `@` is dropped |
-| `projects`, `type` | no | accepted and ignored |
+| Key                | Required | Notes                                                                    |
+| ------------------ | -------- | ------------------------------------------------------------------------ |
+| `name`             | yes      | non-empty string; shown in the chooser                                   |
+| `description`      | yes      | non-empty string; shown in the chooser                                   |
+| `body`             | yes      | non-empty array of elements; at least one element that is not `markdown` |
+| `title`            | no       | string the new issue's title starts with                                 |
+| `labels`           | no       | list, or one comma-separated string                                      |
+| `assignees`        | no       | list, or one comma-separated string; a leading `@` is dropped            |
+| `projects`, `type` | no       | accepted and ignored                                                     |
 
 Elements (`type` selects which):
 
-| `type` | `attributes` | `validations.required` | `id` |
-|---|---|---|---|
-| `markdown` | `value` (required, non-empty) | not allowed | not allowed |
-| `input` | `label` (required), `description`, `placeholder`, `value` | allowed | optional |
-| `textarea` | `label` (required), `description`, `placeholder`, `value`, `render` | allowed | optional |
-| `dropdown` | `label` (required), `description`, `options` (required: non-empty, unique, none named `None`), `multiple`, `default` (index into `options`) | allowed | optional |
-| `checkboxes` | `label` (required), `description`, `options` (required: each `{ label, required? }`) | not allowed at element level; per option | optional |
+| `type`       | `attributes`                                                                                                                                | `validations.required`                   | `id`        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ----------- |
+| `markdown`   | `value` (required, non-empty)                                                                                                               | not allowed                              | not allowed |
+| `input`      | `label` (required), `description`, `placeholder`, `value`                                                                                   | allowed                                  | optional    |
+| `textarea`   | `label` (required), `description`, `placeholder`, `value`, `render`                                                                         | allowed                                  | optional    |
+| `dropdown`   | `label` (required), `description`, `options` (required: non-empty, unique, none named `None`), `multiple`, `default` (index into `options`) | allowed                                  | optional    |
+| `checkboxes` | `label` (required), `description`, `options` (required: each `{ label, required? }`)                                                        | not allowed at element level; per option | optional    |
 
 An `id` is letters, digits, `-` and `_`, unique within the form. Labels are unique within the form. Unknown top-level keys, unknown element types and unknown attributes are errors, as on GitHub.
 
@@ -87,7 +87,7 @@ An `id` is letters, digits, `-` and `_`, unique within the form. Labels are uniq
 
 joined by a blank line, where `<answer>` is:
 
-- `input` / `textarea`: the text, trimmed; inside a fence ```` ```<render> ```` … ```` ``` ```` when `render` is set and the text is not empty.
+- `input` / `textarea`: the text, trimmed; inside a fence ` ```<render> ` … ` ``` ` when `render` is set and the text is not empty.
 - `dropdown`: the chosen option, or the chosen options joined with `, ` when `multiple`.
 - `checkboxes`: one line per option, `- [X] <label>` when ticked and `- [ ] <label>` when not.
 - `_No response_` when an `input`, `textarea` or `dropdown` is left empty.
@@ -105,7 +105,7 @@ The web module that builds this is tested against fixtures copied from issues Gi
 Which files are checked, and reported when broken:
 
 - Only files in the issue template directory that counts (the first of `.ghost/ISSUE_TEMPLATE`, `.github/ISSUE_TEMPLATE` present), and only the pull request template files that count (the default template and the first `PULL_REQUEST_TEMPLATE/` directory). A file in a directory that does not count is not reported, as CODEOWNERS only reports the file in effect.
-- In the issue template directory: every `.md` file, every `.yml` / `.yaml` form, and `config.yml` / `config.yaml`. A `config.yml` that does not parse, or has an unknown key, or a contact link without a `name` or with a URL that is not http(s), is reported; the config still falls back as it does today (blank issues on, bad links dropped). A `.md` file without front matter is reported as not being a template, so a stray file is visible rather than silently missing. *(My call, from the anti-goal; it can show a banner on an imported repository's file GitHub ignored, a rare case.)*
+- In the issue template directory: every `.md` file, every `.yml` / `.yaml` form, and `config.yml` / `config.yaml`. A `config.yml` that does not parse, or has an unknown key, or a contact link without a `name` or with a URL that is not http(s), is reported; the config still falls back as it does today (blank issues on, bad links dropped). A `.md` file without front matter is reported as not being a template, so a stray file is visible rather than silently missing. _(My call, from the anti-goal; it can show a banner on an imported repository's file GitHub ignored, a rare case.)_
 - Pull request templates are plain Markdown and have nothing to validate.
 - Files with other extensions, binary files and files over the 1 MB render limit are not templates and are not reported.
 
@@ -136,13 +136,13 @@ New pull request:
 - `contactLinks: [RepositoryContactLink!]`: `name`, `about`, `url`.
 - `isBlankIssuesEnabled: Boolean!`.
 
-Exact shapes follow GitHub's schema as the conformance test reads it. Tests: the GraphQL e2e suite queries the new fields directly, and the gh e2e suite runs `gh issue create --template <name>` and `gh pr create --template <name>` and checks the created issue and pull request carry the template's body. gh resolves `--template` through the same `issueTemplates` / `pullRequestTemplates` queries its interactive prompt uses, so this proves gh reads them without adding a pseudo-terminal native module to the test toolchain. *(My call.)*
+Exact shapes follow GitHub's schema as the conformance test reads it. Tests: the GraphQL e2e suite queries the new fields directly, and the gh e2e suite runs `gh issue create --template <name>` and `gh pr create --template <name>` and checks the created issue and pull request carry the template's body. gh resolves `--template` through the same `issueTemplates` / `pullRequestTemplates` queries its interactive prompt uses, so this proves gh reads them without adding a pseudo-terminal native module to the test toolchain. _(My call.)_
 
 ### Bringing touched files to standard
 
 Every file this work changes is read whole against `docs/code-standards.md` and fixed, including the first pass's files (for example `isWebUrl` in `apps/api/src/lib/issues/issue-templates.ts` is a one-use helper that rule 13 inlines). This is the user's instruction and is meant literally: a file that is edited is brought fully to standard, pre-existing violations included. Notable cleanups are listed in the pull request description, and each cleanup keeps the file's existing tests green.
 
-Two calls keep that scope honest *(mine)*:
+Two calls keep that scope honest _(mine)_:
 
 - The template methods move out of `RepositoriesService` into their own `@Injectable` service (it needs the database to filter labels and users, so it is a real service), with its own controller module wiring. `repositories.service.ts` (2,555 lines) then returns to its state on `main` and is not part of this change.
 - Generated files are regenerated, never hand-edited, and are exempt: `apps/api/openapi.json` (`bun run openapi`), `apps/web/src/lib/api/v1.d.ts` (`bun run generate` in `apps/web`), and `apps/api/github.schema.gql` (written by Nest's code-first `autoSchemaFile` when the API starts outside production).

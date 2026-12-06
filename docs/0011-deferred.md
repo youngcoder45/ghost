@@ -55,7 +55,7 @@ Reading the whole log on every push is O(history). The plan is
 `checkpoint/<repoId>/<seq>` holding a materialized ref map and live layer list,
 after which readers fetch the newest checkpoint and only the entries beyond it.
 
-Checkpoints are *derived*, immutable, and named by seq, so writing one is
+Checkpoints are _derived_, immutable, and named by seq, so writing one is
 idempotent, two racing compactors write identical bytes, and a crash mid-write
 leaves nothing to clean up. Compaction must stay off the push critical path.
 `compactedThroughSeq` exists in the index format for this and is currently

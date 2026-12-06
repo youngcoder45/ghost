@@ -24,7 +24,11 @@ Apps that do not opt in, `gh` among them, keep tokens that never expire, as GitH
 Both grants on `POST /login/oauth/access_token` (device code and authorization code) answer as today when the app has the switch off:
 
 ```json
-{ "access_token": "ghost_pat_…", "token_type": "bearer", "scope": "repo,read:org" }
+{
+  "access_token": "ghost_pat_…",
+  "token_type": "bearer",
+  "scope": "repo,read:org"
+}
 ```
 
 With the switch on, they add the expiry and the refresh token:
@@ -53,10 +57,10 @@ On success the answer has the same shape as a grant with the switch on, with a n
 
 Errors answer `200` with `error` in the body, as GitHub does:
 
-| Case | `error` |
-| --- | --- |
-| Unknown, expired, already rotated, or issued to another app | `bad_refresh_token` |
-| `client_id` unknown, or `client_secret` missing or wrong | `incorrect_client_credentials` |
+| Case                                                        | `error`                        |
+| ----------------------------------------------------------- | ------------------------------ |
+| Unknown, expired, already rotated, or issued to another app | `bad_refresh_token`            |
+| `client_id` unknown, or `client_secret` missing or wrong    | `incorrect_client_credentials` |
 
 `client_secret` is required. Every OAuth app has one, and the built-in `gh` app has device flow only and is never issued a refresh token, so no public client reaches this grant.
 
@@ -102,15 +106,15 @@ Expired rows are deleted when a refresh finds them, and Authorized apps ignores 
 
 ## Code
 
-| File | Change |
-| --- | --- |
-| `apps/api/src/github/oauth/oauth.controller.ts` | `refreshGrant` branch; `issueKey` sets `expiresIn` and adds the refresh token when the app has the switch on |
-| `apps/api/src/lib/github/refresh-tokens.ts` | issue, hash, and rotate refresh tokens; the two lifetimes as constants |
-| `apps/api/src/lib/github/oauth-apps.ts` | `expireUserTokens` on `OauthApp` and `oauthAppColumns`, read from `oauth_client.metadata->>'expireUserTokens'` like `deviceFlow` |
-| `apps/api/src/resources/oauth-apps/` | DTO and update path take `expireUserTokens`; revoking an authorization and deleting an app also delete the matching refresh rows |
-| `apps/api/src/lib/auth.ts` | api-key plugin `keyExpiration.minExpiresIn` lowered to `ACCESS_TOKEN_EXPIRES_IN / 86400` (a third of a day), so an 8-hour key is accepted. Organization deletion already deletes its `oauth_client` rows, so the `client_id` cascade removes their refresh rows with no change there |
-| `apps/web/src/components/oauth-apps/` | "Expire user authorization tokens" switch in `oauth-app-fields.tsx`, next to "Enable device flow", with GitHub's help text |
-| `apps/api/openapi.json`, `apps/web/src/lib/api/v1.d.ts` | regenerated with `bun run openapi` |
+| File                                                    | Change                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/api/src/github/oauth/oauth.controller.ts`         | `refreshGrant` branch; `issueKey` sets `expiresIn` and adds the refresh token when the app has the switch on                                                                                                                                                                         |
+| `apps/api/src/lib/github/refresh-tokens.ts`             | issue, hash, and rotate refresh tokens; the two lifetimes as constants                                                                                                                                                                                                               |
+| `apps/api/src/lib/github/oauth-apps.ts`                 | `expireUserTokens` on `OauthApp` and `oauthAppColumns`, read from `oauth_client.metadata->>'expireUserTokens'` like `deviceFlow`                                                                                                                                                     |
+| `apps/api/src/resources/oauth-apps/`                    | DTO and update path take `expireUserTokens`; revoking an authorization and deleting an app also delete the matching refresh rows                                                                                                                                                     |
+| `apps/api/src/lib/auth.ts`                              | api-key plugin `keyExpiration.minExpiresIn` lowered to `ACCESS_TOKEN_EXPIRES_IN / 86400` (a third of a day), so an 8-hour key is accepted. Organization deletion already deletes its `oauth_client` rows, so the `client_id` cascade removes their refresh rows with no change there |
+| `apps/web/src/components/oauth-apps/`                   | "Expire user authorization tokens" switch in `oauth-app-fields.tsx`, next to "Enable device flow", with GitHub's help text                                                                                                                                                           |
+| `apps/api/openapi.json`, `apps/web/src/lib/api/v1.d.ts` | regenerated with `bun run openapi`                                                                                                                                                                                                                                                   |
 
 Lowering `minExpiresIn` also lets a user create an API key in settings that expires sooner than a day. That is harmless and is not exposed by the settings form.
 

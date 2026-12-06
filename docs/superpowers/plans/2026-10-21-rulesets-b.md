@@ -41,6 +41,7 @@ These cases are likely to hurt real users and no task covers them yet. Each has 
 ## File Structure
 
 **Backend (the user implements; Claude writes the tests):**
+
 - `apps/api/src/lib/rulesets/rulesets.types.ts`: add `'pull_request'` to `RuleType`, plus `PullRequestRuleParameters`, `PullRequestFacts`, `Requirement` and `RulesetEvaluation`. `RulesetVerdict` gains `bypassed`.
 - `apps/api/src/lib/rulesets/evaluate-rulesets.ts`: the pull request checks, the `bypassed` split and `allowedMergeMethods`.
 - `apps/api/src/lib/rulesets/pull-request-parameters.ts` (new): validates and defaults the parameters.
@@ -56,6 +57,7 @@ These cases are likely to hurt real users and no task covers them yet. Each has 
 - `apps/api/src/lib/github/rest.ts`, `apps/api/src/github/rest/pulls/pulls.service.ts`: `mergeable_state` and the 405.
 
 **Tests (Claude writes them):**
+
 - `apps/api/src/lib/rulesets/evaluate-rulesets.spec.ts` (extend; part A's cases move to `.violations`)
 - `apps/api/src/lib/rulesets/pull-request-parameters.spec.ts` (new)
 - `apps/api/test/rulesets.e2e-spec.ts`, `apps/api/test/github-rulesets.e2e-spec.ts` (extend)
@@ -65,6 +67,7 @@ These cases are likely to hurt real users and no task covers them yet. Each has 
 - `apps/api/test/github-pulls.e2e-spec.ts`, `apps/api/test/github-graphql.e2e-spec.ts`, `apps/api/test/gh-cli.e2e-spec.ts` (extend)
 
 **Frontend (Claude writes it):**
+
 - `apps/web/src/components/rulesets/ruleset-form.tsx`
 - `apps/web/src/app/[username]/[repo]/pull/[number]/merge-panel.tsx`, `merge-button.tsx`
 - the review thread components under `apps/web/src/app/[username]/[repo]/pull/[number]/files/` and the conversation timeline
@@ -74,17 +77,19 @@ These cases are likely to hurt real users and no task covers them yet. Each has 
 ### Task 1: Evaluator — the `pull_request` rule and the bypassed split
 
 **Files:**
+
 - Modify: `apps/api/src/lib/rulesets/rulesets.types.ts`
 - Modify: `apps/api/src/lib/rulesets/evaluate-rulesets.ts`
 - Test: `apps/api/src/lib/rulesets/evaluate-rulesets.spec.ts`
 
 **Interfaces:**
+
 - Consumes: part A's `evaluateRulesets`, `bypassOf` and `refTargeted`.
 - Produces:
 
 ```ts
-export type MergeMethod = 'merge' | 'squash' | 'rebase';
-export type RuleType = /* A's five */ | 'pull_request';
+export type MergeMethod = "merge" | "squash" | "rebase";
+export type RuleType = /* A's five */ "pull_request";
 export type PullRequestRuleParameters = {
   required_approving_review_count: number;
   dismiss_stale_reviews_on_push: boolean;
@@ -95,13 +100,13 @@ export type PullRequestRuleParameters = {
 };
 /** Which part of `pull_request` a violation is about; absent for the other rules. */
 export type Requirement =
-  | 'pull_request'        // a direct push
-  | 'approvals'
-  | 'changes_requested'
-  | 'code_owners'
-  | 'last_push'
-  | 'threads'
-  | 'merge_method';
+  | "pull_request" // a direct push
+  | "approvals"
+  | "changes_requested"
+  | "code_owners"
+  | "last_push"
+  | "threads"
+  | "merge_method";
 export type PullRequestFacts = {
   authorId: string;
   method: MergeMethod;
@@ -111,19 +116,47 @@ export type PullRequestFacts = {
   changesRequestedBy: string[];
   headPushedById: string | null;
   /** Changed paths that have resolvable code owners, one entry per matching CODEOWNERS rule. */
-  codeOwners: { pattern: string; userIds: string[]; teamIds: string[]; tokens: string[] }[];
+  codeOwners: {
+    pattern: string;
+    userIds: string[];
+    teamIds: string[];
+    tokens: string[];
+  }[];
   unresolvedThreads: number;
 };
-export type Violation = { ref; rulesetId; rulesetName; rule: RuleType; requirement?: Requirement; message: string };
-export type RulesetEvaluation = { violations: Violation[]; bypassed: Violation[] };
-export type RulesetVerdict = { transitions: RefTransition[]; violations: Violation[]; bypassed: Violation[] };
+export type Violation = {
+  ref;
+  rulesetId;
+  rulesetName;
+  rule: RuleType;
+  requirement?: Requirement;
+  message: string;
+};
+export type RulesetEvaluation = {
+  violations: Violation[];
+  bypassed: Violation[];
+};
+export type RulesetVerdict = {
+  transitions: RefTransition[];
+  violations: Violation[];
+  bypassed: Violation[];
+};
 
 export function evaluateRulesets(payload: {
-  rulesets; actor; write; transitions; facts; defaultBranch;
+  rulesets;
+  actor;
+  write;
+  transitions;
+  facts;
+  defaultBranch;
   pullRequest?: PullRequestFacts;
 }): RulesetEvaluation;
 /** The merge methods every applicable ruleset allows, after `required_linear_history` removes `merge`. */
-export function allowedMergeMethods(rulesets: Ruleset[], ref: string, defaultBranch: string): MergeMethod[];
+export function allowedMergeMethods(
+  rulesets: Ruleset[],
+  ref: string,
+  defaultBranch: string,
+): MergeMethod[];
 ```
 
 `rules[].parameters` for `pull_request` is typed `PullRequestRuleParameters`. The evaluator reads parameters that are already validated (Task 2).
@@ -133,10 +166,19 @@ export function allowedMergeMethods(rulesets: Ruleset[], ref: string, defaultBra
 Change the `evaluate` helper in `evaluate-rulesets.spec.ts` to return `evaluateRulesets(...).violations`. Add `evaluateAll` to return both lists. Leave every existing assertion as it is. Change the bypass cases, which asserted `[]`, to also assert that `bypassed` holds the violation the actor skipped:
 
 ```ts
-it('a bypassed ruleset lands in bypassed, not violations', () => {
-  const r = evaluateAll({ rulesets: [ruleset(['update'], { bypassActors: [{ actorType: 'RepositoryRole', role: 'write', bypassMode: 'always' }] })], transitions: [update()] });
+it("a bypassed ruleset lands in bypassed, not violations", () => {
+  const r = evaluateAll({
+    rulesets: [
+      ruleset(["update"], {
+        bypassActors: [
+          { actorType: "RepositoryRole", role: "write", bypassMode: "always" },
+        ],
+      }),
+    ],
+    transitions: [update()],
+  });
   expect(r.violations).toEqual([]);
-  expect(r.bypassed).toMatchObject([{ rule: 'update' }]);
+  expect(r.bypassed).toMatchObject([{ rule: "update" }]);
 });
 ```
 
@@ -184,17 +226,23 @@ Expected: PASS, including `ref-pattern.spec.ts`.
 ### Task 2: `pull_request` parameters through the Ghost API and REST
 
 **Files:**
+
 - Create: `apps/api/src/lib/rulesets/pull-request-parameters.ts`
 - Modify: `apps/api/src/resources/rulesets/dto/ruleset.dto.ts`, `apps/api/src/resources/rulesets/rulesets.service.ts`, `apps/api/src/github/rest/rulesets/rulesets.service.ts`
 - Test: `apps/api/src/lib/rulesets/pull-request-parameters.spec.ts`, `apps/api/test/rulesets.e2e-spec.ts`, `apps/api/test/github-rulesets.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: `PullRequestRuleParameters` (Task 1).
 - Produces:
 
 ```ts
 /** Defaults filled in GitHub's way; returns an error message for an invalid body. */
-export function parsePullRequestParameters(input: unknown): { ok: true; value: PullRequestRuleParameters } | { ok: false; message: string };
+export function parsePullRequestParameters(
+  input: unknown,
+):
+  | { ok: true; value: PullRequestRuleParameters }
+  | { ok: false; message: string };
 ```
 
 - [x] **Step 1: Write the failing unit tests**
@@ -207,11 +255,13 @@ export function parsePullRequestParameters(input: unknown): { ok: true; value: P
 - [x] **Step 2: Write the failing e2e tests**
 
 `rulesets.e2e-spec.ts`:
+
 - `POST` with `{ type: 'pull_request', parameters: {...} }` gives 201 and round-trips the parameters;
 - a bad count gives 400;
 - `PUT` replaces the parameters.
 
 `github-rulesets.e2e-spec.ts`:
+
 - `POST /repos/{o}/{r}/rulesets` with GitHub's documented `pull_request` example body gives 201 and the parameters field by field;
 - an invalid body gives 422 with `message`;
 - `GET /rules/branches/main` includes `{ type: 'pull_request', parameters, ruleset_source_type: 'Repository' }`.
@@ -232,10 +282,12 @@ Expected: FAIL.
 ### Task 3: Data
 
 **Files:**
+
 - Modify: `packages/db/src/schema/pull-requests.ts`, `packages/db/src/schema/issues.ts`
 - Generate: a migration with `bun db:generate`.
 
 **Interfaces:**
+
 - Produces these columns:
   - `pull_request.head_pushed_by_id`: text, nullable, references `user.id`, `on delete set null`.
   - `pull_request_review.base_sha`: text, nullable. Null for reviews submitted before the migration.
@@ -255,11 +307,13 @@ Expected: FAIL.
 ### Task 4: Review thread resolution
 
 **Files:**
+
 - Create: `apps/api/src/resources/pull-requests/review-threads.service.ts`
 - Modify: `apps/api/src/resources/pull-requests/reviews.controller.ts`, the review comment DTOs, `apps/api/src/lib/events/events.ts`, `apps/api/src/github/graphql/types/pull-request.type.ts`, the pull-request resolvers and pull-request-mutations
 - Test: `apps/api/test/review-threads.e2e-spec.ts`, `apps/api/test/github-graphql.e2e-spec.ts`
 
 **Interfaces:**
+
 - Ghost API, under `/api/repositories/:username/:repo/pulls/:number`:
   - `POST comments/:commentId/resolve` gives 200 with the thread state;
   - `POST comments/:commentId/unresolve` gives 200;
@@ -298,11 +352,13 @@ Expected: FAIL.
 ### Task 5: Facts — `PullRequestRulesService`, pusher, base sha, stale consumer
 
 **Files:**
+
 - Create: `apps/api/src/services/rulesets/pull-request-rules.service.ts`, `apps/api/src/services/rulesets/stale-approvals.service.ts`
 - Modify: `apps/api/src/services/pull-requests/pull-request-pushes.service.ts` (set `headPushedById` from `pushedBy`), `apps/api/src/resources/pull-requests/reviews.service.ts` `submitReview` (record `baseSha` as the base tip), `apps/api/src/services/events/outbox.service.ts` (register the consumer)
 - Test: `apps/api/test/pull-request-rules.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: `CodeownersService.load`, `matchingRule`, `listDiffFiles`, `ReviewThreadsService.unresolvedCount` and `RulesetVerdictsService.active` / `actorOf`.
 - Produces:
 
@@ -310,11 +366,21 @@ Expected: FAIL.
 @Injectable()
 export class PullRequestRulesService {
   /** Rulesets with a pull_request rule targeting the base; [] costs one query and nothing else. */
-  applicable(repository: { id: string; defaultBranch: string | null }, gitDir: string, baseRef: string): Promise<Ruleset[]>;
+  applicable(
+    repository: { id: string; defaultBranch: string | null },
+    gitDir: string,
+    baseRef: string,
+  ): Promise<Ruleset[]>;
   /** Only the git work the applicable parameters need: CODEOWNERS and changed files only with require_code_owner_review, diff identity only with dismiss_stale or last_push. */
-  factsOf(opened: Opened /* from pull-requests.service openLive */, rulesets: Ruleset[], method: MergeMethod): Promise<PullRequestFacts>;
+  factsOf(
+    opened: Opened /* from pull-requests.service openLive */,
+    rulesets: Ruleset[],
+    method: MergeMethod,
+  ): Promise<PullRequestFacts>;
   /** What the merge box shows the viewer. */
-  requirements(params: PullRequestRef & { viewerId: string | null; method?: MergeMethod }): Promise<MergeRequirements>;
+  requirements(
+    params: PullRequestRef & { viewerId: string | null; method?: MergeMethod },
+  ): Promise<MergeRequirements>;
 }
 export type MergeRequirements = {
   violations: Violation[];
@@ -325,12 +391,14 @@ export type MergeRequirements = {
 ```
 
 Staleness of an approval on commit `X` with `baseSha` `B`. It is stale when either holds:
+
 - `B` is non-null and differs from the current base tip;
 - the diff from `X`'s merge base to `X` differs from the diff from the current merge base to the head. Compare with `git patch-id --stable` of each diff. A commit that is missing counts as stale.
 
 Mark the per-request git work with `// ponytail: per-request git work for list queries; persist facts keyed by (head, base) if gh pr list gets slow`.
 
 `StaleApprovalsService.handle(event)`:
+
 - on `pull_request.synchronized`, and on `push` to a ref that is the base of open pull requests, dismiss every stale approval;
 - it does this only on rulesets whose `dismiss_stale_reviews_on_push` is on;
 - each dismissal sets `dismissalMessage` and leaves `dismissedById` null, and emits `pull_request.review_dismissed`.
@@ -362,10 +430,12 @@ The message text comes from GitHub, recorded in Task 9.
 ### Task 6: Enforcement — push refusal, the bypass notice, merge blocking, the bypass flag
 
 **Files:**
+
 - Modify: `apps/api/src/services/rulesets/ruleset-verdicts.service.ts` (`judge` accepts `pullRequest?: PullRequestFacts` and returns `bypassed`), `apps/api/src/git/git.service.ts` (the notice), `apps/api/src/resources/pull-requests/pull-requests.service.ts` `mergePullRequest`, `pull-requests.controller.ts`, `dto/pull-request-changes.dto.ts`
 - Test: `apps/api/test/rulesets-enforcement.e2e-spec.ts`, `apps/api/test/pull-request-rules.e2e-spec.ts`
 
 **Interfaces:**
+
 - `MergePullRequestRequestDTO.bypassRules?: boolean`.
 - `mergePullRequest(params & { bypassRules?: boolean; compat?: boolean })`:
   - `compat: true` comes from the REST and GraphQL compat callers, and allows bypassed violations without the flag.
@@ -397,10 +467,12 @@ The message text comes from GitHub, recorded in Task 9.
 ### Task 7: gh compatibility
 
 **Files:**
+
 - Modify: `apps/api/src/github/graphql/resolvers/pull-request/pull-request-nodes.service.ts` (`reviewDecision`, `mergeStateStatus`), `apps/api/src/lib/github/rest.ts` (`mergeable_state`), `apps/api/src/github/rest/pulls/pulls.service.ts` (the 405), `pull-request-mutations.service.ts` (the GraphQL error), `apps/api/src/github/graphql/types/repository.type.ts` and its resolver (`rulesets`), `lib/github/nodes.ts` (`branchProtectionRule`)
 - Test: `apps/api/test/github-pulls.e2e-spec.ts`, `apps/api/test/github-graphql.e2e-spec.ts`, `apps/api/test/gh-cli.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: `PullRequestRulesService.requirements` (Task 5), memoised per GraphQL request through `Loaders`.
 - `reviewDecision`:
   - `CHANGES_REQUESTED` when there is a `changes_requested` violation;
@@ -435,10 +507,12 @@ The message text comes from GitHub, recorded in Task 9.
 ### Task 8: Web (Claude)
 
 **Files:**
+
 - Modify: `apps/web/src/components/rulesets/ruleset-form.tsx`, `apps/web/src/app/[username]/[repo]/pull/[number]/merge-panel.tsx`, `merge-button.tsx`, `page.tsx` (fetch `merge-requirements`), the review thread components in `pull/[number]/files/` and the conversation timeline, and the timeline event renderer (`rules_bypassed`, system dismissal)
 - Regenerate the web API types (`apps/web/src/lib/api/v1`) the way the repository already does.
 
 Behaviour:
+
 - **Ruleset form:** a "Require a pull request before merging" rule, with GitHub's labels and descriptions for:
   - the approval count (0 to 10);
   - four checkboxes;

@@ -4,8 +4,8 @@
 
 ## Decision
 
-`WalIndex.refs` is the complete current ref map. Entries hold the *transitions*
-(`oldOid → newOid`); the index holds the *result*.
+`WalIndex.refs` is the complete current ref map. Entries hold the _transitions_
+(`oldOid → newOid`); the index holds the _result_.
 
 ## Why store both
 
@@ -25,18 +25,18 @@ throws away the capability that motivated the log.
 
 Every field has exactly one source, which is what makes the format defensible:
 
-| Field | Source |
-|---|---|
-| `transitions` | **The client sent it** — parsed from the pkt-line command section |
-| `packSha`, `size` | **Computed** from the packfile bytes |
-| `ulid`, `createdAt`, `pushedBy` | **Assigned** by the server at push time |
-| `seq` | **Assigned** — `previous.seq + 1`, inside the CAS |
-| `refs` | **Computed** — previous `refs` with this push's transitions applied |
-| `layers` | **Computed** — previous `layers` plus this entry |
-| `compactedThroughSeq` | **Assigned** by compaction only; carried forward otherwise |
+| Field                           | Source                                                              |
+| ------------------------------- | ------------------------------------------------------------------- |
+| `transitions`                   | **The client sent it** — parsed from the pkt-line command section   |
+| `packSha`, `size`               | **Computed** from the packfile bytes                                |
+| `ulid`, `createdAt`, `pushedBy` | **Assigned** by the server at push time                             |
+| `seq`                           | **Assigned** — `previous.seq + 1`, inside the CAS                   |
+| `refs`                          | **Computed** — previous `refs` with this push's transitions applied |
+| `layers`                        | **Computed** — previous `layers` plus this entry                    |
+| `compactedThroughSeq`           | **Assigned** by compaction only; carried forward otherwise          |
 
-Nothing is invented. The client supplies *what* changed, the server assigns
-*when/who/which-number*, and *where* and *the resulting state* are derived.
+Nothing is invented. The client supplies _what_ changed, the server assigns
+_when/who/which-number_, and _where_ and _the resulting state_ are derived.
 
 ## Deletes
 

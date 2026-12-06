@@ -18,7 +18,7 @@ Git is a streaming protocol, so a service that cannot stream is useless. But
 status, header setters). The service needs the stream. The controller owns
 the envelope.
 
-`Readable` is a Node type, not an HTTP type. Express's request *is* a `Readable`,
+`Readable` is a Node type, not an HTTP type. Express's request _is_ a `Readable`,
 so the controller passes `req` directly and the type narrows to the stream half.
 Nothing inside the service can reach `req.params`.
 
@@ -28,7 +28,7 @@ test asserts on `headers['Content-Type']` with no server anywhere.
 
 ## The ordering bug this fixed
 
-The original `infoRefs` wrote the pkt-line service header to the socket *before*
+The original `infoRefs` wrote the pkt-line service header to the socket _before_
 it knew the spawn would succeed. Because headers are now returned rather than
 written, validation and path resolution both complete before anything touches
 the socket — which is why the dumb-protocol rejection can be a thrown

@@ -6,9 +6,9 @@
 
 Every pull request has two refs in its base repository's log, named the way GitHub, Gitea and Forgejo name them, so `git fetch origin pull/42/head` and CI recipes written for those hosts work unchanged:
 
-| Ref | Holds |
-| --- | --- |
-| `refs/pull/<n>/head` | The head branch's tip, with every object it needs copied into the base log |
+| Ref                   | Holds                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------- |
+| `refs/pull/<n>/head`  | The head branch's tip, with every object it needs copied into the base log         |
 | `refs/pull/<n>/merge` | A test merge of that tip into the base branch's tip, absent while the two conflict |
 
 `PullRefsService.sync` reads both tips, builds the test merge with `merge-tree` in the base cache with the head lent as an alternate (0016), packs everything the base log does not already name, and commits it with `commitPush` like any push. The pack excludes every ref tip the base log holds, the old pull refs included, so each update carries only what the head added since the last one.

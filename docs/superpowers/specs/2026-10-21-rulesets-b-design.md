@@ -59,14 +59,14 @@ When a merge is blocked, the person sees every unmet requirement at once, both o
 
 ### Parameters
 
-| Parameter | Type | Meaning |
-|---|---|---|
-| `required_approving_review_count` | integer 0 to 10 | approvals needed |
-| `dismiss_stale_reviews_on_push` | boolean | new reviewable commits dismiss earlier approvals |
-| `require_code_owner_review` | boolean | each changed path that has code owners needs one of its owners' approval |
-| `require_last_push_approval` | boolean | the most recent reviewable push must be approved by someone other than whoever pushed it |
-| `required_review_thread_resolution` | boolean | every review thread must be resolved |
-| `allowed_merge_methods` | non-empty subset of `merge`, `squash`, `rebase` | which merge methods may be used |
+| Parameter                           | Type                                            | Meaning                                                                                  |
+| ----------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `required_approving_review_count`   | integer 0 to 10                                 | approvals needed                                                                         |
+| `dismiss_stale_reviews_on_push`     | boolean                                         | new reviewable commits dismiss earlier approvals                                         |
+| `require_code_owner_review`         | boolean                                         | each changed path that has code owners needs one of its owners' approval                 |
+| `require_last_push_approval`        | boolean                                         | the most recent reviewable push must be approved by someone other than whoever pushed it |
+| `required_review_thread_resolution` | boolean                                         | every review thread must be resolved                                                     |
+| `allowed_merge_methods`             | non-empty subset of `merge`, `squash`, `rebase` | which merge methods may be used                                                          |
 
 Defaults, the REST validation messages and which parameters are required in a REST body: take them from GitHub's REST schema for repository rulesets.
 

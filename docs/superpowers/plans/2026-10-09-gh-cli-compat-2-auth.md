@@ -45,6 +45,7 @@ From `gh` v2.102.0 (`internal/authflow/flow.go`) and `cli/oauth` v1.2.2 (`device
 - New controllers and resolvers come from `bunx nest g …` (run from `apps/api`), and their generated specs get mock providers.
 - Commits: `api: …`, `web: …`, `docs: …`, lower case, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` when Claude writes them.
 - E2E only against the throwaway containers. `$E2E` means, run from `apps/api`:
+
   ```bash
   TEST_DATABASE_URL=postgres://postgres:test@localhost:55433/postgres TEST_S3_ENDPOINT=http://localhost:59000 bunx vitest run --config ./vitest.config.e2e.ts --no-file-parallelism
   ```
@@ -89,11 +90,13 @@ apps/api/test/
 ### Task 1: Scopes on keys, and `X-OAuth-Scopes` that tells the truth
 
 **Files:**
+
 - Create: `apps/api/src/lib/github/scopes.spec.ts`
 - Modify: `apps/api/src/lib/github/scopes.ts`, `apps/api/src/github/auth/github-auth.middleware.ts`, `apps/api/test/harness.ts`
 - Create: `apps/api/test/github-scopes.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces `KNOWN_SCOPES: readonly Scope[]`, `type Scope`, `hasScope(granted: readonly string[], needed: Scope): boolean`, `grantableScopes(requested: string): Scope[]`, `scopesOfKey(permissions: Record<string, string[]> | null | undefined): readonly string[]`.
 - Produces `scopedKey(app: INestApplication, userId: string, scopes: string[]): Promise<string>` in the harness.
 - `ALL_SCOPES` is removed; `KNOWN_SCOPES` replaces it.
@@ -103,39 +106,51 @@ apps/api/test/
 `apps/api/src/lib/github/scopes.spec.ts`:
 
 ```ts
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from "vitest";
 
-import { grantableScopes, hasScope, KNOWN_SCOPES, scopesOfKey } from './scopes.js';
+import {
+  grantableScopes,
+  hasScope,
+  KNOWN_SCOPES,
+  scopesOfKey,
+} from "./scopes.js";
 
-describe('hasScope', () => {
-  it('accepts a scope that is granted or implied by a broader one', () => {
-    expect(hasScope(['repo'], 'repo')).toBe(true);
-    expect(hasScope(['repo'], 'public_repo')).toBe(true);
-    expect(hasScope(['admin:org'], 'read:org')).toBe(true);
-    expect(hasScope(['admin:public_key'], 'read:public_key')).toBe(true);
-    expect(hasScope(['user'], 'user:email')).toBe(true);
+describe("hasScope", () => {
+  it("accepts a scope that is granted or implied by a broader one", () => {
+    expect(hasScope(["repo"], "repo")).toBe(true);
+    expect(hasScope(["repo"], "public_repo")).toBe(true);
+    expect(hasScope(["admin:org"], "read:org")).toBe(true);
+    expect(hasScope(["admin:public_key"], "read:public_key")).toBe(true);
+    expect(hasScope(["user"], "user:email")).toBe(true);
   });
 
-  it('refuses a broader scope than the one granted', () => {
-    expect(hasScope(['public_repo'], 'repo')).toBe(false);
-    expect(hasScope(['read:org'], 'write:org')).toBe(false);
-    expect(hasScope([], 'repo')).toBe(false);
-  });
-});
-
-describe('grantableScopes', () => {
-  it('keeps the known scopes gh asks for and drops the rest', () => {
-    expect(grantableScopes('repo read:org gist workflow codespace')).toEqual(['repo', 'read:org', 'gist']);
-    expect(grantableScopes('')).toEqual([]);
+  it("refuses a broader scope than the one granted", () => {
+    expect(hasScope(["public_repo"], "repo")).toBe(false);
+    expect(hasScope(["read:org"], "write:org")).toBe(false);
+    expect(hasScope([], "repo")).toBe(false);
   });
 });
 
-describe('scopesOfKey', () => {
-  it('reads the scopes a key was granted', () => {
-    expect(scopesOfKey({ scopes: ['repo', 'read:org'] })).toEqual(['repo', 'read:org']);
+describe("grantableScopes", () => {
+  it("keeps the known scopes gh asks for and drops the rest", () => {
+    expect(grantableScopes("repo read:org gist workflow codespace")).toEqual([
+      "repo",
+      "read:org",
+      "gist",
+    ]);
+    expect(grantableScopes("")).toEqual([]);
+  });
+});
+
+describe("scopesOfKey", () => {
+  it("reads the scopes a key was granted", () => {
+    expect(scopesOfKey({ scopes: ["repo", "read:org"] })).toEqual([
+      "repo",
+      "read:org",
+    ]);
   });
 
-  it('gives a key made in Ghost, which has no scopes, every scope', () => {
+  it("gives a key made in Ghost, which has no scopes, every scope", () => {
     expect(scopesOfKey(null)).toEqual(KNOWN_SCOPES);
     expect(scopesOfKey({})).toEqual(KNOWN_SCOPES);
   });
@@ -151,44 +166,52 @@ Replace `apps/api/src/lib/github/scopes.ts`:
 ```ts
 /** The GitHub OAuth scopes Ghost recognizes. gh checks `repo` and `read:org` on login; the rest are granted so tools that ask for them keep working. */
 export const KNOWN_SCOPES = [
-  'repo',
-  'public_repo',
-  'read:org',
-  'write:org',
-  'admin:org',
-  'user',
-  'read:user',
-  'user:email',
-  'admin:public_key',
-  'write:public_key',
-  'read:public_key',
-  'delete_repo',
-  'gist',
+  "repo",
+  "public_repo",
+  "read:org",
+  "write:org",
+  "admin:org",
+  "user",
+  "read:user",
+  "user:email",
+  "admin:public_key",
+  "write:public_key",
+  "read:public_key",
+  "delete_repo",
+  "gist",
 ] as const;
 
 export type Scope = (typeof KNOWN_SCOPES)[number];
 
 /** What each scope also grants, as on GitHub. */
 const IMPLIES: Partial<Record<Scope, readonly Scope[]>> = {
-  repo: ['public_repo'],
-  'admin:org': ['write:org', 'read:org'],
-  'write:org': ['read:org'],
-  'admin:public_key': ['write:public_key', 'read:public_key'],
-  'write:public_key': ['read:public_key'],
-  user: ['read:user', 'user:email'],
+  repo: ["public_repo"],
+  "admin:org": ["write:org", "read:org"],
+  "write:org": ["read:org"],
+  "admin:public_key": ["write:public_key", "read:public_key"],
+  "write:public_key": ["read:public_key"],
+  user: ["read:user", "user:email"],
 };
 
 export function hasScope(granted: readonly string[], needed: Scope) {
-  return granted.some((scope) => scope === needed || IMPLIES[scope as Scope]?.includes(needed));
+  return granted.some(
+    (scope) => scope === needed || IMPLIES[scope as Scope]?.includes(needed),
+  );
 }
 
 /** The known scopes in a space-separated OAuth `scope` request, in order; unknown ones are dropped, so gh asking for one Ghost lacks still logs in. */
 export function grantableScopes(requested: string) {
-  return requested.split(/\s+/).filter((scope): scope is Scope => (KNOWN_SCOPES as readonly string[]).includes(scope));
+  return requested
+    .split(/\s+/)
+    .filter((scope): scope is Scope =>
+      (KNOWN_SCOPES as readonly string[]).includes(scope),
+    );
 }
 
 /** A key's granted scopes. Keys made in Ghost carry none and hold every scope, as Ghost keys always have. */
-export function scopesOfKey(permissions: Record<string, string[]> | null | undefined): readonly string[] {
+export function scopesOfKey(
+  permissions: Record<string, string[]> | null | undefined,
+): readonly string[] {
   return permissions?.scopes ?? KNOWN_SCOPES;
 }
 ```
@@ -201,9 +224,15 @@ Append to `apps/api/test/harness.ts`:
 
 ```ts
 /** An API key holding only `scopes`, as the device flow mints them. */
-export async function scopedKey(app: INestApplication, userId: string, scopes: string[]) {
+export async function scopedKey(
+  app: INestApplication,
+  userId: string,
+  scopes: string[],
+) {
   const auth = app.get<AuthService<Auth>>(AuthService).api;
-  const { key } = await auth.createApiKey({ body: { userId, permissions: { scopes } } });
+  const { key } = await auth.createApiKey({
+    body: { userId, permissions: { scopes } },
+  });
   return key;
 }
 ```
@@ -213,13 +242,13 @@ export async function scopedKey(app: INestApplication, userId: string, scopes: s
 `apps/api/test/github-scopes.e2e-spec.ts`:
 
 ```ts
-import type { INestApplication } from '@nestjs/common';
-import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { INestApplication } from "@nestjs/common";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { hasBackends, scopedKey, signUp, startApp } from './harness.js';
+import { hasBackends, scopedKey, signUp, startApp } from "./harness.js";
 
-describe.skipIf(!hasBackends)('GitHub scopes', () => {
+describe.skipIf(!hasBackends)("GitHub scopes", () => {
   let app: INestApplication;
   let owner: { cookie: string; key: string; userId: string };
   const username = `ghscope${Date.now()}`;
@@ -233,18 +262,30 @@ describe.skipIf(!hasBackends)('GitHub scopes', () => {
     await app?.close();
   });
 
-  it('reports a scoped key its own scopes, and a Ghost key every scope', async () => {
-    const key = await scopedKey(app, owner.userId, ['read:org', 'gist']);
-    const scoped = await request(app.getHttpServer()).get('/api/v3/').set('authorization', `token ${key}`).expect(200);
-    expect(scoped.headers['x-oauth-scopes']).toBe('read:org, gist');
-    const full = await request(app.getHttpServer()).get('/api/v3/').set('authorization', `token ${owner.key}`).expect(200);
-    expect(full.headers['x-oauth-scopes']).toContain('repo');
+  it("reports a scoped key its own scopes, and a Ghost key every scope", async () => {
+    const key = await scopedKey(app, owner.userId, ["read:org", "gist"]);
+    const scoped = await request(app.getHttpServer())
+      .get("/api/v3/")
+      .set("authorization", `token ${key}`)
+      .expect(200);
+    expect(scoped.headers["x-oauth-scopes"]).toBe("read:org, gist");
+    const full = await request(app.getHttpServer())
+      .get("/api/v3/")
+      .set("authorization", `token ${owner.key}`)
+      .expect(200);
+    expect(full.headers["x-oauth-scopes"]).toContain("repo");
   });
 
   it("never lets an API key into Ghost's own API", async () => {
-    const key = await scopedKey(app, owner.userId, ['repo']);
-    await request(app.getHttpServer()).get('/api/notifications').set('authorization', `Bearer ${key}`).expect(401);
-    await request(app.getHttpServer()).get('/api/notifications').set('x-api-key', key).expect(401);
+    const key = await scopedKey(app, owner.userId, ["repo"]);
+    await request(app.getHttpServer())
+      .get("/api/notifications")
+      .set("authorization", `Bearer ${key}`)
+      .expect(401);
+    await request(app.getHttpServer())
+      .get("/api/notifications")
+      .set("x-api-key", key)
+      .expect(401);
   });
 });
 ```
@@ -283,12 +324,14 @@ git commit -m "api: give API keys GitHub scopes and report them in X-OAuth-Scope
 ### Task 2: Enforce scopes on GraphQL and REST
 
 **Files:**
+
 - Create: `apps/api/src/github/auth/require-scope.ts`
 - Modify: `apps/api/src/lib/github/github.errors.ts`, `apps/api/src/github/rest/github-rest.filter.ts`
 - Modify: `repository.resolver.ts` (`repository`, `load`), every caller of `RepositoryResolver.load`, `issue-mutations.resolver.ts`, `repository-mutations.resolver.ts`, `repos.controller.ts`, `users.controller.ts`
 - Modify: `apps/api/test/github-scopes.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes `hasScope`, `Scope` (Task 1).
 - Produces `InsufficientScopesError(field: string, accepted: readonly Scope[], granted: readonly string[])`, with `readonly accepted` and status 403.
 - Produces `requireScope(viewer: GithubViewer, field: string, ...anyOf: Scope[]): void` and `requireWriteScope(viewer: GithubViewer, field: string, repository: { isPrivate: boolean }): void`.
@@ -299,50 +342,103 @@ git commit -m "api: give API keys GitHub scopes and report them in X-OAuth-Scope
 In `github-scopes.e2e-spec.ts`, add a GraphQL helper beside `username`, and create two repositories at the end of `beforeAll`:
 
 ```ts
-  const graphql = (query: string, variables: object, token: string) =>
-    request(app.getHttpServer()).post('/api/graphql').set('authorization', `token ${token}`).send({ query, variables });
+const graphql = (query: string, variables: object, token: string) =>
+  request(app.getHttpServer())
+    .post("/api/graphql")
+    .set("authorization", `token ${token}`)
+    .send({ query, variables });
 ```
 
 ```ts
-    for (const [name, visibility] of [['public-repo', 'public'], ['secret-repo', 'private']]) {
-      await request(app.getHttpServer()).post('/api/repositories').set('cookie', owner.cookie).send({ name, visibility }).expect(201);
-    }
+for (const [name, visibility] of [
+  ["public-repo", "public"],
+  ["secret-repo", "private"],
+]) {
+  await request(app.getHttpServer())
+    .post("/api/repositories")
+    .set("cookie", owner.cookie)
+    .send({ name, visibility })
+    .expect(201);
+}
 ```
 
 Then append the cases:
 
 ```ts
-  it('hides a private repository from a key without repo, and shows it to one with repo', async () => {
-    const publicOnly = await scopedKey(app, owner.userId, ['public_repo', 'read:org']);
-    const hidden = await graphql('query($o: String!) { repository(owner: $o, name: "secret-repo") { name } }', { o: username }, publicOnly).expect(200);
-    expect(hidden.body.errors[0]).toMatchObject({ type: 'NOT_FOUND' });
-    await request(app.getHttpServer()).get(`/api/v3/repos/${username}/secret-repo`).set('authorization', `token ${publicOnly}`).expect(404);
-    const full = await scopedKey(app, owner.userId, ['repo']);
-    const shown = await graphql('query($o: String!) { repository(owner: $o, name: "secret-repo") { name } }', { o: username }, full).expect(200);
-    expect(shown.body.data.repository).toEqual({ name: 'secret-repo' });
-  });
+it("hides a private repository from a key without repo, and shows it to one with repo", async () => {
+  const publicOnly = await scopedKey(app, owner.userId, [
+    "public_repo",
+    "read:org",
+  ]);
+  const hidden = await graphql(
+    'query($o: String!) { repository(owner: $o, name: "secret-repo") { name } }',
+    { o: username },
+    publicOnly,
+  ).expect(200);
+  expect(hidden.body.errors[0]).toMatchObject({ type: "NOT_FOUND" });
+  await request(app.getHttpServer())
+    .get(`/api/v3/repos/${username}/secret-repo`)
+    .set("authorization", `token ${publicOnly}`)
+    .expect(404);
+  const full = await scopedKey(app, owner.userId, ["repo"]);
+  const shown = await graphql(
+    'query($o: String!) { repository(owner: $o, name: "secret-repo") { name } }',
+    { o: username },
+    full,
+  ).expect(200);
+  expect(shown.body.data.repository).toEqual({ name: "secret-repo" });
+});
 
-  it('lets public_repo write to a public repository and refuses a key with neither', async () => {
-    const repo = await graphql('query($o: String!) { repository(owner: $o, name: "public-repo") { id } }', { o: username }, owner.key).expect(200);
-    const repositoryId = repo.body.data.repository.id;
-    const create = (token: string) => graphql('mutation($input: CreateIssueInput!) { createIssue(input: $input) { issue { title } } }', { input: { repositoryId, title: 'Scoped' } }, token).expect(200);
-    const allowed = await create(await scopedKey(app, owner.userId, ['public_repo']));
-    expect(allowed.body.data.createIssue.issue).toEqual({ title: 'Scoped' });
-    const refused = await create(await scopedKey(app, owner.userId, ['read:org']));
-    expect(refused.body.errors[0]).toMatchObject({ type: 'FORBIDDEN', message: expect.stringContaining("The 'createIssue' field requires one of the following scopes: ['repo', 'public_repo']") });
+it("lets public_repo write to a public repository and refuses a key with neither", async () => {
+  const repo = await graphql(
+    'query($o: String!) { repository(owner: $o, name: "public-repo") { id } }',
+    { o: username },
+    owner.key,
+  ).expect(200);
+  const repositoryId = repo.body.data.repository.id;
+  const create = (token: string) =>
+    graphql(
+      "mutation($input: CreateIssueInput!) { createIssue(input: $input) { issue { title } } }",
+      { input: { repositoryId, title: "Scoped" } },
+      token,
+    ).expect(200);
+  const allowed = await create(
+    await scopedKey(app, owner.userId, ["public_repo"]),
+  );
+  expect(allowed.body.data.createIssue.issue).toEqual({ title: "Scoped" });
+  const refused = await create(
+    await scopedKey(app, owner.userId, ["read:org"]),
+  );
+  expect(refused.body.errors[0]).toMatchObject({
+    type: "FORBIDDEN",
+    message: expect.stringContaining(
+      "The 'createIssue' field requires one of the following scopes: ['repo', 'public_repo']",
+    ),
   });
+});
 
-  it('answers a REST call without its scope with 403 and X-Accepted-OAuth-Scopes', async () => {
-    const key = await scopedKey(app, owner.userId, ['repo']);
-    const response = await request(app.getHttpServer()).get('/api/v3/user/keys').set('authorization', `token ${key}`).expect(403);
-    expect(response.headers['x-accepted-oauth-scopes']).toBe('read:public_key');
-  });
+it("answers a REST call without its scope with 403 and X-Accepted-OAuth-Scopes", async () => {
+  const key = await scopedKey(app, owner.userId, ["repo"]);
+  const response = await request(app.getHttpServer())
+    .get("/api/v3/user/keys")
+    .set("authorization", `token ${key}`)
+    .expect(403);
+  expect(response.headers["x-accepted-oauth-scopes"]).toBe("read:public_key");
+});
 
-  it('refuses creating a private repository with public_repo only', async () => {
-    const key = await scopedKey(app, owner.userId, ['public_repo']);
-    await request(app.getHttpServer()).post('/api/v3/user/repos').set('authorization', `token ${key}`).send({ name: 'scoped-private', private: true }).expect(403);
-    await request(app.getHttpServer()).post('/api/v3/user/repos').set('authorization', `token ${key}`).send({ name: 'scoped-public' }).expect(201);
-  });
+it("refuses creating a private repository with public_repo only", async () => {
+  const key = await scopedKey(app, owner.userId, ["public_repo"]);
+  await request(app.getHttpServer())
+    .post("/api/v3/user/repos")
+    .set("authorization", `token ${key}`)
+    .send({ name: "scoped-private", private: true })
+    .expect(403);
+  await request(app.getHttpServer())
+    .post("/api/v3/user/repos")
+    .set("authorization", `token ${key}`)
+    .send({ name: "scoped-public" })
+    .expect(201);
+});
 ```
 
 Run: `$E2E test/github-scopes.e2e-spec.ts`. Expected: these four FAIL.
@@ -362,7 +458,7 @@ export class InsufficientScopesError extends DomainError {
     granted: readonly string[],
   ) {
     super(
-      `Your token has not been granted the required scopes to execute this query. The '${field}' field requires one of the following scopes: [${accepted.map((scope) => `'${scope}'`).join(', ')}], but your token has only been granted the: [${granted.map((scope) => `'${scope}'`).join(', ')}] scopes.`,
+      `Your token has not been granted the required scopes to execute this query. The '${field}' field requires one of the following scopes: [${accepted.map((scope) => `'${scope}'`).join(", ")}], but your token has only been granted the: [${granted.map((scope) => `'${scope}'`).join(", ")}] scopes.`,
     );
   }
 }
@@ -371,19 +467,28 @@ export class InsufficientScopesError extends DomainError {
 `apps/api/src/github/auth/require-scope.ts`:
 
 ```ts
-import { InsufficientScopesError } from '../../lib/github/github.errors.js';
-import { hasScope, type Scope } from '../../lib/github/scopes.js';
-import type { GithubViewer } from './github-request.js';
+import { InsufficientScopesError } from "../../lib/github/github.errors.js";
+import { hasScope, type Scope } from "../../lib/github/scopes.js";
+import type { GithubViewer } from "./github-request.js";
 
 /** Refuses unless the viewer's token holds one of `anyOf`; `field` names the GraphQL field or REST route in GitHub's message. */
-export function requireScope(viewer: GithubViewer, field: string, ...anyOf: Scope[]) {
-  if (!anyOf.some((scope) => hasScope(viewer.scopes, scope))) throw new InsufficientScopesError(field, anyOf, viewer.scopes);
+export function requireScope(
+  viewer: GithubViewer,
+  field: string,
+  ...anyOf: Scope[]
+) {
+  if (!anyOf.some((scope) => hasScope(viewer.scopes, scope)))
+    throw new InsufficientScopesError(field, anyOf, viewer.scopes);
 }
 
 /** A write to a repository needs `repo`, or `public_repo` when the repository is public. */
-export function requireWriteScope(viewer: GithubViewer, field: string, repository: { isPrivate: boolean }) {
-  if (repository.isPrivate) requireScope(viewer, field, 'repo');
-  else requireScope(viewer, field, 'repo', 'public_repo');
+export function requireWriteScope(
+  viewer: GithubViewer,
+  field: string,
+  repository: { isPrivate: boolean },
+) {
+  if (repository.isPrivate) requireScope(viewer, field, "repo");
+  else requireScope(viewer, field, "repo", "public_repo");
 }
 ```
 
@@ -392,9 +497,10 @@ export function requireWriteScope(viewer: GithubViewer, field: string, repositor
 In `github-rest.filter.ts`, before `host.switchToHttp()…json(…)`:
 
 ```ts
-    const response = host.switchToHttp().getResponse<Response>();
-    if (exception instanceof InsufficientScopesError) response.setHeader('X-Accepted-OAuth-Scopes', exception.accepted.join(', '));
-    response.status(status).json({ message, documentation_url: DOCUMENTATION_URL });
+const response = host.switchToHttp().getResponse<Response>();
+if (exception instanceof InsufficientScopesError)
+  response.setHeader("X-Accepted-OAuth-Scopes", exception.accepted.join(", "));
+response.status(status).json({ message, documentation_url: DOCUMENTATION_URL });
 ```
 
 and import `InsufficientScopesError` from `../../lib/github/github.errors.js`.
@@ -465,9 +571,11 @@ git commit -m "api: enforce GitHub scopes on the compat GraphQL and REST APIs"
 ### Task 3: Scopes over git
 
 **Files:**
+
 - Modify: `apps/api/src/git/middleware/git-basic-auth/git-basic-auth.middleware.ts`, its `.spec.ts`
 
 **Interfaces:**
+
 - Consumes `hasScope`, `scopesOfKey` (Task 1).
 - `resolveKey` additionally returns `scopes: readonly string[] | null`. It is null for anonymous requests and LFS tokens, which are already scoped to one repository.
 
@@ -476,33 +584,73 @@ git commit -m "api: enforce GitHub scopes on the compat GraphQL and REST APIs"
 In the spec's `harness`, let `authorize` resolve `{ id: 'repo_1', visibility: 'private' }` by default. Then add:
 
 ```ts
-  it('refuses a key without repo on a private repository, and a read-only scope on a push', async () => {
-    const publicOnly = harness({
-      verify: { valid: true, key: { id: 'key_1', referenceId: 'user_owner', permissions: { scopes: ['public_repo'] } } },
-    });
-    await publicOnly.run({ headers: { authorization: basic('x', 'ghost_pat_k') } });
-    expect(publicOnly.next).toHaveBeenCalledWith(expect.any(RepositoryNotFoundError));
-
-    const readOrg = harness({
-      verify: { valid: true, key: { id: 'key_1', referenceId: 'user_owner', permissions: { scopes: ['read:org'] } } },
-      authorize: vi.fn().mockResolvedValue({ id: 'repo_1', visibility: 'public' }),
-    });
-    await readOrg.run({ headers: { authorization: basic('x', 'ghost_pat_k') }, query: { service: 'git-receive-pack' } });
-    expect(readOrg.next).toHaveBeenCalledWith(expect.any(RepositoryForbiddenError));
+it("refuses a key without repo on a private repository, and a read-only scope on a push", async () => {
+  const publicOnly = harness({
+    verify: {
+      valid: true,
+      key: {
+        id: "key_1",
+        referenceId: "user_owner",
+        permissions: { scopes: ["public_repo"] },
+      },
+    },
   });
-
-  it('lets public_repo push to a public repository, and a Ghost key do anything', async () => {
-    const publicOnly = harness({
-      verify: { valid: true, key: { id: 'key_1', referenceId: 'user_owner', permissions: { scopes: ['public_repo'] } } },
-      authorize: vi.fn().mockResolvedValue({ id: 'repo_1', visibility: 'public' }),
-    });
-    await publicOnly.run({ headers: { authorization: basic('x', 'ghost_pat_k') }, query: { service: 'git-receive-pack' } });
-    expect(publicOnly.next).toHaveBeenCalledWith();
-
-    const ghost = harness();
-    await ghost.run({ headers: { authorization: basic('x', 'ghost_pat_k') }, query: { service: 'git-receive-pack' } });
-    expect(ghost.next).toHaveBeenCalledWith();
+  await publicOnly.run({
+    headers: { authorization: basic("x", "ghost_pat_k") },
   });
+  expect(publicOnly.next).toHaveBeenCalledWith(
+    expect.any(RepositoryNotFoundError),
+  );
+
+  const readOrg = harness({
+    verify: {
+      valid: true,
+      key: {
+        id: "key_1",
+        referenceId: "user_owner",
+        permissions: { scopes: ["read:org"] },
+      },
+    },
+    authorize: vi
+      .fn()
+      .mockResolvedValue({ id: "repo_1", visibility: "public" }),
+  });
+  await readOrg.run({
+    headers: { authorization: basic("x", "ghost_pat_k") },
+    query: { service: "git-receive-pack" },
+  });
+  expect(readOrg.next).toHaveBeenCalledWith(
+    expect.any(RepositoryForbiddenError),
+  );
+});
+
+it("lets public_repo push to a public repository, and a Ghost key do anything", async () => {
+  const publicOnly = harness({
+    verify: {
+      valid: true,
+      key: {
+        id: "key_1",
+        referenceId: "user_owner",
+        permissions: { scopes: ["public_repo"] },
+      },
+    },
+    authorize: vi
+      .fn()
+      .mockResolvedValue({ id: "repo_1", visibility: "public" }),
+  });
+  await publicOnly.run({
+    headers: { authorization: basic("x", "ghost_pat_k") },
+    query: { service: "git-receive-pack" },
+  });
+  expect(publicOnly.next).toHaveBeenCalledWith();
+
+  const ghost = harness();
+  await ghost.run({
+    headers: { authorization: basic("x", "ghost_pat_k") },
+    query: { service: "git-receive-pack" },
+  });
+  expect(ghost.next).toHaveBeenCalledWith();
+});
 ```
 
 Import `RepositoryNotFoundError` from `../../../lib/repositories/repositories.errors.js` and `RepositoryForbiddenError` from `../../../lib/repositories/access/repository-access.errors.js`.
@@ -514,12 +662,14 @@ Run: `bunx vitest run src/git/middleware/git-basic-auth`. Expected: the two new 
 In `resolveKey`, return the key's scopes: `{ actor: { userId: apiKey.referenceId }, apiKeyId: apiKey.id, scopes: scopesOfKey(apiKey.permissions) }`. Every other return gets `scopes: null`. In `use`, after `req.repository = await this.access.authorize(…)` and before the LFS scope check:
 
 ```ts
-      // A scoped token reads private repositories only with `repo`, and pushes with `repo` or, to a public repository, `public_repo`. Unreadable reads as missing, as on GitHub.
-      if (scopes) {
-        const isPrivate = req.repository.visibility === 'private';
-        if (isPrivate && !hasScope(scopes, 'repo')) throw new RepositoryNotFoundError();
-        if (isPush && !hasScope(scopes, isPrivate ? 'repo' : 'public_repo')) throw new RepositoryForbiddenError();
-      }
+// A scoped token reads private repositories only with `repo`, and pushes with `repo` or, to a public repository, `public_repo`. Unreadable reads as missing, as on GitHub.
+if (scopes) {
+  const isPrivate = req.repository.visibility === "private";
+  if (isPrivate && !hasScope(scopes, "repo"))
+    throw new RepositoryNotFoundError();
+  if (isPush && !hasScope(scopes, isPrivate ? "repo" : "public_repo"))
+    throw new RepositoryForbiddenError();
+}
 ```
 
 Destructure `scopes` alongside `actor`, `apiKeyId`, `scope`. Both errors already flow to `next(error)` through the existing `catch`.
@@ -538,6 +688,7 @@ git commit -m "api: enforce GitHub scopes on git over HTTP"
 ### Task 4: The device flow at GitHub's paths
 
 **Files:**
+
 - Modify: `packages/db/src/schema/auth.ts` (`deviceCode` table), then `bun run db:generate` from `packages/db`
 - Modify: `apps/api/src/lib/auth.ts` (plugin, `RESERVED_NAMES`), `apps/api/src/app.setup.ts`
 - Create: `apps/api/src/lib/github/oauth-apps.ts`
@@ -546,6 +697,7 @@ git commit -m "api: enforce GitHub scopes on git over HTTP"
 - Create: `apps/api/test/github-oauth.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes `grantableScopes` (Task 1).
 - Produces `GH_CLI_APP = { clientId: '178c6fc778ccc68e1d6a', name: 'GitHub CLI' }` and `oauthAppOf(clientId: string): { clientId: string; name: string } | null`.
 - Produces `OAUTH_ROUTES` (the two `/login/...` routes), excluded from the `/api` prefix.
@@ -556,30 +708,47 @@ git commit -m "api: enforce GitHub scopes on git over HTTP"
 `apps/api/test/github-oauth.e2e-spec.ts`:
 
 ```ts
-import type { INestApplication } from '@nestjs/common';
-import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { INestApplication } from "@nestjs/common";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { hasBackends, signUp, startApp } from './harness.js';
+import { hasBackends, signUp, startApp } from "./harness.js";
 
-const GH = '178c6fc778ccc68e1d6a';
-const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
+const GH = "178c6fc778ccc68e1d6a";
+const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 
-describe.skipIf(!hasBackends)('GitHub OAuth device flow', () => {
+describe.skipIf(!hasBackends)("GitHub OAuth device flow", () => {
   let app: INestApplication;
   let owner: { cookie: string; key: string; userId: string };
   const username = `ghoauth${Date.now()}`;
   const api = () => request(app.getHttpServer());
-  const requestCode = (scope = 'repo read:org gist workflow') => api().post('/login/device/code').type('form').send({ client_id: GH, scope });
-  const poll = (deviceCode: string, clientId = GH) => api().post('/login/oauth/access_token').type('form').send({ client_id: clientId, device_code: deviceCode, grant_type: DEVICE_GRANT });
+  const requestCode = (scope = "repo read:org gist workflow") =>
+    api()
+      .post("/login/device/code")
+      .type("form")
+      .send({ client_id: GH, scope });
+  const poll = (deviceCode: string, clientId = GH) =>
+    api().post("/login/oauth/access_token").type("form").send({
+      client_id: clientId,
+      device_code: deviceCode,
+      grant_type: DEVICE_GRANT,
+    });
   const form = (text: string) => Object.fromEntries(new URLSearchParams(text));
-  const decide = async (userCode: string, decision: 'approve' | 'deny') => {
-    await api().get('/api/auth/device').query({ user_code: userCode }).set('cookie', owner.cookie).expect(200);
-    await api().post(`/api/auth/device/${decision}`).set('cookie', owner.cookie).send({ userCode }).expect(200);
+  const decide = async (userCode: string, decision: "approve" | "deny") => {
+    await api()
+      .get("/api/auth/device")
+      .query({ user_code: userCode })
+      .set("cookie", owner.cookie)
+      .expect(200);
+    await api()
+      .post(`/api/auth/device/${decision}`)
+      .set("cookie", owner.cookie)
+      .send({ userCode })
+      .expect(200);
   };
 
   beforeAll(async () => {
-    ({ app } = await startApp({ WEB_APP_URL: 'https://web.example' }));
+    ({ app } = await startApp({ WEB_APP_URL: "https://web.example" }));
     owner = await signUp(app, username);
   });
 
@@ -587,39 +756,66 @@ describe.skipIf(!hasBackends)('GitHub OAuth device flow', () => {
     await app?.close();
   });
 
-  it('hands gh a device code, form-encoded, with the web /device page to visit', async () => {
+  it("hands gh a device code, form-encoded, with the web /device page to visit", async () => {
     const response = await requestCode().expect(200);
-    expect(response.headers['content-type']).toMatch(/application\/x-www-form-urlencoded/);
+    expect(response.headers["content-type"]).toMatch(
+      /application\/x-www-form-urlencoded/,
+    );
     const code = form(response.text);
-    expect(code).toMatchObject({ verification_uri: 'https://web.example/device', interval: '5', expires_in: '1800' });
+    expect(code).toMatchObject({
+      verification_uri: "https://web.example/device",
+      interval: "5",
+      expires_in: "1800",
+    });
     expect(code.user_code).toMatch(/^\w+$/);
     expect(code.device_code).toBeTruthy();
   });
 
-  it('answers JSON when asked, and refuses an unknown client so gh does not loop', async () => {
-    const json = await requestCode().set('accept', 'application/json').expect(200);
-    expect(json.body).toMatchObject({ verification_uri: 'https://web.example/device', interval: 5 });
-    await api().post('/login/device/code').type('form').send({ client_id: 'nope', scope: 'repo' }).expect(400);
+  it("answers JSON when asked, and refuses an unknown client so gh does not loop", async () => {
+    const json = await requestCode()
+      .set("accept", "application/json")
+      .expect(200);
+    expect(json.body).toMatchObject({
+      verification_uri: "https://web.example/device",
+      interval: 5,
+    });
+    await api()
+      .post("/login/device/code")
+      .type("form")
+      .send({ client_id: "nope", scope: "repo" })
+      .expect(400);
   });
 
-  it('answers authorization_pending before approval, and access_denied after a deny', async () => {
+  it("answers authorization_pending before approval, and access_denied after a deny", async () => {
     const pending = form((await requestCode().expect(200)).text);
-    expect(form((await poll(pending.device_code)).text)).toMatchObject({ error: 'authorization_pending' });
+    expect(form((await poll(pending.device_code)).text)).toMatchObject({
+      error: "authorization_pending",
+    });
 
     const denied = form((await requestCode().expect(200)).text);
-    await decide(denied.user_code, 'deny');
-    expect(form((await poll(denied.device_code)).text)).toMatchObject({ error: 'access_denied' });
+    await decide(denied.user_code, "deny");
+    expect(form((await poll(denied.device_code)).text)).toMatchObject({
+      error: "access_denied",
+    });
   });
 
-  it('mints a ghost_pat_ key with the known scopes gh asked for, never the session', async () => {
+  it("mints a ghost_pat_ key with the known scopes gh asked for, never the session", async () => {
     const code = form((await requestCode().expect(200)).text);
-    await decide(code.user_code, 'approve');
-    expect(form((await poll(code.device_code, 'someone-else')).text)).toMatchObject({ error: 'invalid_grant' });
+    await decide(code.user_code, "approve");
+    expect(
+      form((await poll(code.device_code, "someone-else")).text),
+    ).toMatchObject({ error: "invalid_grant" });
     const token = form((await poll(code.device_code)).text);
-    expect(token).toMatchObject({ token_type: 'bearer', scope: 'repo,read:org,gist' });
+    expect(token).toMatchObject({
+      token_type: "bearer",
+      scope: "repo,read:org,gist",
+    });
     expect(token.access_token).toMatch(/^ghost_pat_/);
-    const status = await api().get('/api/v3/').set('authorization', `token ${token.access_token}`).expect(200);
-    expect(status.headers['x-oauth-scopes']).toBe('repo, read:org, gist');
+    const status = await api()
+      .get("/api/v3/")
+      .set("authorization", `token ${token.access_token}`)
+      .expect(200);
+    expect(status.headers["x-oauth-scopes"]).toBe("repo, read:org, gist");
     expect(form((await poll(code.device_code)).text).error).toBeTruthy();
   });
 });
@@ -664,7 +860,10 @@ From `packages/db`: `bun run db:generate`. Expected: a new `drizzle/0050_*.sql` 
 
 ```ts
 /** gh's OAuth app, the same client id on every GitHub host. Plan 3 replaces this constant with a registry of apps users create. */
-export const GH_CLI_APP = { clientId: '178c6fc778ccc68e1d6a', name: 'GitHub CLI' } as const;
+export const GH_CLI_APP = {
+  clientId: "178c6fc778ccc68e1d6a",
+  name: "GitHub CLI",
+} as const;
 
 export function oauthAppOf(clientId: string) {
   return clientId === GH_CLI_APP.clientId ? GH_CLI_APP : null;
@@ -690,8 +889,8 @@ In `apps/api/src/app.setup.ts`, define the routes and exclude them:
 ```ts
 /** GitHub's OAuth endpoints, which gh calls at the host root rather than under /api. */
 export const OAUTH_ROUTES = [
-  { path: 'login/device/code', method: RequestMethod.POST },
-  { path: 'login/oauth/access_token', method: RequestMethod.POST },
+  { path: "login/device/code", method: RequestMethod.POST },
+  { path: "login/oauth/access_token", method: RequestMethod.POST },
 ];
 ```
 
@@ -700,13 +899,24 @@ export const OAUTH_ROUTES = [
 `apps/api/src/github/oauth/oauth-response.ts`:
 
 ```ts
-import type { Request, Response } from 'express';
+import type { Request, Response } from "express";
 
 /** GitHub answers its OAuth endpoints form-encoded unless the client asks for JSON; gh's client reads either. */
-export function sendOAuth(req: Request, res: Response, status: number, body: Record<string, string | number>) {
-  res.status(status).setHeader('Cache-Control', 'no-store');
-  if (/application\/json/.test(req.headers.accept ?? '')) return res.json(body);
-  res.type('application/x-www-form-urlencoded').send(new URLSearchParams(Object.entries(body).map(([key, value]) => [key, String(value)])).toString());
+export function sendOAuth(
+  req: Request,
+  res: Response,
+  status: number,
+  body: Record<string, string | number>,
+) {
+  res.status(status).setHeader("Cache-Control", "no-store");
+  if (/application\/json/.test(req.headers.accept ?? "")) return res.json(body);
+  res
+    .type("application/x-www-form-urlencoded")
+    .send(
+      new URLSearchParams(
+        Object.entries(body).map(([key, value]) => [key, String(value)]),
+      ).toString(),
+    );
 }
 ```
 
@@ -805,10 +1015,12 @@ git commit -m "api: serve GitHub's OAuth device flow, minting scoped keys for gh
 ### Task 5: The web `/device` page
 
 **Files:**
+
 - Modify: `apps/web/src/lib/auth-client.ts`
 - Create: `apps/web/src/app/device/layout.tsx`, `page.tsx`, `device-form.tsx`
 
 **Interfaces:**
+
 - Consumes the plugin's `GET /api/auth/device?user_code=` → `{ user_code, status, client_id, scope }`, `POST /api/auth/device/approve|deny { userCode }`.
 - Consumes `GH_CLI_APP.name` by duplicating the one name the web shows: `{ '178c6fc778ccc68e1d6a': 'GitHub CLI' }`. Plan 3 replaces it with the app registry.
 
@@ -833,12 +1045,16 @@ import { DeviceForm } from "./device-form";
 
 export const metadata: Metadata = { title: "Device activation" };
 
-export default async function DevicePage({ searchParams }: PageProps<"/device">) {
+export default async function DevicePage({
+  searchParams,
+}: PageProps<"/device">) {
   const { user_code } = await searchParams;
   return (
     <div className="mx-auto flex max-w-md flex-col gap-4 py-12">
       <h1 className="text-xl font-semibold">Device activation</h1>
-      <DeviceForm initialCode={typeof user_code === "string" ? user_code : ""} />
+      <DeviceForm
+        initialCode={typeof user_code === "string" ? user_code : ""}
+      />
     </div>
   );
 }
@@ -857,7 +1073,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 
-const APP_NAMES: Record<string, string> = { "178c6fc778ccc68e1d6a": "GitHub CLI" };
+const APP_NAMES: Record<string, string> = {
+  "178c6fc778ccc68e1d6a": "GitHub CLI",
+};
 
 type Request = { userCode: string; app: string; scopes: string[] };
 
@@ -869,43 +1087,86 @@ export function DeviceForm({ initialCode }: { initialCode: string }) {
 
   async function lookUp() {
     setError(null);
-    const userCode = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-    const { data, error } = await authClient.device({ query: { user_code: userCode } });
-    if (error || !data) return setError(error?.message ?? "That code is not valid or has expired.");
-    if (data.status !== "pending") return setError("That code has already been used.");
+    const userCode = code
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "");
+    const { data, error } = await authClient.device({
+      query: { user_code: userCode },
+    });
+    if (error || !data)
+      return setError(
+        error?.message ?? "That code is not valid or has expired.",
+      );
+    if (data.status !== "pending")
+      return setError("That code has already been used.");
     const clientId = (data as { client_id?: string }).client_id ?? "";
     const scope = (data as { scope?: string }).scope ?? "";
-    setRequest({ userCode, app: APP_NAMES[clientId] ?? clientId, scopes: scope.split(" ").filter(Boolean) });
+    setRequest({
+      userCode,
+      app: APP_NAMES[clientId] ?? clientId,
+      scopes: scope.split(" ").filter(Boolean),
+    });
   }
 
   async function decide(decision: "approve" | "deny") {
     if (!request) return;
-    const { error } = decision === "approve"
-      ? await authClient.device.approve({ userCode: request.userCode })
-      : await authClient.device.deny({ userCode: request.userCode });
+    const { error } =
+      decision === "approve"
+        ? await authClient.device.approve({ userCode: request.userCode })
+        : await authClient.device.deny({ userCode: request.userCode });
     if (error) return setError(error.message ?? "Something went wrong.");
     setDone(decision === "approve" ? "approved" : "denied");
   }
 
-  if (done) return <p>{done === "approved" ? "Device approved. You can return to your terminal." : "Request denied."}</p>;
+  if (done)
+    return (
+      <p>
+        {done === "approved"
+          ? "Device approved. You can return to your terminal."
+          : "Request denied."}
+      </p>
+    );
 
   if (request)
     return (
       <div className="flex flex-col gap-4">
-        <p><strong>{request.app}</strong> is asking to access your account with these scopes:</p>
-        <ul className="list-disc pl-6">{request.scopes.map((scope) => <li key={scope}><code>{scope}</code></li>)}</ul>
+        <p>
+          <strong>{request.app}</strong> is asking to access your account with
+          these scopes:
+        </p>
+        <ul className="list-disc pl-6">
+          {request.scopes.map((scope) => (
+            <li key={scope}>
+              <code>{scope}</code>
+            </li>
+          ))}
+        </ul>
         {error && <p className="text-destructive text-sm">{error}</p>}
         <div className="flex gap-2">
           <Button onClick={() => decide("approve")}>Authorize</Button>
-          <Button variant="outline" onClick={() => decide("deny")}>Deny</Button>
+          <Button variant="outline" onClick={() => decide("deny")}>
+            Deny
+          </Button>
         </div>
       </div>
     );
 
   return (
-    <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void lookUp(); }}>
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void lookUp();
+      }}
+    >
       <label htmlFor="user-code">Enter the code shown in your terminal</label>
-      <Input id="user-code" value={code} onChange={(event) => setCode(event.target.value)} autoComplete="off" />
+      <Input
+        id="user-code"
+        value={code}
+        onChange={(event) => setCode(event.target.value)}
+        autoComplete="off"
+      />
       {error && <p className="text-destructive text-sm">{error}</p>}
       <Button type="submit">Continue</Button>
     </form>
@@ -929,9 +1190,11 @@ git commit -m "web: device activation page for gh auth login --web"
 ### Task 6: `gh auth login --web` and `gh auth refresh` against the real CLI
 
 **Files:**
+
 - Modify: `apps/api/test/gh.ts` (`startGh`), `apps/api/test/gh-cli.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces `startGh(args: string[], options: { configDir: string; token?: string }): { stderrUntil(pattern: RegExp): Promise<RegExpMatchArray>; done: Promise<{ stdout: string; stderr: string; code: number }> }`.
 
 - [ ] **Step 1: Streaming helper**
@@ -940,14 +1203,20 @@ In `test/gh.ts`, split the env building out of `runGh` into `ghEnv(configDir, to
 
 ```ts
 /** Starts gh and lets a test act on its stderr while it runs, as the device flow needs: gh prints the code, then polls. */
-export function startGh(args: string[], { configDir, token }: { configDir: string; token?: string }) {
-  const child = spawn('gh', args, { env: ghEnv(configDir, token) });
+export function startGh(
+  args: string[],
+  { configDir, token }: { configDir: string; token?: string },
+) {
+  const child = spawn("gh", args, { env: ghEnv(configDir, token) });
   child.stdin.end();
-  let stdout = '';
-  let stderr = '';
-  const waiters: Array<{ pattern: RegExp; resolve: (match: RegExpMatchArray) => void }> = [];
-  child.stdout.on('data', (chunk) => (stdout += chunk));
-  child.stderr.on('data', (chunk) => {
+  let stdout = "";
+  let stderr = "";
+  const waiters: Array<{
+    pattern: RegExp;
+    resolve: (match: RegExpMatchArray) => void;
+  }> = [];
+  child.stdout.on("data", (chunk) => (stdout += chunk));
+  child.stderr.on("data", (chunk) => {
     stderr += chunk;
     for (const waiter of [...waiters]) {
       const match = stderr.match(waiter.pattern);
@@ -957,13 +1226,19 @@ export function startGh(args: string[], { configDir, token }: { configDir: strin
       }
     }
   });
-  const done = new Promise<{ stdout: string; stderr: string; code: number }>((resolve) => child.on('close', (code) => resolve({ stdout, stderr, code: code ?? -1 })));
+  const done = new Promise<{ stdout: string; stderr: string; code: number }>(
+    (resolve) =>
+      child.on("close", (code) =>
+        resolve({ stdout, stderr, code: code ?? -1 }),
+      ),
+  );
   return {
-    stderrUntil: (pattern: RegExp) => new Promise<RegExpMatchArray>((resolve) => {
-      const match = stderr.match(pattern);
-      if (match) resolve(match);
-      else waiters.push({ pattern, resolve });
-    }),
+    stderrUntil: (pattern: RegExp) =>
+      new Promise<RegExpMatchArray>((resolve) => {
+        const match = stderr.match(pattern);
+        if (match) resolve(match);
+        else waiters.push({ pattern, resolve });
+      }),
     done,
   };
 }
@@ -976,31 +1251,78 @@ export function startGh(args: string[], { configDir, token }: { configDir: strin
 Add to `gh-cli.e2e-spec.ts`. Each uses its own config dir, so the token-based cases keep theirs. `api` is the trusting supertest agent from `beforeAll`; hoist it to a `let`.
 
 ```ts
-  it('logs in through the device flow', async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'gh-e2e-web-'));
-    const login = startGh(['auth', 'login', '--hostname', GH_E2E_HOST!, '--web', '--git-protocol', 'https', '--skip-ssh-key'], { configDir: dir });
-    const [, userCode] = await login.stderrUntil(/one-time code: (\S+)/);
-    await api.get('/api/auth/device').query({ user_code: userCode.replace('-', '') }).set('cookie', owner.cookie).expect(200);
-    await api.post('/api/auth/device/approve').set('cookie', owner.cookie).send({ userCode: userCode.replace('-', '') }).expect(200);
-    const result = await login.done;
-    expect(result, result.stderr).toMatchObject({ code: 0 });
-    const status = await runGh(['auth', 'status', '--hostname', GH_E2E_HOST!], { configDir: dir });
-    expect(status.stdout + status.stderr).toMatch(/Token scopes: 'repo', 'read:org', 'gist'/);
-    rmSync(dir, { recursive: true, force: true });
-  }, 60_000);
+it("logs in through the device flow", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "gh-e2e-web-"));
+  const login = startGh(
+    [
+      "auth",
+      "login",
+      "--hostname",
+      GH_E2E_HOST!,
+      "--web",
+      "--git-protocol",
+      "https",
+      "--skip-ssh-key",
+    ],
+    { configDir: dir },
+  );
+  const [, userCode] = await login.stderrUntil(/one-time code: (\S+)/);
+  await api
+    .get("/api/auth/device")
+    .query({ user_code: userCode.replace("-", "") })
+    .set("cookie", owner.cookie)
+    .expect(200);
+  await api
+    .post("/api/auth/device/approve")
+    .set("cookie", owner.cookie)
+    .send({ userCode: userCode.replace("-", "") })
+    .expect(200);
+  const result = await login.done;
+  expect(result, result.stderr).toMatchObject({ code: 0 });
+  const status = await runGh(["auth", "status", "--hostname", GH_E2E_HOST!], {
+    configDir: dir,
+  });
+  expect(status.stdout + status.stderr).toMatch(
+    /Token scopes: 'repo', 'read:org', 'gist'/,
+  );
+  rmSync(dir, { recursive: true, force: true });
+}, 60_000);
 
-  it('widens scopes with gh auth refresh', async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'gh-e2e-refresh-'));
-    await runGh(['auth', 'login', '--hostname', GH_E2E_HOST!, '--with-token'], { configDir: dir, input: await scopedKey(app, owner.userId, ['repo', 'read:org', 'gist']) });
-    const refresh = startGh(['auth', 'refresh', '--hostname', GH_E2E_HOST!, '--scopes', 'admin:public_key'], { configDir: dir });
-    const [, userCode] = await refresh.stderrUntil(/one-time code: (\S+)/);
-    await api.get('/api/auth/device').query({ user_code: userCode.replace('-', '') }).set('cookie', owner.cookie).expect(200);
-    await api.post('/api/auth/device/approve').set('cookie', owner.cookie).send({ userCode: userCode.replace('-', '') }).expect(200);
-    expect((await refresh.done).code).toBe(0);
-    const status = await runGh(['auth', 'status', '--hostname', GH_E2E_HOST!], { configDir: dir });
-    expect(status.stdout + status.stderr).toContain("'admin:public_key'");
-    rmSync(dir, { recursive: true, force: true });
-  }, 60_000);
+it("widens scopes with gh auth refresh", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "gh-e2e-refresh-"));
+  await runGh(["auth", "login", "--hostname", GH_E2E_HOST!, "--with-token"], {
+    configDir: dir,
+    input: await scopedKey(app, owner.userId, ["repo", "read:org", "gist"]),
+  });
+  const refresh = startGh(
+    [
+      "auth",
+      "refresh",
+      "--hostname",
+      GH_E2E_HOST!,
+      "--scopes",
+      "admin:public_key",
+    ],
+    { configDir: dir },
+  );
+  const [, userCode] = await refresh.stderrUntil(/one-time code: (\S+)/);
+  await api
+    .get("/api/auth/device")
+    .query({ user_code: userCode.replace("-", "") })
+    .set("cookie", owner.cookie)
+    .expect(200);
+  await api
+    .post("/api/auth/device/approve")
+    .set("cookie", owner.cookie)
+    .send({ userCode: userCode.replace("-", "") })
+    .expect(200);
+  expect((await refresh.done).code).toBe(0);
+  const status = await runGh(["auth", "status", "--hostname", GH_E2E_HOST!], {
+    configDir: dir,
+  });
+  expect(status.stdout + status.stderr).toContain("'admin:public_key'");
+  rmSync(dir, { recursive: true, force: true });
+}, 60_000);
 ```
 
 `gh` may print the user code with a hyphen (`ABCD-EFGH`), while the plugin stores it without one. If `GET /api/auth/device` rejects the hyphen-free form, send it as printed. Keep whichever the plugin accepts, and use the same normalization in `device-form.tsx`.
@@ -1021,6 +1343,7 @@ git commit -m "api: run gh auth login --web and gh auth refresh in the gh e2e su
 ### Task 7: Documentation
 
 **Files:**
+
 - Modify: `apps/docs/content/docs/github-compatibility.mdx`, `docs/0040-github-compatibility-is-a-translation-layer.md`, `apps/api/openapi.json` and `apps/web/src/lib/api/v1.d.ts` (regenerated)
 
 - [ ] **Step 1: Compatibility page**

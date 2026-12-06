@@ -19,20 +19,40 @@ export type RouteDeps = {
   /** Each host's web origin, where `<origin>/<full name>` is a repository's page. */
   webUrl: Record<Side, string>;
   /** What a first sync would do to the branches, from a fetch of both repositories into a throwaway mirror. */
-  compareRefs: (userId: string, ghostFullName: string, githubFullName: string) => Promise<RefCounts>;
+  compareRefs: (
+    userId: string,
+    ghostFullName: string,
+    githubFullName: string,
+  ) => Promise<RefCounts>;
   reconcileNow: (syncId: string) => unknown;
   removeMirror: (syncId: string) => Promise<void>;
 };
 
-type HostRepo = { id: number; node_id: string; full_name: string; private: boolean; permissions?: { admin?: boolean } };
+type HostRepo = {
+  id: number;
+  node_id: string;
+  full_name: string;
+  private: boolean;
+  permissions?: { admin?: boolean };
+};
 
 const SIDES: Side[] = ["ghost", "github"];
-const repoIdOf = (side: Side, repo: HostRepo) => (side === "ghost" ? ghostKeyOfNodeId(repo.node_id) : String(repo.id));
+const repoIdOf = (side: Side, repo: HostRepo) =>
+  side === "ghost" ? ghostKeyOfNodeId(repo.node_id) : String(repo.id);
 const fullName = z.string().regex(/^[^/\s]+\/[^/\s]+$/);
 const existing = z.object({ fullName });
 const SyncRequest = z.object({
   ghost: existing,
-  github: z.union([existing, z.object({ create: z.object({ owner: z.string().min(1), name: z.string().min(1), private: z.boolean() }) })]),
+  github: z.union([
+    existing,
+    z.object({
+      create: z.object({
+        owner: z.string().min(1),
+        name: z.string().min(1),
+        private: z.boolean(),
+      }),
+    }),
+  ]),
   /** False copies only what happens from now on. */
   backfill: z.boolean().default(true),
 });
@@ -61,10 +81,15 @@ async function administered(rest: Rest, side: Side, name: string) {
   try {
     repo = await rest.request<HostRepo>("GET", `/repos/${name}`);
   } catch (error) {
-    if (error instanceof RestError && [403, 404].includes(error.status)) throw new Refusal(403, `You cannot see ${name} on ${SIDE_NAME[side]}.`);
+    if (error instanceof RestError && [403, 404].includes(error.status))
+      throw new Refusal(403, `You cannot see ${name} on ${SIDE_NAME[side]}.`);
     throw error;
   }
-  if (repo.permissions?.admin !== true) throw new Refusal(403, `You need to be an admin of ${name} on ${SIDE_NAME[side]}.`);
+  if (repo.permissions?.admin !== true)
+    throw new Refusal(
+      403,
+      `You need to be an admin of ${name} on ${SIDE_NAME[side]}.`,
+    );
   return repo;
 }
 
@@ -85,14 +110,19 @@ export function setupRoutes(deps: RouteDeps) {
   const app = new Hono<RouteEnv>();
 
   app.onError((error, c) => {
-    if (error instanceof Refusal) return c.json({ error: error.message, ...error.extra }, error.status);
+    if (error instanceof Refusal)
+      return c.json({ error: error.message, ...error.extra }, error.status);
     throw error;
   });
   app.use("/api/*", signedIn(deps));
 
   const restFor = async (userId: string, side: Side) => {
     const rest = await deps.userRest(userId, side);
-    if (!rest) throw new Refusal(400, side === "github" ? "Link GitHub first." : "Sign in with Ghost again.");
+    if (!rest)
+      throw new Refusal(
+        400,
+        side === "github" ? "Link GitHub first." : "Sign in with Ghost again.",
+      );
     return rest;
   };
   const body = async <T>(c: Context, schema: z.ZodType<T>) => {
@@ -105,21 +135,41 @@ export function setupRoutes(deps: RouteDeps) {
     const userId = c.get("userId");
     const login = async (side: Side) => {
       const rest = await deps.userRest(userId, side);
-      return rest ? { login: (await rest.request<{ login: string }>("GET", "/user")).login } : null;
+      return rest
+        ? {
+            login: (await rest.request<{ login: string }>("GET", "/user"))
+              .login,
+          }
+        : null;
     };
-    return c.json({ ghost: await login("ghost"), github: await login("github") });
+    return c.json({
+      ghost: await login("ghost"),
+      github: await login("github"),
+    });
   });
 
   app.get("/api/repositories/:side", async (c) => {
     const side = c.req.param("side");
-    if (!SIDES.includes(side as Side)) return c.json({ error: "No such side." }, 404);
+    if (!SIDES.includes(side as Side))
+      return c.json({ error: "No such side." }, 404);
     const rest = await restFor(c.get("userId"), side as Side);
     const repositories = [];
-    for (const installation of await all(rest.paginate<{ id: number }>("/user/installations"))) {
-      for (const repo of await all(rest.paginate<HostRepo>(`/user/installations/${installation.id}/repositories`))) {
+    for (const installation of await all(
+      rest.paginate<{ id: number }>("/user/installations"),
+    )) {
+      for (const repo of await all(
+        rest.paginate<HostRepo>(
+          `/user/installations/${installation.id}/repositories`,
+        ),
+      )) {
         if (repo.permissions?.admin !== true) continue;
         const id = repoIdOf(side as Side, repo);
-        repositories.push({ id, fullName: repo.full_name, private: repo.private, synced: (await deps.store.findSyncByRepo(side as Side, id)) !== null });
+        repositories.push({
+          id,
+          fullName: repo.full_name,
+          private: repo.private,
+          synced: (await deps.store.findSyncByRepo(side as Side, id)) !== null,
+        });
       }
     }
     return c.json({ installUrl: deps.installUrl[side as Side], repositories });
@@ -127,9 +177,16 @@ export function setupRoutes(deps: RouteDeps) {
 
   app.get("/api/github/owners", async (c) => {
     const rest = await restFor(c.get("userId"), "github");
-    const owners = [(await rest.request<{ login: string }>("GET", "/user")).login];
-    for (const org of await all(rest.paginate<{ login: string }>("/user/orgs"))) {
-      const membership = await rest.request<{ role: string }>("GET", `/user/memberships/orgs/${org.login}`);
+    const owners = [
+      (await rest.request<{ login: string }>("GET", "/user")).login,
+    ];
+    for (const org of await all(
+      rest.paginate<{ login: string }>("/user/orgs"),
+    )) {
+      const membership = await rest.request<{ role: string }>(
+        "GET",
+        `/user/memberships/orgs/${org.login}`,
+      );
       if (membership.role === "admin") owners.push(org.login);
     }
     return c.json({ owners });
@@ -138,11 +195,18 @@ export function setupRoutes(deps: RouteDeps) {
   app.post("/api/syncs/preview", async (c) => {
     const { ghost, github } = await body(c, PreviewRequest);
     const userId = c.get("userId");
-    const rest = { ghost: await restFor(userId, "ghost"), github: await restFor(userId, "github") };
+    const rest = {
+      ghost: await restFor(userId, "ghost"),
+      github: await restFor(userId, "github"),
+    };
     await administered(rest.ghost, "ghost", ghost.fullName);
     await administered(rest.github, "github", github.fullName);
     const count = async (side: Side, name: string) => {
-      const items = await all(rest[side].paginate<{ pull_request?: unknown }>(`/repos/${name}/issues?state=all`));
+      const items = await all(
+        rest[side].paginate<{ pull_request?: unknown }>(
+          `/repos/${name}/issues?state=all`,
+        ),
+      );
       const pulls = items.filter((item) => item.pull_request).length;
       return { issues: items.length - pulls, pulls };
     };
@@ -162,27 +226,60 @@ export function setupRoutes(deps: RouteDeps) {
     const githubRest = await restFor(userId, "github");
 
     // Everything about the Ghost side is checked before a GitHub repository might be created for it.
-    const ghostRepo = await administered(ghostRest, "ghost", request.ghost.fullName);
+    const ghostRepo = await administered(
+      ghostRest,
+      "ghost",
+      request.ghost.fullName,
+    );
     const ghostRepoId = repoIdOf("ghost", ghostRepo);
-    if (await deps.store.findSyncByRepo("ghost", ghostRepoId)) throw new Refusal(409, `${ghostRepo.full_name} is already synced.`);
-    const ghostInstallationId = await deps.appInstallation("ghost", ghostRepo.full_name);
-    if (ghostInstallationId === null) throw new Refusal(403, `Install the app on ${ghostRepo.full_name} on Ghost first.`, { installUrl: deps.installUrl.ghost });
+    if (await deps.store.findSyncByRepo("ghost", ghostRepoId))
+      throw new Refusal(409, `${ghostRepo.full_name} is already synced.`);
+    const ghostInstallationId = await deps.appInstallation(
+      "ghost",
+      ghostRepo.full_name,
+    );
+    if (ghostInstallationId === null)
+      throw new Refusal(
+        403,
+        `Install the app on ${ghostRepo.full_name} on Ghost first.`,
+        { installUrl: deps.installUrl.ghost },
+      );
 
     let githubRepo: HostRepo;
     if ("create" in request.github) {
       const { owner, name, private: isPrivate } = request.github.create;
-      const me = (await githubRest.request<{ login: string }>("GET", "/user")).login;
-      const path = owner.toLowerCase() === me.toLowerCase() ? "/user/repos" : `/orgs/${owner}/repos`;
-      githubRepo = await githubRest.request<HostRepo>("POST", path, { name, private: isPrivate, auto_init: false });
+      const me = (await githubRest.request<{ login: string }>("GET", "/user"))
+        .login;
+      const path =
+        owner.toLowerCase() === me.toLowerCase()
+          ? "/user/repos"
+          : `/orgs/${owner}/repos`;
+      githubRepo = await githubRest.request<HostRepo>("POST", path, {
+        name,
+        private: isPrivate,
+        auto_init: false,
+      });
     } else {
-      githubRepo = await administered(githubRest, "github", request.github.fullName);
+      githubRepo = await administered(
+        githubRest,
+        "github",
+        request.github.fullName,
+      );
     }
     const githubRepoId = repoIdOf("github", githubRepo);
-    if (await deps.store.findSyncByRepo("github", githubRepoId)) throw new Refusal(409, `${githubRepo.full_name} is already synced.`);
-    const githubInstallationId = await deps.appInstallation("github", githubRepo.full_name);
+    if (await deps.store.findSyncByRepo("github", githubRepoId))
+      throw new Refusal(409, `${githubRepo.full_name} is already synced.`);
+    const githubInstallationId = await deps.appInstallation(
+      "github",
+      githubRepo.full_name,
+    );
     // A repository created just now is covered only if the installation takes all repositories; otherwise its owner adds it and `installation_repositories.added` starts the sync.
     if (githubInstallationId === null && !("create" in request.github)) {
-      throw new Refusal(403, `Install the app on ${githubRepo.full_name} on GitHub first.`, { installUrl: deps.installUrl.github });
+      throw new Refusal(
+        403,
+        `Install the app on ${githubRepo.full_name} on GitHub first.`,
+        { installUrl: deps.installUrl.github },
+      );
     }
 
     let sync;
@@ -199,11 +296,18 @@ export function setupRoutes(deps: RouteDeps) {
       });
     } catch (error) {
       // Two requests pairing the same repository at once: the database's unique constraint decides.
-      if (error instanceof postgres.PostgresError && error.code === "23505") throw new Refusal(409, "One of these repositories was synced a moment ago.");
+      if (error instanceof postgres.PostgresError && error.code === "23505")
+        throw new Refusal(
+          409,
+          "One of these repositories was synced a moment ago.",
+        );
       throw error;
     }
     if (githubInstallationId === null) {
-      await deps.store.updateSync(sync.id, { status: "disconnected", disconnectReason: `GitHub app does not cover ${githubRepo.full_name} yet` });
+      await deps.store.updateSync(sync.id, {
+        status: "disconnected",
+        disconnectReason: `GitHub app does not cover ${githubRepo.full_name} yet`,
+      });
       return c.json({ id: sync.id, installUrl: deps.installUrl.github }, 201);
     }
     await deps.reconcileNow(sync.id);

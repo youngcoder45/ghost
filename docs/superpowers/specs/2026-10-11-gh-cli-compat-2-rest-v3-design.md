@@ -13,7 +13,10 @@ GitHub's REST `id` (and GraphQL `databaseId`) is an int64. Typed SDKs decode it 
 `user`, `organization`, `repository`, `issue`, `issue_comment` and `label` each gain:
 
 ```ts
-numericId: bigint('numeric_id', { mode: 'number' }).generatedAlwaysAsIdentity().notNull().unique()
+numericId: bigint("numeric_id", { mode: "number" })
+  .generatedAlwaysAsIdentity()
+  .notNull()
+  .unique();
 ```
 
 - The primary key is unchanged. Nothing writes the column, nothing references it, and Ghost's own API does not return it. A schema comment on each says it exists for the GitHub compatibility layer.
@@ -26,33 +29,33 @@ numericId: bigint('numeric_id', { mode: 'number' }).generatedAlwaysAsIdentity().
 
 All under `/api/v3/repos/:owner/:repo`, tagged `GitHub compatibility` in the OpenAPI document.
 
-| Route | Answers |
-| --- | --- |
-| `GET /issues` | 200 `issue[]` + `Link`. Filters `state`, `labels`, `assignee` (`none`, `*`, login), `creator`, `sort`, `direction`, `since`. `milestone`, `mentioned`, `type`, `issue_field_values` are ignored. Includes pull requests. |
-| `POST /issues` | 201 `issue` + `Location` |
-| `GET /issues/:number` | 200 `issue` |
-| `PATCH /issues/:number` | 200 `issue` |
-| `GET /issues/:number/comments` | 200 `issue-comment[]` + `Link`, `since` |
-| `POST /issues/:number/comments` | 201 `issue-comment` + `Location` |
-| `GET /issues/comments` | 200 `issue-comment[]` + `Link`, `sort` (`created`, `updated`), `direction`, `since` |
-| `GET /issues/comments/:comment_id` | 200 `issue-comment` |
-| `PATCH /issues/comments/:comment_id` | 200 `issue-comment` |
-| `DELETE /issues/comments/:comment_id` | 204 |
-| `GET /issues/:number/labels` | 200 `label[]` + `Link` |
-| `POST /issues/:number/labels` | 200 `label[]` (all labels on the issue) |
-| `PUT /issues/:number/labels` | 200 `label[]` |
-| `DELETE /issues/:number/labels` | 204 |
-| `DELETE /issues/:number/labels/:name` | 200 remaining `label[]`; 404 when the label is not on the issue |
-| `POST /issues/:number/assignees` | 201 `issue` (no `Location`); at most 10 logins |
-| `DELETE /issues/:number/assignees` | 200 `issue` |
-| `GET /issues/:number/assignees/:assignee` | 204, or 404 |
-| `GET /assignees` | 200 `simple-user[]` + `Link` |
-| `GET /assignees/:assignee` | 204, or 404 |
-| `GET /labels` | 200 `label[]` + `Link` |
-| `POST /labels` | 201 `label` + `Location` |
-| `GET /labels/:name` | 200 `label` |
-| `PATCH /labels/:name` | 200 `label`; body `new_name`, `color`, `description` |
-| `DELETE /labels/:name` | 204 |
+| Route                                     | Answers                                                                                                                                                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /issues`                             | 200 `issue[]` + `Link`. Filters `state`, `labels`, `assignee` (`none`, `*`, login), `creator`, `sort`, `direction`, `since`. `milestone`, `mentioned`, `type`, `issue_field_values` are ignored. Includes pull requests. |
+| `POST /issues`                            | 201 `issue` + `Location`                                                                                                                                                                                                 |
+| `GET /issues/:number`                     | 200 `issue`                                                                                                                                                                                                              |
+| `PATCH /issues/:number`                   | 200 `issue`                                                                                                                                                                                                              |
+| `GET /issues/:number/comments`            | 200 `issue-comment[]` + `Link`, `since`                                                                                                                                                                                  |
+| `POST /issues/:number/comments`           | 201 `issue-comment` + `Location`                                                                                                                                                                                         |
+| `GET /issues/comments`                    | 200 `issue-comment[]` + `Link`, `sort` (`created`, `updated`), `direction`, `since`                                                                                                                                      |
+| `GET /issues/comments/:comment_id`        | 200 `issue-comment`                                                                                                                                                                                                      |
+| `PATCH /issues/comments/:comment_id`      | 200 `issue-comment`                                                                                                                                                                                                      |
+| `DELETE /issues/comments/:comment_id`     | 204                                                                                                                                                                                                                      |
+| `GET /issues/:number/labels`              | 200 `label[]` + `Link`                                                                                                                                                                                                   |
+| `POST /issues/:number/labels`             | 200 `label[]` (all labels on the issue)                                                                                                                                                                                  |
+| `PUT /issues/:number/labels`              | 200 `label[]`                                                                                                                                                                                                            |
+| `DELETE /issues/:number/labels`           | 204                                                                                                                                                                                                                      |
+| `DELETE /issues/:number/labels/:name`     | 200 remaining `label[]`; 404 when the label is not on the issue                                                                                                                                                          |
+| `POST /issues/:number/assignees`          | 201 `issue` (no `Location`); at most 10 logins                                                                                                                                                                           |
+| `DELETE /issues/:number/assignees`        | 200 `issue`                                                                                                                                                                                                              |
+| `GET /issues/:number/assignees/:assignee` | 204, or 404                                                                                                                                                                                                              |
+| `GET /assignees`                          | 200 `simple-user[]` + `Link`                                                                                                                                                                                             |
+| `GET /assignees/:assignee`                | 204, or 404                                                                                                                                                                                                              |
+| `GET /labels`                             | 200 `label[]` + `Link`                                                                                                                                                                                                   |
+| `POST /labels`                            | 201 `label` + `Location`                                                                                                                                                                                                 |
+| `GET /labels/:name`                       | 200 `label`                                                                                                                                                                                                              |
+| `PATCH /labels/:name`                     | 200 `label`; body `new_name`, `color`, `description`                                                                                                                                                                     |
+| `DELETE /labels/:name`                    | 204                                                                                                                                                                                                                      |
 
 ### Request bodies
 
@@ -89,20 +92,20 @@ A list loads every user its page mentions (authors, assignees, closers) in one q
 
 ### `issue`
 
-| Field | Source |
-| --- | --- |
-| `id`, `node_id`, `number`, `title`, `body` | `numeric_id`, `I_…` (`PR_…` for a pull request), the issue |
-| `state`, `closed_at`, `created_at`, `updated_at` | the issue |
-| `state_reason` | `completed` when closed, else `null` |
-| `user`, `assignees`, `assignee`, `closed_by` | `simple-user`; `assignee` is the first assignee or `null` |
-| `labels` | `label[]` |
-| `comments` | comment count |
-| `url`, `repository_url`, `labels_url`, `comments_url`, `events_url`, `timeline_url` | API origin |
-| `html_url` | web origin, `/issues/:n` or `/pull/:n` |
-| `locked`, `active_lock_reason`, `milestone` | `false`, `null`, `null` |
-| `author_association` | `OWNER` when the author owns the repository, else `NONE`, as in GraphQL |
-| `pull_request` | pull requests only: `url` (`/api/v3/repos/:o/:r/pulls/:n`, served from milestone 3), `html_url`, `diff_url`, `patch_url`, `merged_at` |
-| `draft` | pull requests only |
+| Field                                                                               | Source                                                                                                                                |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `node_id`, `number`, `title`, `body`                                          | `numeric_id`, `I_…` (`PR_…` for a pull request), the issue                                                                            |
+| `state`, `closed_at`, `created_at`, `updated_at`                                    | the issue                                                                                                                             |
+| `state_reason`                                                                      | `completed` when closed, else `null`                                                                                                  |
+| `user`, `assignees`, `assignee`, `closed_by`                                        | `simple-user`; `assignee` is the first assignee or `null`                                                                             |
+| `labels`                                                                            | `label[]`                                                                                                                             |
+| `comments`                                                                          | comment count                                                                                                                         |
+| `url`, `repository_url`, `labels_url`, `comments_url`, `events_url`, `timeline_url` | API origin                                                                                                                            |
+| `html_url`                                                                          | web origin, `/issues/:n` or `/pull/:n`                                                                                                |
+| `locked`, `active_lock_reason`, `milestone`                                         | `false`, `null`, `null`                                                                                                               |
+| `author_association`                                                                | `OWNER` when the author owns the repository, else `NONE`, as in GraphQL                                                               |
+| `pull_request`                                                                      | pull requests only: `url` (`/api/v3/repos/:o/:r/pulls/:n`, served from milestone 3), `html_url`, `diff_url`, `patch_url`, `merged_at` |
+| `draft`                                                                             | pull requests only                                                                                                                    |
 
 Not sent, as GitHub sends them only under other media types or routes: `body_html`, `body_text`, `repository`, `reactions`, `sub_issues_summary`, `type`, `pinned_comment`, `issue_field_values`, `performed_via_github_app`.
 
@@ -130,15 +133,15 @@ Not sent, as GitHub sends them only under other media types or routes: `body_htm
 
 `GithubRestFilter` adds `status` as a string to every body, as GitHub now does (`{"message":"Not Found","documentation_url":"…","status":"404"}`), and answers validation failures in GitHub's `validation-error` shape with 422:
 
-| Ghost | GitHub |
-| --- | --- |
-| `LabelAlreadyExistsError` | 422, `errors: [{ resource: "Label", field: "name", code: "already_exists" }]` |
-| `ValidationPipe` failure | 422, `errors: [{ field, code: "invalid", message }]`; class-validator starts each message with the field |
-| unknown assignee, bad label body, milestone | 422 on `assignees`, `labels`, `milestone` |
-| `NotCommentAuthorError` | 403 |
-| `PullRequestReopenError` | 422 |
-| a path number or comment id that is not an integer | 404 |
-| any 404 | `Not Found` |
+| Ghost                                              | GitHub                                                                                                   |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `LabelAlreadyExistsError`                          | 422, `errors: [{ resource: "Label", field: "name", code: "already_exists" }]`                            |
+| `ValidationPipe` failure                           | 422, `errors: [{ field, code: "invalid", message }]`; class-validator starts each message with the field |
+| unknown assignee, bad label body, milestone        | 422 on `assignees`, `labels`, `milestone`                                                                |
+| `NotCommentAuthorError`                            | 403                                                                                                      |
+| `PullRequestReopenError`                           | 422                                                                                                      |
+| a path number or comment id that is not an integer | 404                                                                                                      |
+| any 404                                            | `Not Found`                                                                                              |
 
 `documentation_url` stays the generic `https://docs.github.com/rest`.
 

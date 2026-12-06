@@ -22,4 +22,5 @@ export type SyncContext = {
 };
 
 /** `/repos/<owner>/<name>` of the sync's repository on `side`, the prefix of every REST path. */
-export const repoPath = (ctx: SyncContext, side: Side) => `/repos/${ctx.repo[side].owner}/${ctx.repo[side].name}`;
+export const repoPath = (ctx: SyncContext, side: Side) =>
+  `/repos/${ctx.repo[side].owner}/${ctx.repo[side].name}`;

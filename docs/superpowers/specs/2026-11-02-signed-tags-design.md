@@ -71,12 +71,12 @@ The reasons are the same strings as commits, except the mismatch reason names th
 
 Each verdict also carries a machine-readable `state`, which GraphQL and the REST tag endpoint need:
 
-| Verdict | `state` |
-| --- | --- |
-| verified (user key or platform key) | `valid` |
-| no Ghost account uploaded the key | `unknown_key` |
-| key known, owner has not verified the commit author / tagger email | `bad_email` |
-| key known, signature does not match the object, or an SSH signature that cannot be parsed | `invalid` |
+| Verdict                                                                                   | `state`       |
+| ----------------------------------------------------------------------------------------- | ------------- |
+| verified (user key or platform key)                                                       | `valid`       |
+| no Ghost account uploaded the key                                                         | `unknown_key` |
+| key known, owner has not verified the commit author / tagger email                        | `bad_email`   |
+| key known, signature does not match the object, or an SSH signature that cannot be parsed | `invalid`     |
 
 The verdict also carries `signerId`: the id of the user whose key verified the signature, set only for a `valid` verdict from a user's key. It is null for a platform key and for every verdict that is not `valid`, so a bad signature never names an account. GraphQL needs it for `signer`.
 
@@ -109,7 +109,11 @@ The response matches GitHub's shape:
   "url": "<api>/repos/{owner}/{repo}/git/tags/<sha>",
   "message": "<message without the signature block>",
   "tagger": { "name": "...", "email": "...", "date": "<ISO 8601>" },
-  "object": { "type": "commit", "sha": "<target sha>", "url": "<api>/repos/{owner}/{repo}/git/commits/<sha>" },
+  "object": {
+    "type": "commit",
+    "sha": "<target sha>",
+    "url": "<api>/repos/{owner}/{repo}/git/commits/<sha>"
+  },
   "verification": {
     "verified": true,
     "reason": "valid",

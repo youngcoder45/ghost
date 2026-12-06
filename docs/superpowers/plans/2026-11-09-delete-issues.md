@@ -31,10 +31,12 @@
 ### Task 1: Ghost API delete route and cascade
 
 **Files:**
+
 - Test: `apps/api/test/delete-issues.e2e-spec.ts` (new; harness from `test/harness.ts`, setup like `test/webhook-events.e2e-spec.ts`)
 - Modify: `apps/api/src/resources/issues/issues.controller.ts`, `apps/api/src/resources/issues/issues.service.ts`
 
 **Interfaces:**
+
 - Produces: `IssuesService.deleteIssue(params: IssueRef & { requesterId: string }): Promise<{ deleted: true }>`. `DELETE /api/repositories/:username/:repo/issues/:number` answers 200 `{ deleted: true }`.
 
 - [ ] **Step 1: Write failing tests** in `describe('DELETE issue')`:
@@ -54,6 +56,7 @@
 ### Task 2: Numbers are never reused
 
 **Files:**
+
 - Test: `apps/api/test/delete-issues.e2e-spec.ts` (`numbers` block), `apps/api/src/services/imports/imports.integration.spec.ts`
 - Modify: `packages/db/src/schema/repository.ts` (counter column, builder's choice of place), `apps/api/src/resources/issues/issues.service.ts` (open path), `apps/api/src/resources/pull-requests/…` (wherever a pull request takes a number), `apps/api/src/services/imports/import-writer.service.ts`, generated migration.
 
@@ -70,10 +73,12 @@
 ### Task 3: GraphQL `deleteIssue`, tokens and bots
 
 **Files:**
+
 - Test: `apps/api/test/delete-issues.e2e-spec.ts` (`GraphQL deleteIssue` and `apps` blocks); existing `app-permissions.e2e-spec.ts` mapping test
 - Modify: `apps/api/src/github/graphql/resolvers/issue-mutations/issue-mutations.resolver.ts`, `…/issue-mutations.service.ts`, `apps/api/src/github/graphql/types/mutations.type.ts`, `apps/api/src/lib/apps/graphql-permissions.ts`, `apps/api/src/resources/issues/issues.service.ts` (bot branch)
 
 **Interfaces:**
+
 - Consumes: `IssuesService.deleteIssue` (Task 1).
 - Produces: `Mutation.deleteIssue(input: DeleteIssueInput { issueId: ID!, clientMutationId: String }): DeleteIssuePayload { clientMutationId, repository }`; `'Mutation.deleteIssue': { issues: 'write' }`; `DeleteIssuePayload: 'metadata'`.
 
@@ -93,10 +98,12 @@
 ### Task 4: `issue.deleted` event and webhooks
 
 **Files:**
+
 - Test: `packages/webhooks/src/index.test.ts`, `apps/api/test/webhook-events.e2e-spec.ts`, `apps/api/src/resources/webhooks/webhooks.integration.spec.ts`, `apps/api/src/lib/webhooks/formats/formats.spec.ts`
 - Modify: `packages/webhooks/src/index.ts`, `apps/api/src/lib/events/events.ts`, `apps/api/src/services/webhooks/webhook-fanout.service.ts`, `apps/api/src/lib/webhooks/formats/message.ts`, `docs/webhooks.md`
 
 **Interfaces:**
+
 - Produces: `EventPayloads['issue.deleted'] = { issue: { id: string; number: number; title: string; body: string | null; state: IssueState; authorId: string } }`; `WEBHOOK_EVENTS['issue.deleted'] = { label: 'An issue is deleted', permission: 'issues' }`.
 
 - [ ] **Step 1: Write failing tests:**

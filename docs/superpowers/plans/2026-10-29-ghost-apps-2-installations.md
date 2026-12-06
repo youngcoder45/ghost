@@ -7,6 +7,7 @@
 **Goal:** An owner installs a Ghost App on their account or organization. The app mints one-hour `ghs_` tokens. Those tokens act as `slug[bot]` only where the installation and its accepted permissions allow, over the GitHub-compatible REST layer and git over HTTPS. Rulesets can pin a required check to an app and list an app as a bypass actor.
 
 **Architecture:**
+
 - **Data:** `app_installation` (integer installation id, one per app and account, an accepted permissions and events snapshot, suspension), `app_installation_repository` (the selected repositories) and `app_installation_token` (sha256 of each `ghs_` token, its narrowed permissions and repositories, its expiry). `commit_status.installation_id` records which installation posted a status. `ruleset_bypass_actor` gains `Integration` with `app_id`.
 - **Access:** a bot gets the `write` role on every repository its live installations cover. This is one more grant in `roleOf` (`lib/repositories/access/repository-access.ts`), so every service keeps checking access as it does today and writes are attributed to the bot without changes in each service. Rulesets do not see that role (`actorOf` leaves it out), so the bot bypasses nothing unless a ruleset names its app.
 - **Enforcement:** `@RequireAppPermission(...)` on controllers and routes, read by one global `AppPermissionGuard`. The guard runs only for installation callers. It checks that the route is declared, that the repository is in the token's installation and repository list, and that the token holds every needed permission. Otherwise it falls back to anonymous for a public read, or refuses.
@@ -48,32 +49,34 @@
 
 ## File Structure
 
-| Path | Responsibility |
-|---|---|
-| `packages/db/src/schema/apps.ts` | `app_installation`, `app_installation_repository`, `app_installation_token` |
-| `packages/db/src/schema/commit-statuses.ts` | `installationId` |
-| `packages/db/src/schema/rulesets.ts` | `Integration`, `appId`, check and unique index |
-| `apps/api/src/lib/apps/installation-token.ts` | Token generation, hashing, narrowing (pure) |
-| `apps/api/src/lib/apps/apps.errors.ts` | Installation errors |
-| `apps/api/src/lib/apps/app-permission.ts` | `RequireAppPermission` decorator, metadata key, level resolution (pure) |
-| `apps/api/src/lib/git/git-push.ts` | `isGitPush(req)`, moved out of the git middleware |
-| `apps/api/src/lib/repositories/access/repository-access.ts` | `installationRoleOf`, `Grants.installationRole` |
-| `apps/api/src/resources/installations/` | Ghost API for owners: install, list, configure, suspend, uninstall |
-| `apps/api/src/services/apps/installation-tokens.service.ts` | Mint and verify `ghs_` tokens |
-| `apps/api/src/services/apps/installation-access.service.ts` | Whether an installation covers a repository |
-| `apps/api/src/auth/app-permission.guard.ts` | The global guard |
-| `apps/api/src/github/rest/app/` | Installation endpoints at GitHub's paths (one controller per file) |
-| `apps/web/src/app/apps/[slug]/installations/new/`, `apps/web/src/app/settings/installations/`, `apps/web/src/app/[username]/settings/installations/`, `apps/web/src/components/installations/` | Task 7 |
+| Path                                                                                                                                                                                           | Responsibility                                                              |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `packages/db/src/schema/apps.ts`                                                                                                                                                               | `app_installation`, `app_installation_repository`, `app_installation_token` |
+| `packages/db/src/schema/commit-statuses.ts`                                                                                                                                                    | `installationId`                                                            |
+| `packages/db/src/schema/rulesets.ts`                                                                                                                                                           | `Integration`, `appId`, check and unique index                              |
+| `apps/api/src/lib/apps/installation-token.ts`                                                                                                                                                  | Token generation, hashing, narrowing (pure)                                 |
+| `apps/api/src/lib/apps/apps.errors.ts`                                                                                                                                                         | Installation errors                                                         |
+| `apps/api/src/lib/apps/app-permission.ts`                                                                                                                                                      | `RequireAppPermission` decorator, metadata key, level resolution (pure)     |
+| `apps/api/src/lib/git/git-push.ts`                                                                                                                                                             | `isGitPush(req)`, moved out of the git middleware                           |
+| `apps/api/src/lib/repositories/access/repository-access.ts`                                                                                                                                    | `installationRoleOf`, `Grants.installationRole`                             |
+| `apps/api/src/resources/installations/`                                                                                                                                                        | Ghost API for owners: install, list, configure, suspend, uninstall          |
+| `apps/api/src/services/apps/installation-tokens.service.ts`                                                                                                                                    | Mint and verify `ghs_` tokens                                               |
+| `apps/api/src/services/apps/installation-access.service.ts`                                                                                                                                    | Whether an installation covers a repository                                 |
+| `apps/api/src/auth/app-permission.guard.ts`                                                                                                                                                    | The global guard                                                            |
+| `apps/api/src/github/rest/app/`                                                                                                                                                                | Installation endpoints at GitHub's paths (one controller per file)          |
+| `apps/web/src/app/apps/[slug]/installations/new/`, `apps/web/src/app/settings/installations/`, `apps/web/src/app/[username]/settings/installations/`, `apps/web/src/components/installations/` | Task 7                                                                      |
 
 ---
 
 ### Task 1: Schema
 
 **Files:**
+
 - Modify: `packages/db/src/schema/apps.ts`, `packages/db/src/schema/commit-statuses.ts`, `packages/db/src/schema/rulesets.ts`
 - Test: `apps/api/test/apps-installations.e2e-spec.ts` (schema block only; Task 2 fills the rest)
 
 **Interfaces (produces):**
+
 ```ts
 export const appRepositorySelection = pgEnum('app_repository_selection', ['all', 'selected']);
 
@@ -134,11 +137,13 @@ uniqueIndex('ruleset_bypass_actor_app_idx').on(t.rulesetId, t.appId),
 ### Task 2: Installing and managing installations (Ghost API)
 
 **Files:**
+
 - Create: `resources/installations/{installations.module,installations.controller,organization-installations.controller,installations.service}.ts`, `resources/installations/dto/installation.dto.ts`
 - Modify: `lib/apps/apps.errors.ts`, `resources/apps/apps.service.ts` (delete removes installations; permission raise refused; lowering propagates), `resources/apps/dto/app.dto.ts` (`AppDTO.installationsCount`), `app.module.ts`
 - Test: `apps/api/test/apps-installations.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 tables; `administeredOrganization`; `grants`, `withMetadata` from `lib/apps/permissions.ts`.
 - Produces:
 ```ts
@@ -156,15 +161,15 @@ ListInstallationsResponseDTO { installations: InstallationDTO[] }
 ```
 Routes (all `@CookieOnly()`):
 
-| Route | Answer |
-|---|---|
-| `POST /api/apps/:slug/installations` | 201 `InstallationDTO`. Snapshot = the app's current permissions and events. |
-| `GET /api/installations` | the caller's own account's installations |
-| `GET /api/organizations/:slug/installations` | org admins |
-| `PATCH /api/installations/:id` | `InstallationDTO`; replaces the repository selection |
-| `PUT /api/installations/:id/suspended` | 204; sets `suspendedAt`, `suspendedById`, deletes tokens |
-| `DELETE /api/installations/:id/suspended` | 204; clears suspension |
-| `DELETE /api/installations/:id` | 204; deletes the row (tokens cascade) |
+| Route                                        | Answer                                                                      |
+| -------------------------------------------- | --------------------------------------------------------------------------- |
+| `POST /api/apps/:slug/installations`         | 201 `InstallationDTO`. Snapshot = the app's current permissions and events. |
+| `GET /api/installations`                     | the caller's own account's installations                                    |
+| `GET /api/organizations/:slug/installations` | org admins                                                                  |
+| `PATCH /api/installations/:id`               | `InstallationDTO`; replaces the repository selection                        |
+| `PUT /api/installations/:id/suspended`       | 204; sets `suspendedAt`, `suspendedById`, deletes tokens                    |
+| `DELETE /api/installations/:id/suspended`    | 204; clears suspension                                                      |
+| `DELETE /api/installations/:id`              | 204; deletes the row (tokens cascade)                                       |
 
 The `:id` routes answer 404 to anyone who is not the account (or an admin of the organization account).
 
@@ -191,11 +196,13 @@ The `:id` routes answer 404 to anyone who is not the account (or an admin of the
 ### Task 3: Installation tokens and the GitHub installation endpoints
 
 **Files:**
+
 - Create: `lib/apps/installation-token.ts`, `services/apps/installation-tokens.service.ts`, `github/rest/app/installations.controller.ts` (the `/app/installations*` JWT routes), `github/rest/app/installation-lookup.controller.ts` (`/repos|orgs|users/.../installation`), `github/rest/app/installation-repositories.controller.ts` (`/installation/repositories`), `github/rest/app/installations.service.ts`, `github/rest/app/dto/installation.dto.ts`
 - Modify: `github/auth/github-request.ts`, `github/auth/github-auth.middleware.ts` (`ghs_` branch, `APP_JWT_ROUTES`, GraphQL refusal), `git/middleware/git-basic-auth/git-basic-auth.middleware.ts`, `git/types.ts`, `github/auth/require-scopes.ts`, `github/rest/app/app.service.ts` (`installations_count`), `github/rest/app/app.module.ts`
 - Test: `lib/apps/installation-token.spec.ts`, `apps/api/test/github-installations.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 tables; `AppJwtService`; `CallingApp`; `grants`.
 - Produces:
 ```ts
@@ -233,14 +240,14 @@ GithubInstallationRepositoriesDTO { total_count: number; repository_selection; r
 
 Routes:
 
-| Route | Caller | Answer |
-|---|---|---|
-| `GET /api/v3/app/installations` | JWT | the app's installations, `per_page`/`page` |
-| `GET /api/v3/app/installations/:installation_id` | JWT | one, 404 when it belongs to another app |
-| `DELETE /api/v3/app/installations/:installation_id` | JWT | 204, uninstalls |
-| `POST /api/v3/app/installations/:installation_id/access_tokens` | JWT | 201 `GithubInstallationTokenDTO` |
-| `GET /api/v3/repos/:owner/:repo/installation`, `GET /api/v3/orgs/:org/installation`, `GET /api/v3/users/:username/installation` | JWT | the app's installation covering it, else 404 |
-| `GET /api/v3/installation/repositories` | `ghs_` | the token's repositories, `per_page`/`page` |
+| Route                                                                                                                           | Caller | Answer                                       |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------- |
+| `GET /api/v3/app/installations`                                                                                                 | JWT    | the app's installations, `per_page`/`page`   |
+| `GET /api/v3/app/installations/:installation_id`                                                                                | JWT    | one, 404 when it belongs to another app      |
+| `DELETE /api/v3/app/installations/:installation_id`                                                                             | JWT    | 204, uninstalls                              |
+| `POST /api/v3/app/installations/:installation_id/access_tokens`                                                                 | JWT    | 201 `GithubInstallationTokenDTO`             |
+| `GET /api/v3/repos/:owner/:repo/installation`, `GET /api/v3/orgs/:org/installation`, `GET /api/v3/users/:username/installation` | JWT    | the app's installation covering it, else 404 |
+| `GET /api/v3/installation/repositories`                                                                                         | `ghs_` | the token's repositories, `per_page`/`page`  |
 
 Every JWT route joins `APP_JWT_ROUTES`.
 
@@ -266,11 +273,13 @@ Every JWT route joins `APP_JWT_ROUTES`.
 ### Task 4: Bot access and permission enforcement
 
 **Files:**
+
 - Create: `lib/apps/app-permission.ts`, `lib/git/git-push.ts`, `services/apps/installation-access.service.ts`, `auth/app-permission.guard.ts`
-- Modify: `lib/repositories/access/repository-access.ts` (`installationRoleOf`, `Grants.installationRole`, `roleOf`), `services/git/repository-access/repository-access.service.ts` (select it in `lookup` and `explicitRoles`), `services/rulesets/ruleset-verdicts.service.ts` (`actorOf` selects `installationRole: sql\`null\``), `git/middleware/git-basic-auth/git-basic-auth.middleware.ts` (uses `isGitPush`), `app.module.ts` (third `APP_GUARD`, after `RateLimitGuard`), every GitHub-compat and git controller (declarations below)
+- Modify: `lib/repositories/access/repository-access.ts` (`installationRoleOf`, `Grants.installationRole`, `roleOf`), `services/git/repository-access/repository-access.service.ts` (select it in `lookup` and `explicitRoles`), `services/rulesets/ruleset-verdicts.service.ts` (`actorOf` selects `installationRole: sql\`null\``), `git/middleware/git-basic-auth/git-basic-auth.middleware.ts`(uses`isGitPush`), `app.module.ts`(third`APP_GUARD`, after `RateLimitGuard`), every GitHub-compat and git controller (declarations below)
 - Test: `lib/apps/app-permission.spec.ts`, `lib/repositories/access/repository-access.spec.ts` (if present, else beside it), `apps/api/test/app-permissions.e2e-spec.ts` (includes the coverage test)
 
 **Interfaces:**
+
 - Consumes: `AppInstallationCaller`, `IntegrationForbiddenError`, `grants`.
 - Produces:
 ```ts
@@ -299,19 +308,19 @@ Grants.installationRole: CollaboratorRole | null; // roleOf includes it in highe
 
 **Declarations:**
 
-| Controller | Declaration | Route overrides |
-|---|---|---|
-| `git/git.controller.ts`, `git/lfs.controller.ts`, `git/lfs-locks.controller.ts` | `{ contents: gitContentsLevel }` | none |
-| `rest/issues/issues.controller.ts`, `labels.controller.ts`, `comments.controller.ts` | `'issues'` | none |
-| `rest/pulls/pulls.controller.ts`, `reviews.controller.ts`, `requested-reviewers.controller.ts`, `review-comments.controller.ts` | `'pull_requests'` | none |
-| `rest/statuses/statuses.controller.ts` | `'statuses'` | none |
-| `rest/releases/releases.controller.ts`, `uploads.controller.ts` | `'contents'` | none |
-| `rest/git/git.controller.ts` (refs delete) | `'contents'` | none |
-| `rest/repos/codeowners.controller.ts` | `'contents'` | none |
-| `rest/repos/repos.controller.ts` | none | `GET repos/:owner/:repo` → `'metadata'`; `readme`, `zipball`, `tarball` → `'contents'` |
-| `rest/rulesets/rulesets.controller.ts` | none | `GET rulesets`, `GET rulesets/:id`, `GET rules/branches/*branch` → `'metadata'` |
-| `rest/users/users.controller.ts` | none | `GET users/:login` → `'metadata'` |
-| `rest/meta/meta.controller.ts`, `rest/templates/templates.controller.ts` | `'metadata'` | none |
+| Controller                                                                                                                      | Declaration                      | Route overrides                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------- |
+| `git/git.controller.ts`, `git/lfs.controller.ts`, `git/lfs-locks.controller.ts`                                                 | `{ contents: gitContentsLevel }` | none                                                                                   |
+| `rest/issues/issues.controller.ts`, `labels.controller.ts`, `comments.controller.ts`                                            | `'issues'`                       | none                                                                                   |
+| `rest/pulls/pulls.controller.ts`, `reviews.controller.ts`, `requested-reviewers.controller.ts`, `review-comments.controller.ts` | `'pull_requests'`                | none                                                                                   |
+| `rest/statuses/statuses.controller.ts`                                                                                          | `'statuses'`                     | none                                                                                   |
+| `rest/releases/releases.controller.ts`, `uploads.controller.ts`                                                                 | `'contents'`                     | none                                                                                   |
+| `rest/git/git.controller.ts` (refs delete)                                                                                      | `'contents'`                     | none                                                                                   |
+| `rest/repos/codeowners.controller.ts`                                                                                           | `'contents'`                     | none                                                                                   |
+| `rest/repos/repos.controller.ts`                                                                                                | none                             | `GET repos/:owner/:repo` → `'metadata'`; `readme`, `zipball`, `tarball` → `'contents'` |
+| `rest/rulesets/rulesets.controller.ts`                                                                                          | none                             | `GET rulesets`, `GET rulesets/:id`, `GET rules/branches/*branch` → `'metadata'`        |
+| `rest/users/users.controller.ts`                                                                                                | none                             | `GET users/:login` → `'metadata'`                                                      |
+| `rest/meta/meta.controller.ts`, `rest/templates/templates.controller.ts`                                                        | `'metadata'`                     | none                                                                                   |
 
 Every other route stays undeclared, which refuses it. The coverage test names each one in `DENIED_TO_INSTALLATIONS`: the JWT routes (`GET /app`, the `/app/installations*` routes and the three `installation` lookups); `/user*`, `user/repos`, `users/:username/repos`, `orgs/:org/repos`, `POST orgs/:org/repos`; `PATCH`/`DELETE repos/:owner/:repo`; rulesets writes and `rule-suites`; `uploads/user-attachments/assets`. `GET /installation/repositories` is declared `'metadata'`.
 
@@ -339,10 +348,12 @@ Every other route stays undeclared, which refuses it. The coverage test names ea
 ### Task 5: Attribution and the Probot path
 
 **Files:**
+
 - Modify: `resources/commit-statuses/commit-statuses.service.ts` (`create` target takes `installationId?: string`), `github/rest/statuses/statuses.service.ts` (passes `viewer.installation?.installationId`)
 - Test: `apps/api/test/app-attribution.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: Tasks 3 and 4.
 - Produces: `commit_status.installation_id` set for installation callers.
 
@@ -359,10 +370,12 @@ Every other route stays undeclared, which refuses it. The coverage test names ea
 ### Task 6: Rulesets part C, Integration bypass and bot approvals
 
 **Files:**
+
 - Modify: `lib/rulesets/rulesets.types.ts` (`integration_id`, `BypassActor`, `RulesetActor.appId`, `RefFacts.statuses[].appId`), `lib/rulesets/evaluate-rulesets.ts` (`bypassOf`, `unmetChecks`), `services/rulesets/ruleset-verdicts.service.ts` (`actorOf`, status facts), `resources/pull-requests/pull-requests.service.ts` (`mergeConditions` status facts), `resources/commit-statuses/commit-statuses.service.ts` (`requiredCheckStatuses`), `resources/rulesets/rulesets.service.ts` and its DTO (Ghost API `Integration`), `github/rest/rulesets/{rulesets.service.ts,dto/rulesets.dto.ts}`, `github/graphql/resolvers/repository/repository-nodes.service.ts`, `github/graphql/types/ruleset.type.ts` (drop the "always null" comment), `lib/codeowners/codeowners.ts` (owner regex accepts a `[bot]` suffix)
 - Test: `lib/rulesets/evaluate-rulesets.spec.ts`, `lib/codeowners/codeowners.spec.ts`, `apps/api/test/app-rulesets.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 columns; Task 5's `installationId` on statuses.
 - Produces:
 ```ts
@@ -375,6 +388,7 @@ RefFacts.statuses: { context: string; state: CommitStatusState; appId: number | 
 // commit-statuses.service.ts
 requiredCheckStatuses(repositoryId: string, shas: string[]): Promise<Map<string, RefFacts['statuses']>>; // DISTINCT ON (sha, context, app numeric id), newest first; replaces the combinedFor calls at ruleset-verdicts.service.ts:238 and pull-requests.service.ts:1036
 ```
+
 - `unmetChecks`: an unpinned context takes the first status with that context (today's rule); a pinned one takes the first with that context and `appId === integration_id`.
 - Saving a check with `integration_id` that names no app → 422 `integration_id <n> does not name an app`; a deleted app's existing pin is kept (it can never be met). The error goes through the existing `GithubValidationError` (REST) and the Ghost API's ruleset validation.
 - REST bypass actor: `{ actor_type: 'Integration', actor_id: <App ID>, bypass_mode }`; an unknown App ID → 422 as an unknown team is today.
@@ -400,6 +414,7 @@ requiredCheckStatuses(repositoryId: string, shas: string[]): Promise<Map<string,
 ### Task 7: Web pages, bot badge and docs
 
 **Files:**
+
 - Create: `apps/web/src/components/installations/` (account picker, repository selection, permission summary, installation row with Configure, Suspend and Uninstall), `apps/web/src/app/apps/[slug]/installations/new/{page,loading}.tsx`, `apps/web/src/app/settings/installations/{page,loading,[id]/page}.tsx`, the same under `apps/web/src/app/[username]/settings/installations/`
 - Modify: both settings layouts (nav entry "Installed apps", next to "Apps"), `apps/web/src/components/users/user-link.tsx` (a username ending `[bot]` links to `/apps/<slug>` and shows a `bot` badge), the rulesets form (`components/rulesets/`: an optional App ID per required check; an app option in `bypass-actors-field.tsx` that takes an app slug and stores its App ID; a "this app was deleted" flag on a pin naming a deleted app), `apps/web/src/lib/api/v1.d.ts` (regenerate), `apps/docs/content/docs/apps/` (installing, tokens, permissions and what an installation token can call, the `DENIED_TO_INSTALLATIONS` list in plain words)
 

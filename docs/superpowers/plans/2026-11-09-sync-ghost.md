@@ -111,21 +111,55 @@ apps/sync/web/                       TanStack Start app
 ### Task 1: Workspace, config, Side
 
 **Files:**
+
 - Modify: `package.json` (workspaces), `turbo.json` (`globalEnv`)
 - Create: `apps/sync/api/package.json`, `apps/sync/api/tsconfig.json`, `apps/sync/api/src/side.ts`, `apps/sync/api/src/config.ts`
 - Test: `apps/sync/api/src/config.test.ts`
 
 **Interfaces:**
+
 - Produces: `type Side = "ghost" | "github"`, `other(side: Side): Side`, `SIDE_NAME: Record<Side, "Ghost" | "GitHub">`; `loadConfig(env: Record<string, string | undefined>): Config`, `type Config`.
 
 - [x] **Step 1:** `package.json` name `@ghost/sync-api`, `"type": "module"`, scripts `dev`, `start`, `test`, `check-types`, `format`, `db:generate`, `db:migrate` like `apps/importer` and `packages/db`. Deps: `hono`, `zod` (same version as importer), `better-auth`, `drizzle-orm`, `postgres`; dev: `@types/bun`, `drizzle-kit`. `tsconfig.json` copies importer's. Add `"apps/sync/*"` to root workspaces; run `bun install` at the root and confirm `bun pm ls | grep sync-api` lists it.
 - [x] **Step 2: Write the failing test** `config.test.ts`:
 
 ```ts
-const valid = { DATABASE_URL: "postgres://x", BETTER_AUTH_SECRET: "s".repeat(32), BETTER_AUTH_URL: "https://sync-api.example.com", SYNC_WEB_URL: "https://sync.example.com", GHOST_API_URL: "https://api.example.com", GHOST_APP_ID: "7", GHOST_APP_SLUG: "ghost-sync", GHOST_APP_PRIVATE_KEY: "pem", GHOST_APP_CLIENT_ID: "c", GHOST_APP_CLIENT_SECRET: "s", GHOST_APP_WEBHOOK_SECRET: "w", GITHUB_APP_ID: "9", GITHUB_APP_SLUG: "ghost-sync", GITHUB_APP_PRIVATE_KEY: "pem", GITHUB_APP_CLIENT_ID: "c", GITHUB_APP_CLIENT_SECRET: "s", GITHUB_APP_WEBHOOK_SECRET: "w" };
-test("defaults", () => { const c = loadConfig(valid); expect(c.PORT).toBe(3005); expect(c.RECONCILE_INTERVAL).toBe(600); expect(c.SYNC_DATA_DIR).toBe("/data"); expect(c.GHOST_APP_ID).toBe(7); });
-test("private keys accept \\n-escaped PEMs", () => { expect(loadConfig({ ...valid, GHOST_APP_PRIVATE_KEY: "a\\nb" }).GHOST_APP_PRIVATE_KEY).toBe("a\nb"); });
-test("missing value names the variable", () => { const { GHOST_API_URL, ...rest } = valid; expect(() => loadConfig(rest)).toThrow(/GHOST_API_URL/); });
+const valid = {
+  DATABASE_URL: "postgres://x",
+  BETTER_AUTH_SECRET: "s".repeat(32),
+  BETTER_AUTH_URL: "https://sync-api.example.com",
+  SYNC_WEB_URL: "https://sync.example.com",
+  GHOST_API_URL: "https://api.example.com",
+  GHOST_APP_ID: "7",
+  GHOST_APP_SLUG: "ghost-sync",
+  GHOST_APP_PRIVATE_KEY: "pem",
+  GHOST_APP_CLIENT_ID: "c",
+  GHOST_APP_CLIENT_SECRET: "s",
+  GHOST_APP_WEBHOOK_SECRET: "w",
+  GITHUB_APP_ID: "9",
+  GITHUB_APP_SLUG: "ghost-sync",
+  GITHUB_APP_PRIVATE_KEY: "pem",
+  GITHUB_APP_CLIENT_ID: "c",
+  GITHUB_APP_CLIENT_SECRET: "s",
+  GITHUB_APP_WEBHOOK_SECRET: "w",
+};
+test("defaults", () => {
+  const c = loadConfig(valid);
+  expect(c.PORT).toBe(3005);
+  expect(c.RECONCILE_INTERVAL).toBe(600);
+  expect(c.SYNC_DATA_DIR).toBe("/data");
+  expect(c.GHOST_APP_ID).toBe(7);
+});
+test("private keys accept \\n-escaped PEMs", () => {
+  expect(
+    loadConfig({ ...valid, GHOST_APP_PRIVATE_KEY: "a\\nb" })
+      .GHOST_APP_PRIVATE_KEY,
+  ).toBe("a\nb");
+});
+test("missing value names the variable", () => {
+  const { GHOST_API_URL, ...rest } = valid;
+  expect(() => loadConfig(rest)).toThrow(/GHOST_API_URL/);
+});
 ```
 
 - [x] **Step 3:** Run `bun test src/config.test.ts` in `apps/sync/api`. Expected: FAIL, `loadConfig` not found.
@@ -136,23 +170,55 @@ test("missing value names the variable", () => { const { GHOST_API_URL, ...rest 
 ### Task 2: Body marker and verdict text
 
 **Files:**
+
 - Create: `apps/sync/api/src/format.ts`
 - Test: `apps/sync/api/src/format.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Side`, `SIDE_NAME` (Task 1).
 - Produces: `withMarker(body: string, from: Side, author: string): string`; `readMarker(body: string): { body: string; from: Side | null; author: string | null }`; `verdictText(state: "APPROVED" | "CHANGES_REQUESTED" | "COMMENTED", from: Side, author: string): string`; `mergedText(on: Side): string`.
 
 - [x] **Step 1: Write the failing tests:**
 
 ```ts
-test("marker and attribution", () => { expect(withMarker("hi", "github", "coderabbitai")).toBe("<!-- ghost-sync:from=github author=coderabbitai -->\n**@coderabbitai** on GitHub:\n\nhi"); });
-test("round trip", () => { expect(readMarker(withMarker("hi", "ghost", "gurpal"))).toEqual({ body: "hi", from: "ghost", author: "gurpal" }); });
-test("no stacking", () => { const once = withMarker("hi", "github", "a"); expect(withMarker(readMarker(once).body, "github", "a")).toBe(once); });
-test("unmarked body", () => { expect(readMarker("plain")).toEqual({ body: "plain", from: null, author: null }); });
-test("empty body", () => { expect(readMarker(withMarker("", "ghost", "a")).body).toBe(""); });
-test("verdict", () => { expect(verdictText("APPROVED", "github", "x")).toBe("Approved on GitHub by @x"); expect(verdictText("CHANGES_REQUESTED", "ghost", "x")).toBe("Changes requested on Ghost by @x"); });
-test("merged", () => { expect(mergedText("ghost")).toBe("Merged on Ghost"); });
+test("marker and attribution", () => {
+  expect(withMarker("hi", "github", "coderabbitai")).toBe(
+    "<!-- ghost-sync:from=github author=coderabbitai -->\n**@coderabbitai** on GitHub:\n\nhi",
+  );
+});
+test("round trip", () => {
+  expect(readMarker(withMarker("hi", "ghost", "gurpal"))).toEqual({
+    body: "hi",
+    from: "ghost",
+    author: "gurpal",
+  });
+});
+test("no stacking", () => {
+  const once = withMarker("hi", "github", "a");
+  expect(withMarker(readMarker(once).body, "github", "a")).toBe(once);
+});
+test("unmarked body", () => {
+  expect(readMarker("plain")).toEqual({
+    body: "plain",
+    from: null,
+    author: null,
+  });
+});
+test("empty body", () => {
+  expect(readMarker(withMarker("", "ghost", "a")).body).toBe("");
+});
+test("verdict", () => {
+  expect(verdictText("APPROVED", "github", "x")).toBe(
+    "Approved on GitHub by @x",
+  );
+  expect(verdictText("CHANGES_REQUESTED", "ghost", "x")).toBe(
+    "Changes requested on Ghost by @x",
+  );
+});
+test("merged", () => {
+  expect(mergedText("ghost")).toBe("Merged on Ghost");
+});
 ```
 
 - [x] **Step 2:** Run `bun test src/format.test.ts`. Expected: FAIL.
@@ -163,10 +229,12 @@ test("merged", () => { expect(mergedText("ghost")).toBe("Merged on Ghost"); });
 ### Task 3: Webhook signatures
 
 **Files:**
+
 - Create: `apps/sync/api/src/verify.ts`
 - Test: `apps/sync/api/src/verify.test.ts`
 
 **Interfaces:**
+
 - Produces: `verifyGhost(secret: string, rawBody: Uint8Array, timestamp: string | null, signature: string | null, nowSeconds: number): boolean`; `verifyGitHub(secret: string, rawBody: Uint8Array, signature: string | null): boolean`.
 
 - [x] **Step 1: Write the failing tests:** for each side, a body signed in the test with `createHmac` passes; a flipped byte fails; a missing header fails; a signature of different length fails without throwing. Ghost only: `nowSeconds = ts + 301` fails, `ts + 300` passes, `ts - 301` fails.
@@ -178,20 +246,32 @@ test("merged", () => { expect(mergedText("ghost")).toBe("Merged on Ghost"); });
 ### Task 4: App JWT and installation tokens
 
 **Files:**
+
 - Create: `apps/sync/api/src/apps.ts`
 - Test: `apps/sync/api/src/apps.test.ts`
 
 **Interfaces:**
+
 - Produces: `createAppAuth(opts: { appId: number; privateKey: string; apiUrl: string; fetch: typeof fetch; now: () => number }): AppAuth` where `type AppAuth = { jwt(): string; installationToken(installationId: number): Promise<string> }`. Called once per side in `index.ts`.
 
 - [x] **Step 1: Write the failing tests** (generate an RSA key pair in the test with `generateKeyPairSync`):
 
 ```ts
-test("jwt claims", () => { /* decode payload: iss === appId, iat === now-60, exp === now+540; header alg RS256; signature verifies with the public key */ });
-test("mints at GitHub's path with the jwt", async () => { /* fake fetch sees POST `${apiUrl}/app/installations/42/access_tokens` with Authorization `Bearer <jwt>`; returns { token: "ghs_a", expires_at } */ });
-test("reuses a token until 5 minutes before expiry", async () => { /* two calls, one fetch */ });
-test("refreshes after that", async () => { /* advance now past expires_at - 300s; second fetch, returns "ghs_b" */ });
-test("a refused mint throws with the status", async () => { /* 404 → rejects with /404/ */ });
+test("jwt claims", () => {
+  /* decode payload: iss === appId, iat === now-60, exp === now+540; header alg RS256; signature verifies with the public key */
+});
+test("mints at GitHub's path with the jwt", async () => {
+  /* fake fetch sees POST `${apiUrl}/app/installations/42/access_tokens` with Authorization `Bearer <jwt>`; returns { token: "ghs_a", expires_at } */
+});
+test("reuses a token until 5 minutes before expiry", async () => {
+  /* two calls, one fetch */
+});
+test("refreshes after that", async () => {
+  /* advance now past expires_at - 300s; second fetch, returns "ghs_b" */
+});
+test("a refused mint throws with the status", async () => {
+  /* 404 → rejects with /404/ */
+});
 ```
 
 - [x] **Step 2:** Run. Expected: FAIL.
@@ -202,10 +282,12 @@ test("a refused mint throws with the status", async () => { /* 404 → rejects w
 ### Task 5: REST client
 
 **Files:**
+
 - Create: `apps/sync/api/src/rest.ts`
 - Test: `apps/sync/api/src/rest.test.ts`
 
 **Interfaces:**
+
 - Produces: `createRest(opts: { baseUrl: string; graphqlUrl: string; token: () => Promise<string>; fetch: typeof fetch; sleep: (ms: number) => Promise<void> }): Rest` where `type Rest = { request<T>(method: string, path: string, body?: unknown): Promise<T>; paginate<T>(path: string): AsyncGenerator<T>; graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> }` (GraphQL URL: `<GHOST_API_URL>/api/graphql` on Ghost, `https://api.github.com/graphql` on GitHub, passed as `graphqlUrl` in opts); `class RestError extends Error { status: number; body: unknown }`.
 
 - [x] **Step 1: Write the failing tests:**
@@ -225,33 +307,69 @@ test("a refused mint throws with the status", async () => { /* 404 → rejects w
 ### Task 6: Schema and store
 
 **Files:**
+
 - Create: `apps/sync/api/drizzle.config.ts`, `apps/sync/api/src/db/schema.ts`, `apps/sync/api/src/store.ts`, `apps/sync/api/src/lib/fake-store.ts`, generated `apps/sync/api/drizzle/*`
 - Test: `apps/sync/api/src/store.test.ts` (needs `TEST_DATABASE_URL`, a throwaway Postgres: `docker run --rm -e POSTGRES_PASSWORD=x -p 55432:5432 postgres:17`)
 
 **Interfaces:**
+
 - Produces, in `schema.ts`: tables `sync`, `link`, `ref`, `delivery`, `activity` (and `job`, Task 9) as the spec's Data section lists (better-auth's tables come from `@better-auth/cli generate` in Task 16). `sync.status`: `"backfilling" | "active" | "paused" | "disconnected" | "error"`; `sync.disconnectReason: string | null`. `link.kind`: `"issue" | "pull" | "comment" | "review" | "review_comment" | "label" | "check_run"`. All ids stored as text. `ref` has `(syncId, name)` unique, `baseSha text null`, `diverged jsonb null` (`{ ghost: string | null; github: string | null; reason: string }`).
 - Produces, in `store.ts`: `createStore(db): Store` with
 
 ```ts
 type Store = {
-  findLink(syncId: string, kind: LinkKind, side: Side, id: string): Promise<Link | null>;
-  saveLink(link: { syncId: string; kind: LinkKind; ghostId: string; ghostRestId: string | null; githubId: string }): Promise<void>;
-  deleteLink(syncId: string, kind: LinkKind, side: Side, id: string): Promise<void>;
+  findLink(
+    syncId: string,
+    kind: LinkKind,
+    side: Side,
+    id: string,
+  ): Promise<Link | null>;
+  saveLink(link: {
+    syncId: string;
+    kind: LinkKind;
+    ghostId: string;
+    ghostRestId: string | null;
+    githubId: string;
+  }): Promise<void>;
+  deleteLink(
+    syncId: string,
+    kind: LinkKind,
+    side: Side,
+    id: string,
+  ): Promise<void>;
   getRef(syncId: string, name: string): Promise<RefRow | null>;
   listRefs(syncId: string): Promise<RefRow[]>;
   setBase(syncId: string, name: string, sha: string | null): Promise<void>; // null deletes the row; always clears `diverged`
   flagRef(syncId: string, name: string, diverged: RefFlag): Promise<void>;
   claimDelivery(side: Side, deliveryId: string): Promise<boolean>; // true the first time
-  addActivity(entry: { syncId: string; direction: Side | null; kind: string; summary: string; error: string | null }): Promise<void>;
+  addActivity(entry: {
+    syncId: string;
+    direction: Side | null;
+    kind: string;
+    summary: string;
+    error: string | null;
+  }): Promise<void>;
   getSync(id: string): Promise<SyncRow | null>;
   findSyncByRepo(side: Side, repoId: string): Promise<SyncRow | null>;
-  listSyncs(filter: { status?: SyncRow["status"][]; installation?: { side: Side; id: number } }): Promise<SyncRow[]>;
-  updateSync(id: string, patch: Partial<Pick<SyncRow, "status" | "lastError" | "disconnectReason" | "lastReconciledAt">>): Promise<void>;
+  listSyncs(filter: {
+    status?: SyncRow["status"][];
+    installation?: { side: Side; id: number };
+  }): Promise<SyncRow[]>;
+  updateSync(
+    id: string,
+    patch: Partial<
+      Pick<
+        SyncRow,
+        "status" | "lastError" | "disconnectReason" | "lastReconciledAt"
+      >
+    >,
+  ): Promise<void>;
   prune(now: Date): Promise<void>;
 };
 ```
 
-  `lib/fake-store.ts` exports `fakeStore(): Store & { links: Link[]; refs: RefRow[]; activity: unknown[] }`, an in-memory implementation for the `sync/*` tests.
+`lib/fake-store.ts` exports `fakeStore(): Store & { links: Link[]; refs: RefRow[]; activity: unknown[] }`, an in-memory implementation for the `sync/*` tests.
+
 - [x] **Step 1: Write the failing tests** (`describe.skipIf(!process.env.TEST_DATABASE_URL)`, migrate before all): `saveLink` then `findLink` by either side's id; saving the same ghost id twice upserts rather than throws; `setBase(null)` removes the row; `setBase` clears a flag; `claimDelivery` true then false; `findSyncByRepo` by GitHub repo id; `prune` removes a 31-day-old activity and 8-day-old delivery and keeps newer ones. Run the same link, ref and delivery assertions against `fakeStore()` so the fake cannot drift.
 - [x] **Step 2:** Run `TEST_DATABASE_URL=postgres://postgres:x@localhost:55432/postgres bun test src/store.test.ts`. Expected: FAIL.
 - [x] **Step 3:** Write `schema.ts`, run `bun run db:generate`, implement `store.ts` and `fake-store.ts`.
@@ -261,10 +379,12 @@ type Store = {
 ### Task 7: Git layer
 
 **Files:**
+
 - Create: `apps/sync/api/src/git.ts`
 - Test: `apps/sync/api/src/git.test.ts`
 
 **Interfaces:**
+
 - Produces:
 
 ```ts
@@ -293,10 +413,12 @@ pushRef(dir: string, remote: Remote, ref: string, sha: string | null, expected: 
 ### Task 8: Refs, the three-way table
 
 **Files:**
+
 - Create: `apps/sync/api/src/sync/context.ts`, `apps/sync/api/src/sync/refs.ts`, `apps/sync/api/src/lib/fake-rest.ts`
 - Test: `apps/sync/api/src/sync/refs.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Store` (Task 6), git functions (Task 7), `Rest` (Task 5).
 - Produces, in `context.ts`:
 
@@ -312,7 +434,7 @@ type SyncContext = {
 };
 ```
 
-  In `refs.ts`:
+In `refs.ts`:
 
 ```ts
 type RefState = { base: string | null; ghost: string | null; github: string | null; ghostHasGithub: boolean; githubHasGhost: boolean };
@@ -325,31 +447,174 @@ decideRef(state: RefState): RefAction;
 syncRefs(ctx: SyncContext, only?: string[]): Promise<void>;
 ```
 
-  `lib/fake-rest.ts` exports `fakeRest(routes: Record<string, unknown | ((body: unknown) => unknown)>): Rest & { calls: { method: string; path: string; body?: unknown }[] }`, keyed `"GET /repos/o/r/issues/1"`; an unknown route throws `RestError` 404.
+`lib/fake-rest.ts` exports `fakeRest(routes: Record<string, unknown | ((body: unknown) => unknown)>): Rest & { calls: { method: string; path: string; body?: unknown }[] }`, keyed `"GET /repos/o/r/issues/1"`; an unknown route throws `RestError` 404.
 
 - [x] **Step 1: Write the failing table test** for `decideRef`, one case per spec row, both directions:
 
 ```ts
 const cases: [string, RefState, RefAction][] = [
-  ["unchanged", { base: "a", ghost: "a", github: "a", ghostHasGithub: true, githubHasGhost: true }, { kind: "none" }],
-  ["ghost moved", { base: "a", ghost: "b", github: "a", ghostHasGithub: true, githubHasGhost: false }, { kind: "copy", to: "github", sha: "b", expected: "a" }],
-  ["ghost force-pushed", { base: "a", ghost: "x", github: "a", ghostHasGithub: false, githubHasGhost: false }, { kind: "copy", to: "github", sha: "x", expected: "a" }],
-  ["ghost deleted", { base: "a", ghost: null, github: "a", ghostHasGithub: false, githubHasGhost: false }, { kind: "copy", to: "github", sha: null, expected: "a" }],
-  ["github moved", { base: "a", ghost: "a", github: "b", ghostHasGithub: false, githubHasGhost: true }, { kind: "copy", to: "ghost", sha: "b", expected: "a" }],
-  ["both to same", { base: "a", ghost: "b", github: "b", ghostHasGithub: true, githubHasGhost: true }, { kind: "record", sha: "b" }],
-  ["both moved, github ahead", { base: "a", ghost: "b", github: "c", ghostHasGithub: false, githubHasGhost: true }, { kind: "copy", to: "ghost", sha: "c", expected: "b" }],
-  ["both moved apart", { base: "a", ghost: "b", github: "c", ghostHasGithub: false, githubHasGhost: false }, { kind: "diverged" }],
-  ["deleted vs moved", { base: "a", ghost: null, github: "c", ghostHasGithub: false, githubHasGhost: false }, { kind: "diverged" }],
-  ["both deleted", { base: "a", ghost: null, github: null, ghostHasGithub: false, githubHasGhost: false }, { kind: "record", sha: null }],
-  ["new on ghost", { base: null, ghost: "b", github: null, ghostHasGithub: false, githubHasGhost: false }, { kind: "copy", to: "github", sha: "b", expected: null }],
-  ["new on both, same", { base: null, ghost: "b", github: "b", ghostHasGithub: true, githubHasGhost: true }, { kind: "record", sha: "b" }],
-  ["new on both, ghost ahead", { base: null, ghost: "c", github: "b", ghostHasGithub: true, githubHasGhost: false }, { kind: "copy", to: "github", sha: "c", expected: "b" }],
-  ["new on both, apart", { base: null, ghost: "c", github: "b", ghostHasGithub: false, githubHasGhost: false }, { kind: "diverged" }],
+  [
+    "unchanged",
+    {
+      base: "a",
+      ghost: "a",
+      github: "a",
+      ghostHasGithub: true,
+      githubHasGhost: true,
+    },
+    { kind: "none" },
+  ],
+  [
+    "ghost moved",
+    {
+      base: "a",
+      ghost: "b",
+      github: "a",
+      ghostHasGithub: true,
+      githubHasGhost: false,
+    },
+    { kind: "copy", to: "github", sha: "b", expected: "a" },
+  ],
+  [
+    "ghost force-pushed",
+    {
+      base: "a",
+      ghost: "x",
+      github: "a",
+      ghostHasGithub: false,
+      githubHasGhost: false,
+    },
+    { kind: "copy", to: "github", sha: "x", expected: "a" },
+  ],
+  [
+    "ghost deleted",
+    {
+      base: "a",
+      ghost: null,
+      github: "a",
+      ghostHasGithub: false,
+      githubHasGhost: false,
+    },
+    { kind: "copy", to: "github", sha: null, expected: "a" },
+  ],
+  [
+    "github moved",
+    {
+      base: "a",
+      ghost: "a",
+      github: "b",
+      ghostHasGithub: false,
+      githubHasGhost: true,
+    },
+    { kind: "copy", to: "ghost", sha: "b", expected: "a" },
+  ],
+  [
+    "both to same",
+    {
+      base: "a",
+      ghost: "b",
+      github: "b",
+      ghostHasGithub: true,
+      githubHasGhost: true,
+    },
+    { kind: "record", sha: "b" },
+  ],
+  [
+    "both moved, github ahead",
+    {
+      base: "a",
+      ghost: "b",
+      github: "c",
+      ghostHasGithub: false,
+      githubHasGhost: true,
+    },
+    { kind: "copy", to: "ghost", sha: "c", expected: "b" },
+  ],
+  [
+    "both moved apart",
+    {
+      base: "a",
+      ghost: "b",
+      github: "c",
+      ghostHasGithub: false,
+      githubHasGhost: false,
+    },
+    { kind: "diverged" },
+  ],
+  [
+    "deleted vs moved",
+    {
+      base: "a",
+      ghost: null,
+      github: "c",
+      ghostHasGithub: false,
+      githubHasGhost: false,
+    },
+    { kind: "diverged" },
+  ],
+  [
+    "both deleted",
+    {
+      base: "a",
+      ghost: null,
+      github: null,
+      ghostHasGithub: false,
+      githubHasGhost: false,
+    },
+    { kind: "record", sha: null },
+  ],
+  [
+    "new on ghost",
+    {
+      base: null,
+      ghost: "b",
+      github: null,
+      ghostHasGithub: false,
+      githubHasGhost: false,
+    },
+    { kind: "copy", to: "github", sha: "b", expected: null },
+  ],
+  [
+    "new on both, same",
+    {
+      base: null,
+      ghost: "b",
+      github: "b",
+      ghostHasGithub: true,
+      githubHasGhost: true,
+    },
+    { kind: "record", sha: "b" },
+  ],
+  [
+    "new on both, ghost ahead",
+    {
+      base: null,
+      ghost: "c",
+      github: "b",
+      ghostHasGithub: true,
+      githubHasGhost: false,
+    },
+    { kind: "copy", to: "github", sha: "c", expected: "b" },
+  ],
+  [
+    "new on both, apart",
+    {
+      base: null,
+      ghost: "c",
+      github: "b",
+      ghostHasGithub: false,
+      githubHasGhost: false,
+    },
+    { kind: "diverged" },
+  ],
 ];
-test.each(cases)("%s", (_, state, action) => expect(decideRef(state)).toEqual(action));
+test.each(cases)("%s", (_, state, action) =>
+  expect(decideRef(state)).toEqual(action),
+);
 ```
 
-  Add the mirrored GitHub-side rows for "force-pushed", "deleted" and "new" too.
+Add the mirrored GitHub-side rows for "force-pushed", "deleted" and "new" too.
+
 - [x] **Step 2: Write the failing `syncRefs` tests** against two local bare repos (Task 7 style) and `fakeStore()`:
   - New branch on GitHub appears on Ghost and its base is recorded.
   - Diverged branch: neither repo changes, `flagRef` holds both shas, one `activity` row, and one comment on each linked pull request headed by that branch (not repeated while the flag stays).
@@ -366,11 +631,13 @@ test.each(cases)("%s", (_, state, action) => expect(decideRef(state)).toEqual(ac
 ### Task 9: Durable queue per sync
 
 **Files:**
+
 - Create: `apps/sync/api/src/queue.ts`, `apps/sync/api/src/sync/action.ts`, `job` table in `src/db/schema.ts`, generated migration
 - Modify: `apps/sync/api/src/store.ts`, `apps/sync/api/src/lib/fake-store.ts`
 - Test: `apps/sync/api/src/queue.test.ts`, job cases in `apps/sync/api/src/store.test.ts`
 
 **Interfaces:**
+
 - Produces: `type SyncAction` (data, one variant per handler outcome); `Store.enqueueJob(syncId, action)`, `claimJob(leaseMs): Promise<ClaimedJob | null>`, `extendJob(job, leaseMs)`, `finishJob(job)`; `createQueue({ store, run: (syncId, action) => Promise<void>, onError: (syncId: string | null, error) => void, concurrency?, leaseMs?, pollMs? }): { push(syncId, action): Promise<void>; start(): void; stop(): Promise<void>; idle(): Promise<void> }`.
 
 - [x] **Step 1: Write the failing tests:** store (Postgres and fake): jobs of one sync claimed oldest first, one at a time, actions intact; another sync's job claimed meanwhile; an identical waiting job is not queued twice, one behind a running job is; a lapsed lease is reclaimed and the old holder can neither extend nor finish it; `extendJob` keeps a job held; `deleteSync` drops its jobs; six workers claiming at once never take two jobs of one sync (Postgres only). Queue: order without overlap on one sync; two syncs concurrently; at most `concurrency` at once; a throwing job is reported and dropped and the next runs; `idle()` covers jobs queued by jobs; a started queue runs pushed jobs until stopped; jobs left by a previous process run; a job longer than its lease is not run again by another worker; a database failure is reported and the queue recovers.
@@ -382,10 +649,12 @@ test.each(cases)("%s", (_, state, action) => expect(decideRef(state)).toEqual(ac
 ### Task 10: Issues, labels and comments
 
 **Files:**
+
 - Create: `apps/sync/api/src/sync/issues.ts`, `apps/sync/api/src/sync/comments.ts`
 - Test: `apps/sync/api/src/sync/issues.test.ts`, `apps/sync/api/src/sync/comments.test.ts`
 
 **Interfaces:**
+
 - Consumes: `SyncContext` (Task 8), `withMarker`, `readMarker` (Task 2), `fakeRest`, `fakeStore`.
 - Produces:
 
@@ -418,10 +687,12 @@ deleteComment(ctx: SyncContext, from: Side, commentKey: string): Promise<void>;
 ### Task 11: Pull requests
 
 **Files:**
+
 - Create: `apps/sync/api/src/sync/pulls.ts`
 - Test: `apps/sync/api/src/sync/pulls.test.ts`
 
 **Interfaces:**
+
 - Consumes: `syncRefs`, `fetchPullHead`, `pushRef` (Tasks 7–8), `syncIssue` labels path (Task 10), `mergedText`.
 - Produces: `syncPull(ctx: SyncContext, from: Side, number: number): Promise<void>`.
 
@@ -444,10 +715,12 @@ deleteComment(ctx: SyncContext, from: Side, commentKey: string): Promise<void>;
 ### Task 12: Reviews and review comments
 
 **Files:**
+
 - Create: `apps/sync/api/src/sync/reviews.ts`
 - Test: `apps/sync/api/src/sync/reviews.test.ts`
 
 **Interfaces:**
+
 - Consumes: `syncPull` (Task 11), `verdictText`, `withMarker`.
 - Produces: `syncReview(ctx: SyncContext, from: Side, pullNumber: number, reviewKey: string): Promise<void>`; `syncReviewComment(ctx: SyncContext, from: Side, pullNumber: number, commentKey: string): Promise<void>`; `deleteReviewComment(ctx: SyncContext, from: Side, commentKey: string): Promise<void>`.
 
@@ -466,10 +739,12 @@ deleteComment(ctx: SyncContext, from: Side, commentKey: string): Promise<void>;
 ### Task 13: Check runs and the sync check
 
 **Files:**
+
 - Create: `apps/sync/api/src/sync/checks.ts`
 - Test: `apps/sync/api/src/sync/checks.test.ts`
 
 **Interfaces:**
+
 - Produces: `syncCheckRun(ctx: SyncContext, from: Side, checkRunId: string): Promise<void>`; `startSyncCheck(ctx: SyncContext, sha: string): Promise<string>` (Ghost run id); `finishSyncCheck(ctx: SyncContext, runId: string, outcome: { ok: true } | { ok: false; reason: string }): Promise<void>`.
 
 - [x] **Step 1: Write the failing tests:**
@@ -487,29 +762,31 @@ deleteComment(ctx: SyncContext, from: Side, commentKey: string): Promise<void>;
 ### Task 14: Webhook pipeline and handlers
 
 **Files:**
+
 - Create: `apps/sync/api/src/webhooks.ts`, `apps/sync/api/src/handlers/ghost.ts`, `apps/sync/api/src/handlers/github.ts`
 - Test: `apps/sync/api/src/webhooks.test.ts`, `apps/sync/api/src/handlers/handlers.test.ts`
 
 **Interfaces:**
+
 - Consumes: Tasks 3, 6, 9, 10–13.
 - Produces: `webhookRoutes(deps: { secrets; bots; store: Store; queue: Pick<Queue, "push"> }): Hono`, mounting `POST /webhooks/ghost` and `POST /webhooks/github`. Handlers return data (see Contracts): `handleGhost(event, payload)` and `handleGitHub(event, payload)`; `runAction(ctx, action)` dispatches a `SyncAction` to `sync/*` and is what `index.ts` gives the queue as `run`.
 
-| Ghost event | GitHub event | Job |
-| --- | --- | --- |
-| `push` | `push`, `create`, `delete` | `syncRefs(ctx, [ref])`; on Ghost also `startSyncCheck` → `finishSyncCheck` |
-| `pull_request.*` | `pull_request` | `syncPull` |
-| `pull_request.reviewed` | `pull_request_review` | `syncReview` |
-| `pull_request.review_commented` | `pull_request_review_comment` | `syncReviewComment` / `deleteReviewComment` |
-| `issue.opened/edited/closed/reopened/labeled/unlabeled` | `issues` | `syncIssue` |
-| `issue.deleted` | `issues` deleted | `deleteIssue` |
-| `issue.commented/comment_edited` | `issue_comment` created/edited | `syncComment` |
-| `issue.comment_deleted` | `issue_comment` deleted | `deleteComment` |
-| `label.created/edited` | `label` created/edited | `syncLabelDefinition` |
-| `label.deleted` | `label` deleted | `deleteLabelDefinition` |
-| — | `check_run` | `syncCheckRun` |
-| `check_suite.requested` | — | `startSyncCheck` then `syncRefs` then `finishSyncCheck` |
-| `check_run.rerequested`, `check_suite.rerequested` | — | full reconcile of the sync (Task 15), then a fresh sync check |
-| `installation.*` | `installation`, `installation_repositories` | not a job: set affected syncs `disconnected` / back to `active` with a reconcile |
+| Ghost event                                             | GitHub event                                | Job                                                                              |
+| ------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------- |
+| `push`                                                  | `push`, `create`, `delete`                  | `syncRefs(ctx, [ref])`; on Ghost also `startSyncCheck` → `finishSyncCheck`       |
+| `pull_request.*`                                        | `pull_request`                              | `syncPull`                                                                       |
+| `pull_request.reviewed`                                 | `pull_request_review`                       | `syncReview`                                                                     |
+| `pull_request.review_commented`                         | `pull_request_review_comment`               | `syncReviewComment` / `deleteReviewComment`                                      |
+| `issue.opened/edited/closed/reopened/labeled/unlabeled` | `issues`                                    | `syncIssue`                                                                      |
+| `issue.deleted`                                         | `issues` deleted                            | `deleteIssue`                                                                    |
+| `issue.commented/comment_edited`                        | `issue_comment` created/edited              | `syncComment`                                                                    |
+| `issue.comment_deleted`                                 | `issue_comment` deleted                     | `deleteComment`                                                                  |
+| `label.created/edited`                                  | `label` created/edited                      | `syncLabelDefinition`                                                            |
+| `label.deleted`                                         | `label` deleted                             | `deleteLabelDefinition`                                                          |
+| —                                                       | `check_run`                                 | `syncCheckRun`                                                                   |
+| `check_suite.requested`                                 | —                                           | `startSyncCheck` then `syncRefs` then `finishSyncCheck`                          |
+| `check_run.rerequested`, `check_suite.rerequested`      | —                                           | full reconcile of the sync (Task 15), then a fresh sync check                    |
+| `installation.*`                                        | `installation`, `installation_repositories` | not a job: set affected syncs `disconnected` / back to `active` with a reconcile |
 
 - [x] **Step 1: Write the failing pipeline tests** (`app.request` with signed bodies): bad signature → 401; stale Ghost timestamp → 401; repeated delivery id → 200, no job; actor `ghost-sync[bot]` → 200, no job; unknown repository → 200; paused sync → 200, no job; valid event → 202 and one job queued; `installation.deleted` → affected sync `disconnected` with the side named.
 - [x] **Step 2: Write the failing handler tests:** one per table row, asserting the job calls the right function with the right `from`, number and key (spy on the `sync/*` module). Check that Ghost's `repository.id` in a webhook equals `GET /repos/:o/:r` `id`; if it does not, store both on `sync` and match webhooks on the webhook one.
@@ -521,10 +798,12 @@ deleteComment(ctx: SyncContext, from: Side, commentKey: string): Promise<void>;
 ### Task 15: Reconcile, first sync and lifecycle
 
 **Files:**
+
 - Create: `apps/sync/api/src/reconcile.ts`
 - Test: `apps/sync/api/src/reconcile.test.ts`
 
 **Interfaces:**
+
 - Produces: `reconcileSync(ctx: SyncContext, ownerCanAdmin: () => Promise<boolean>): Promise<void>`; `startReconcileTimer(deps: { store: Store; queue: Pick<Queue, "push">; intervalSeconds: number }): { tick(); stop() }` (queues reconciles; see Contracts).
 
 - [x] **Step 1: Write the failing tests:**
@@ -543,10 +822,12 @@ deleteComment(ctx: SyncContext, from: Side, commentKey: string): Promise<void>;
 ### Task 16: Auth
 
 **Files:**
+
 - Create: `apps/sync/api/src/auth.ts`; better-auth tables appended to `src/db/schema.ts` (via `@better-auth/cli generate`), new migration via `bun run db:generate`
 - Test: covered by Task 17's route tests through a signed-in test session.
 
 **Interfaces:**
+
 - Produces: `createAuth(db, config): Auth`; `userToken(auth, userId: string, provider: "ghost" | "github"): Promise<string | null>` (refreshes when expired, null when unlinked or refresh fails).
 
 - [x] **Step 1:** Configure better-auth: `genericOAuth` provider `ghost` with `authorizationUrl` / `tokenUrl` from Global Constraints, `userInfoUrl: <GHOST_API_URL>/api/v3/user`, client id and secret from config; `socialProviders.github` with the GitHub App's client id and secret; `account.accountLinking` on with `trustedProviders: ["ghost", "github"]`; OAuth token encryption on (check the option name in the installed version: `account.encryptOAuthTokens`). Email/password off. GitHub may only be linked, never used to create a user: refuse sign-up through `github` in a `databaseHooks.user.create.before` hook.
@@ -558,10 +839,12 @@ deleteComment(ctx: SyncContext, from: Side, commentKey: string): Promise<void>;
 ### Task 17: Setup and sync routes
 
 **Files:**
+
 - Create: `apps/sync/api/src/routes/setup.ts`, `apps/sync/api/src/routes/syncs.ts`, `apps/sync/api/src/index.ts`
 - Test: `apps/sync/api/src/routes/setup.test.ts`, `apps/sync/api/src/routes/syncs.test.ts`
 
 **Interfaces:**
+
 - Consumes: Tasks 6, 15, 16.
 - Produces (JSON, session cookie required, 401 otherwise):
   - `GET /api/me` → `{ ghost: { login }, github: { login } | null }`
@@ -585,9 +868,11 @@ deleteComment(ctx: SyncContext, from: Side, commentKey: string): Promise<void>;
 ### Task 18: Web
 
 **Files:**
+
 - Create: `apps/sync/web/` (TanStack Start: `package.json` `@ghost/sync-web`, routes `index.tsx` (landing or dashboard), `new.tsx`, `syncs/$id.tsx`)
 
 **Interfaces:**
+
 - Consumes: Task 17's routes and better-auth's client (`createAuthClient` with `genericOAuthClient`).
 
 - [x] **Step 1:** Landing (signed out): one line on what it does, "Sign in with Ghost" (`signIn.oauth2({ providerId: "ghost" })`).
@@ -600,6 +885,7 @@ deleteComment(ctx: SyncContext, from: Side, commentKey: string): Promise<void>;
 ### Task 19: Ship
 
 **Files:**
+
 - Create: `apps/sync/api/Dockerfile`, `apps/sync/api/README.md`, `apps/sync/web/Dockerfile` (or Railway's builder)
 
 - [x] **Step 1:** API Dockerfile from `apps/importer/Dockerfile` plus `git`, `VOLUME /data`, runs migrations on start.

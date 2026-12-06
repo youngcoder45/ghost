@@ -6,14 +6,14 @@
 
 Ghost speaks the Git LFS batch API and its `basic` transfer under the clone URL, beside git's own routes:
 
-| Route | Does |
-| --- | --- |
-| `POST /<owner>/<repo>.git/info/lfs/objects/batch` | Says which objects to upload, or where to download each |
-| `PUT /<owner>/<repo>.git/info/lfs/objects/<oid>` | Stores one object |
-| `GET /<owner>/<repo>.git/info/lfs/objects/<oid>` | Serves one object |
-| `GET`, `POST /<owner>/<repo>.git/info/lfs/locks` | Lists locks, or locks a path |
-| `POST /<owner>/<repo>.git/info/lfs/locks/verify` | The pusher's locks and everyone else's |
-| `POST /<owner>/<repo>.git/info/lfs/locks/<id>/unlock` | Unlocks: the owner, or an admin with `force` |
+| Route                                                 | Does                                                    |
+| ----------------------------------------------------- | ------------------------------------------------------- |
+| `POST /<owner>/<repo>.git/info/lfs/objects/batch`     | Says which objects to upload, or where to download each |
+| `PUT /<owner>/<repo>.git/info/lfs/objects/<oid>`      | Stores one object                                       |
+| `GET /<owner>/<repo>.git/info/lfs/objects/<oid>`      | Serves one object                                       |
+| `GET`, `POST /<owner>/<repo>.git/info/lfs/locks`      | Lists locks, or locks a path                            |
+| `POST /<owner>/<repo>.git/info/lfs/locks/verify`      | The pusher's locks and everyone else's                  |
+| `POST /<owner>/<repo>.git/info/lfs/locks/<id>/unlock` | Unlocks: the owner, or an admin with `force`            |
 
 `GitBasicAuthMiddleware` authorizes them as it does git: an upload or a lock change needs write access, a download or a lock list read access. LFS bodies are parsed before it runs, since the batch's operation is in its body. Each action carries the batch request's own `Authorization` header, so the client needs no second credential lookup. Hrefs start with `BETTER_AUTH_URL`, the clone URL's origin.
 

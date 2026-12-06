@@ -1,16 +1,49 @@
-import { bigint, bigserial, boolean, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  bigserial,
+  boolean,
+  index,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
 import type { Side } from "../side.ts";
 import type { SyncAction } from "../sync/action.ts";
 
-export type SyncStatus = "backfilling" | "active" | "paused" | "disconnected" | "error";
-export type LinkKind = "issue" | "pull" | "comment" | "review" | "review_comment" | "label" | "check_run";
+export type SyncStatus =
+  | "backfilling"
+  | "active"
+  | "paused"
+  | "disconnected"
+  | "error";
+export type LinkKind =
+  | "issue"
+  | "pull"
+  | "comment"
+  | "review"
+  | "review_comment"
+  | "label"
+  | "check_run";
 type SyncedValue = string | boolean | string[] | null;
 /** An item's fields as both sides last agreed on them, so a later pass can tell which side changed since. A field is either its agreed value or the two values paired twins agreed to keep apart until either side changes. */
-export type SyncedFields = Record<string, SyncedValue | { differ: Record<Side, SyncedValue> }>;
+export type SyncedFields = Record<
+  string,
+  SyncedValue | { differ: Record<Side, SyncedValue> }
+>;
 /** Each side's refs (name to sha) when a sync started without its history. */
 export type RefsAtSetup = Record<Side, Record<string, string>>;
 /** `notified` is false until every linked pull request has been told; `posted` lists the `<side>#<number>` comments already made, so a retry only posts the missing ones. */
-export type RefFlag = { ghost: string | null; github: string | null; reason: string; notified?: boolean; posted?: string[] };
+export type RefFlag = {
+  ghost: string | null;
+  github: string | null;
+  reason: string;
+  notified?: boolean;
+  posted?: string[];
+};
 
 export const sync = pgTable("sync", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -29,8 +62,12 @@ export const sync = pgTable("sync", {
   backfill: boolean("backfill").notNull().default(true),
   /** Set by the first run of a sync without backfill; a ref still where it was then is history, left alone until someone moves it. */
   refsAtSetup: jsonb("refs_at_setup").$type<RefsAtSetup>(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });
 
 export const link = pgTable(
@@ -46,9 +83,14 @@ export const link = pgTable(
     synced: jsonb("synced").$type<SyncedFields>(),
     /** When twins a person kept by hand were paired; each keeps its own comments and reviews from before. */
     pairedAt: timestamp("paired_at", { withTimezone: true }),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
-  (table) => [primaryKey({ columns: [table.syncId, table.kind, table.ghostId] }), unique().on(table.syncId, table.kind, table.githubId)],
+  (table) => [
+    primaryKey({ columns: [table.syncId, table.kind, table.ghostId] }),
+    unique().on(table.syncId, table.kind, table.githubId),
+  ],
 );
 
 export const ref = pgTable(
@@ -69,7 +111,9 @@ export const delivery = pgTable(
   {
     side: text("side").$type<Side>().notNull(),
     deliveryId: text("delivery_id").notNull(),
-    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    receivedAt: timestamp("received_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.side, table.deliveryId] })],
 );
@@ -85,7 +129,9 @@ export const job = pgTable(
     action: jsonb("action").$type<SyncAction>().notNull(),
     claimToken: uuid("claim_token"),
     lockedUntil: timestamp("locked_until", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [index().on(table.syncId, table.id)],
 );
@@ -114,8 +160,12 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });
 
 export const session = pgTable(
@@ -129,8 +179,12 @@ export const session = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [index().on(table.userId)],
 );
@@ -148,12 +202,20 @@ export const account = pgTable(
     accessToken: text("access_token"),
     refreshToken: text("refresh_token"),
     idToken: text("id_token"),
-    accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
-    refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
+    accessTokenExpiresAt: timestamp("access_token_expires_at", {
+      withTimezone: true,
+    }),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at", {
+      withTimezone: true,
+    }),
     scope: text("scope"),
     password: text("password"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [index().on(table.userId)],
 );
@@ -165,8 +227,12 @@ export const verification = pgTable(
     identifier: text("identifier").notNull(),
     value: text("value").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [index().on(table.identifier)],
 );

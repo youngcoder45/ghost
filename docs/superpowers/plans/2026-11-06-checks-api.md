@@ -36,12 +36,14 @@
 ### Task 1: `checks` permission and check events
 
 **Files:**
+
 - Modify: `packages/permissions/src/apps.ts` (add `checks: ["read", "write"]` after `statuses`)
 - Modify: `packages/webhooks/src/index.ts`
 - Modify: `apps/web/src/components/apps/permissions.ts` (label: "Checks", description: "Check runs and check suites on commits")
 - Test: `packages/webhooks/src/index.test.ts`, `packages/permissions/src/*.test.ts`
 
 **Interfaces:**
+
 - Produces: `WEBHOOK_EVENTS["check_run.created" | "check_run.completed" | "check_suite.completed"]`, all with `permission: "checks"`. These go after `commit_status.created` in the table. Also `OWNING_APP_EVENTS` and `type OwningAppEvent`, exported like `INSTALLATION_EVENTS`, with the four owning-app names. Each carries `permission: "checks"` and a label.
 
 - [ ] **Step 1: Write failing tests** in `packages/webhooks/src/index.test.ts`:
@@ -59,10 +61,12 @@
 ### Task 2: Schema
 
 **Files:**
+
 - Create: `packages/db/src/schema/checks.ts` (export from the schema index next to `commit-statuses`)
 - Generated: `packages/db/drizzle/00NN_*.sql` via `bun db:generate`
 
 **Interfaces:**
+
 - Produces:
   - Enums: `checkStatus` (`queued`, `in_progress`, `completed`), `checkConclusion` (the 7 conclusions), `checkAnnotationLevel` (`notice`, `warning`, `failure`).
   - Tables `checkSuite`, `checkRun` and `checkAnnotation`, with the columns in spec "Data model". Ids are prefixed `csu_`, `crn_` and `can_`, and each table has a `numericId` identity column, as `commitStatus` does.
@@ -78,10 +82,12 @@
 ### Task 3: Pure check rules
 
 **Files:**
+
 - Create: `apps/api/src/lib/checks/checks.ts`, `apps/api/src/lib/checks/checks.errors.ts`
 - Test: `apps/api/src/lib/checks/checks.spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - Constants: `MAX_CHECK_NAME = 255`, `MAX_OUTPUT_TITLE = 255`, `MAX_OUTPUT_TEXT = 65535`, `MAX_ANNOTATIONS_PER_REQUEST = 50`, `MAX_ANNOTATIONS_PER_RUN = 1000`, `MAX_RUNS_PER_NAME = 1000`, `MAX_ACTIONS = 3`.
   - `rollupState(run: { status: CheckStatus; conclusion: CheckConclusion | null }): CommitStatusState`, following spec "Combined state".
@@ -106,10 +112,12 @@
 ### Task 4: Shared commit-holder rule
 
 **Files:**
+
 - Create: `apps/api/src/services/git/commit-holder/commit-holder.service.ts`
 - Modify: `apps/api/src/resources/commit-statuses/commit-statuses.service.ts` (delete private `holdsCommit`; inject the new service), `commit-statuses.module.ts` (provide it)
 
 **Interfaces:**
+
 - Produces: `CommitHolderService.holds(repository: { id: string; defaultBranch: string | null }, sha: string): Promise<boolean>`. The body moves unchanged from `CommitStatusesService.holdsCommit`, with its `ponytail:` comment.
 
 - [ ] **Step 1: Move the method.** Pure refactor; no new test.
@@ -119,6 +127,7 @@
 ### Task 5: ChecksService: runs, suites, annotations
 
 **Files:**
+
 - Create:
   - `apps/api/src/resources/checks/checks.service.ts`
   - `apps/api/src/resources/checks/checks.module.ts` (imports `CommitStatusesModule` for `CommitHolderService`, or provides it directly)
@@ -126,6 +135,7 @@
 - Test: `apps/api/src/resources/checks/checks.integration.spec.ts`. Copy the setup of `commit-statuses.integration.spec.ts`: a real repo, `PushTransactionService` on `InMemoryWalStore`. Seed an `app` and an `appInstallation` row directly.
 
 **Interfaces:**
+
 - Consumes: Task 3's rules and errors, `CommitHolderService.holds`, `RepositoryAccessService.authorize`, `publishEvent`.
 - Produces:
   - `type ChecksCaller = { requesterId: string; installation: { installationId: string; appId: string; permissions: AppPermissions } | null }`
@@ -153,6 +163,7 @@
   - `CreateCheckRunInput`, `UpdateCheckRunInput`: camelCase versions of GitHub's body (`name`, `headSha`, `detailsUrl`, `externalId`, `status`, `conclusion`, `startedAt`, `completedAt`, `output { title, summary, text?, annotations? }`, `actions?`). Validated with zod at the controller boundary using the limits.
 
 Behaviour, following spec "Permissions", "Lifecycle and validation" and "Limits":
+
 - **Who may write.** Writes need `installation` with `checks: write`; otherwise `ChecksNeedInstallationError`. Updating needs the run's suite `appId === installation.appId`; otherwise `NotRunOwnerError`.
 - **Creating a run** finds or creates the app's suite for the sha, then inserts the run. It counts runs per (repository, sha, name) against `MAX_RUNS_PER_NAME`, with the same `ponytail:` race note as statuses. It appends annotations, then recomputes and stores the suite state, all in one transaction.
 - **Events.**
@@ -179,16 +190,19 @@ Behaviour, following spec "Permissions", "Lifecycle and validation" and "Limits"
 ### Task 6: Re-run, re-request and actions
 
 **Files:**
+
 - Modify: `apps/api/src/resources/checks/checks.service.ts`
 - Test: `checks.integration.spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - `rerequestRun(target: RepositoryRef & ChecksCaller, runId): Promise<void>`
   - `rerequestSuite(target, suiteId): Promise<void>`
   - `requestAction(target: RepositoryRef & { requesterId: string }, runId, identifier: string): Promise<void>`
 
 Behaviour:
+
 - **Who may call.** A user with write access may call all three. An installation may re-request only its own app's runs and suites (spec "Permissions").
 - **Gone apps.** A run whose app is deleted, or whose installation is gone or suspended, throws `CheckAppGoneError` (Review Focus 5).
 - **Unknown action.** An identifier not in the run's `actions` throws a 422 `UnknownCheckActionError`.
@@ -209,11 +223,13 @@ Behaviour:
 ### Task 7: Delivering check events
 
 **Files:**
+
 - Modify: `apps/api/src/services/webhooks/webhook-fanout.service.ts`
 - Modify: `apps/api/src/lib/webhooks/webhooks.ts` (body types), `apps/api/src/lib/webhooks/formats/*` (chat renderers for the three subscribable events)
 - Test: the existing fanout spec beside the service (or `webhook-fanout.integration.spec.ts`), plus the formats spec
 
 **Interfaces:**
+
 - Consumes: `OWNING_APP_EVENTS` (Task 1) and the event payloads (Task 1).
 - Produces: in `handle()`, an event whose type is in `OWNING_APP_EVENTS` skips the normal endpoint query. It goes to `owningAppDelivery(event)`, which loads the run's or suite's installation. That installation must be live, not suspended, hold `checks`, and have an active endpoint. The function enqueues one job with `installation: { id: numericId }`, whatever the app subscribed to. This is modelled on `installationEvent`. Subscribable check events take the normal path.
 - Body: `{ event, checkRun | checkSuite, repository, sender, installation?, requestedAction?: { identifier } }`.
@@ -234,11 +250,13 @@ Behaviour:
 ### Task 8: Automatic suites when a branch moves
 
 **Files:**
+
 - Create: `apps/api/src/lib/checks/request-check-suites.ts`
 - Modify: `apps/api/src/services/git/wal/push-transaction.service.ts` (inject `DATABASE`; after `commitIndex` succeeds, call it without awaiting the result's failure)
 - Test: `apps/api/src/services/git/wal/push-transaction.integration.spec.ts` (create if none), plus one e2e case in Task 9's spec for a web merge
 
 **Interfaces:**
+
 - Produces: `requestCheckSuites(db: Database, push: { repositoryId: string; transitions: RefTransition[]; actor: RefWriter }): Promise<void>`.
   - It does nothing for `actor === 'system'` (imports, repair and pull refs). Branch moves count only for `refs/heads/*` with a non-zero new oid, which leaves out tags and deletions.
   - For each moved branch, and each live, unsuspended installation covering the repository (`installationCovers`) whose permissions grant `checks: write`, it inserts the suite with `before` and `after`, on conflict do nothing. When a row was inserted, it publishes `check_suite.requested`.
@@ -256,6 +274,7 @@ Behaviour:
 ### Task 9: GitHub REST compat
 
 **Files:**
+
 - Create:
   - `apps/api/src/github/rest/checks/checks.controller.ts`
   - `checks.service.ts`
@@ -265,6 +284,7 @@ Behaviour:
 - Test: `apps/api/test/github-checks.e2e-spec.ts`, using `@octokit/app` as `app-attribution.e2e-spec.ts` does
 
 **Interfaces:**
+
 - Consumes: every `ChecksService` method from Tasks 5–6.
 - Produces: the routes in spec "GitHub REST", under `@RequireAppPermission('checks')` on the controller, with `GithubRestFilter` and `GithubRestInterceptor`.
   - Ids on the wire are `numericId`.
@@ -291,6 +311,7 @@ Behaviour:
 ### Task 10: One rollup for statuses and runs, and rulesets
 
 **Files:**
+
 - Create: `apps/api/src/resources/checks/commit-checks.service.ts`
 - Modify:
   - `resources/pull-requests/pull-requests.service.ts` and its `dto/pull-request.dto.ts` (`checks: CommitChecksDTO | null`)
@@ -300,6 +321,7 @@ Behaviour:
   - the modules that now import `ChecksModule`
 
 **Interfaces:**
+
 - Consumes: `CommitStatusesService.combinedFor`, `ChecksService.latestRunsFor`, `rollupState` and `combinedState`.
 - Produces:
   - `CommitChecksDTO = { sha: string; state: CommitStatusState; statuses: CommitStatusDTO[]; checkRuns: CheckRunDTO[] }`. `state` is `combinedState` over the status states plus `rollupState` of each run.
@@ -327,6 +349,7 @@ Behaviour:
 ### Task 11: GraphQL
 
 **Files:**
+
 - Modify:
   - `apps/api/src/github/graphql/types/placeholders.type.ts` (move `CheckRun` and `CheckSuite` into a new `types/check.type.ts`; fix the header comment)
   - `resolvers/pull-request/pull-request.resolver.ts` and `pull-request-nodes.service.ts` (rollup from `checksFor`)
@@ -336,6 +359,7 @@ Behaviour:
 - Test: `apps/api/test/github-graphql.e2e-spec.ts`, plus a `gh pr checks` case in `test/gh-cli.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - `CheckRun` fields:
     - `id`, `databaseId`, `name`, `status`, `conclusion`
@@ -359,11 +383,13 @@ Behaviour:
 ### Task 12: Ghost REST API for the web
 
 **Files:**
+
 - Create: `apps/api/src/resources/checks/checks.controller.ts`
 - Modify: `apps/web/src/lib/api/v1.d.ts` (regenerated)
 - Test: `apps/api/test/checks.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces, under Ghost's `/api/v1` conventions (copy `commit-statuses.controller.ts` for prefix, auth and decorators):
   - `GET /repositories/:username/:repo/check-runs/:id/annotations?offset&limit`
   - `GET /repositories/:username/:repo/pull-requests/:number/annotations`: newest runs on the head sha only, as `{ path: string; annotations: (CheckAnnotationDTO & { run: { id, name, app: { slug, name } } })[] }[]`
@@ -383,6 +409,7 @@ Behaviour:
 ### Task 13: Web: merge panel and commit list
 
 **Files:**
+
 - Modify:
   - `apps/web/src/components/repositories/commit-checks.tsx` (takes `CommitChecksDTO`; adds the `CheckRunRow` family)
   - `apps/web/src/components/repositories/commit-list.tsx`
@@ -393,6 +420,7 @@ Behaviour:
 - Create: a server action file beside `merge-panel.tsx` for rerun, rerun-all and action (follow how `merge-button.tsx` posts)
 
 **Interfaces:**
+
 - Produces:
   - `CommitChecks({ checks: CommitChecksDTO | null; required?: string[]; className? })`. The summary counts statuses and runs together. Failing rows sort first. The panel stays open while the state is not `success`.
   - `CheckRunIcon({ status, conclusion })`:
@@ -421,10 +449,12 @@ Behaviour:
 ### Task 14: Web: annotations on the Files tab
 
 **Files:**
+
 - Modify: `app/[username]/[repo]/pull/[number]/files/page.tsx` (fetch the PR annotations), `files/review-diff.tsx` (render them under their line)
 - Create: `apps/web/src/components/pull-requests/check-annotation.tsx`
 
 **Interfaces:**
+
 - Consumes: `GET …/pull-requests/:number/annotations` (Task 12).
 - Produces: `CheckAnnotation({ annotation })`, a block coloured by level (failure red, warning amber, notice blue, using theme tokens). It is labelled "app / run name", with the title and message, and `rawDetails` in a `<details>`. It renders under `endLine` on the new side when that line is in the diff. Otherwise it is not shown here; it stays in the run's expanded output.
 

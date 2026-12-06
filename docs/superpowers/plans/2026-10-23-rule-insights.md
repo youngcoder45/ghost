@@ -33,13 +33,16 @@
 ### Task 1: Evaluator reports every rule; `evaluate` enforcement in the evaluator
 
 **Files:**
+
 - Modify: `packages/db/src/schema/rulesets.ts` (enum value)
 - Modify: `apps/api/src/lib/rulesets/rulesets.types.ts`
 - Modify: `apps/api/src/lib/rulesets/evaluate-rulesets.ts`
 - Test: `apps/api/src/lib/rulesets/evaluate-rulesets.spec.ts`
 
 **Interfaces:**
+
 - Produces (in `rulesets.types.ts`):
+
   ```ts
   export type RuleSuiteResult = 'pass' | 'fail' | 'bypass';
   export type RuleEvaluation = {
@@ -79,10 +82,12 @@
 - [ ] **Step 3: Run** `cd apps/api && bunx vitest run src/lib/rulesets/evaluate-rulesets.spec.ts` → new tests FAIL (`suites` undefined).
 
 - [ ] **Step 4: Implement in `evaluate-rulesets.ts`.** Evaluate `active` and `evaluate` rulesets (skip `disabled`). Per ruleset × targeted transition × rule, push a `RuleEvaluation` into that transition's suite (keyed by `transition.ref`, created on first evaluation, in transition order). Only `active` failures go to `violations`/`bypassed` as today. Suite results:
+
   ```ts
   result = activeFails.some(not bypassable) ? 'fail' : activeFails.length ? 'bypass' : 'pass';
   evaluationResult = !hasEvaluate ? null : (result === 'fail' || evaluateFails.length) ? 'fail' : result;
   ```
+
   `details`: `MESSAGES[rule]` for a failed non-PR rule; for `pull_request`, the unmet messages joined by `'\n'`.
 
 - [ ] **Step 5: Run** the spec → PASS. Checkpoint.
@@ -90,6 +95,7 @@
 ### Task 2: `evaluate` everywhere enforcement appears; verdicts carry suites
 
 **Files:**
+
 - Modify: `apps/api/src/services/rulesets/ruleset-verdicts.service.ts`
 - Modify: `apps/api/src/services/rulesets/pull-request-rules.service.ts:61-88`
 - Modify: `apps/api/src/resources/pull-requests/pull-requests.service.ts` (`judgeMerge` `reviewsRequired`)
@@ -99,6 +105,7 @@
 - Test: `apps/api/test/rulesets-enforcement.e2e-spec.ts`, `apps/api/test/github-rulesets.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 types.
 - Produces:
   - `RulesetVerdict = { transitions; violations; bypassed; suites: RuleSuiteVerdict[]; write: 'push' | 'pull_request_merge' }` (`write` copied from `judge`'s argument; `suites: []` when nothing applies).
@@ -116,6 +123,7 @@
 ### Task 3: Record rule suites on every write
 
 **Files:**
+
 - Modify: `packages/db/src/schema/rulesets.ts` (tables, enums), then `bun db:generate`
 - Create: `apps/api/src/services/rulesets/rule-suites.service.ts`
 - Modify: `apps/api/src/services/rulesets/` module wiring (wherever `RulesetVerdictsService` is provided and exported)
@@ -123,7 +131,9 @@
 - Test: `apps/api/test/rule-insights.e2e-spec.ts` (new)
 
 **Interfaces:**
+
 - Schema (`packages/db/src/schema/rulesets.ts`):
+
   ```ts
   export const ruleSuiteResult = pgEnum('rule_suite_result', ['pass', 'fail', 'bypass']);
   export const ruleEvaluationResult = pgEnum('rule_evaluation_result', ['pass', 'fail']);
@@ -132,12 +142,14 @@
   ruleEvaluation: id text pk `ruleeval_${createId()}`, ruleSuiteId → ruleSuite cascade, position integer, rulesetId → ruleset set null (nullable), rulesetName text, enforcement rulesetEnforcement, ruleType rulesetRuleType, result ruleEvaluationResult, requirements text[] default [], details text (nullable); index (ruleSuiteId, position), index (rulesetId).
   ```
 - Produces:
+
   ```ts
   @Injectable() export class RuleSuitesService {
     /** Refuses with `refusal` (default RulesetViolationError) and records `fail` when the verdict found violations; otherwise runs `write` and records once it lands. A write that throws records nothing. */
     attempt<T>(context: { repositoryId: string; actorId: string | null; verdict: RulesetVerdict; pullRequestId?: string; refusal?: DomainError }, write: () => Promise<T>): Promise<T>;
   }
   ```
+
   Recording: one `ruleSuite` per `verdict.suites` entry plus its evaluations, in one transaction on `this.db` (never the caller's), `actorName` read from the user row at record time; a recording error is logged with `logger.warn` and swallowed. No suites → no query.
 
 - [ ] **Step 1: Write failing e2e tests** in `test/rule-insights.e2e-spec.ts` (copy the harness setup of `pull-request-rules.e2e-spec.ts`: accounts, `pushAs`, `commitOn`, `requireOn`-style ruleset creation). Read suites straight from the DB with a `suitesOf(ref)` helper selecting suites + evaluations ordered by `createdAt`. Tests:
@@ -163,24 +175,30 @@
 ### Task 4: Ghost API for the Insights page
 
 **Files:**
+
 - Create: `apps/api/src/lib/rulesets/rule-suite-filter.ts` (pure: filters → Drizzle `SQL`)
 - Modify: `apps/api/src/services/rulesets/rule-suites.service.ts` (`list`, `get`)
 - Create: `apps/api/src/resources/rulesets/rule-suites.controller.ts`, `apps/api/src/resources/rulesets/dto/rule-suite.dto.ts`; register in `rulesets.module.ts`
 - Test: `apps/api/test/rule-insights.e2e-spec.ts` (`describe('api')`)
 
 **Interfaces:**
+
 - `lib/rulesets/rule-suite-filter.ts`:
+
   ```ts
   export const RULE_SUITE_PERIODS = ['hour', 'day', 'week', 'month', 'all'] as const;
   export type RuleSuiteFilters = { repositoryId: string; rulesetId?: string; ref?: string; actorName?: string; result?: RuleSuiteResult; enforcement?: 'active' | 'evaluate'; period: (typeof RULE_SUITE_PERIODS)[number] };
   export function ruleSuiteFilter(filters: RuleSuiteFilters, now: Date): SQL;
   ```
+
   `ref` without `refs/` matches `refs/heads/<ref>` or `refs/tags/<ref>`; `rulesetId`/`enforcement` match suites with an evaluation of that ruleset/enforcement (`exists`); `period: 'all'` adds no time bound.
 - `RuleSuitesService`:
+
   ```ts
   list(params: RepositoryRef & { filters: Omit<RuleSuiteFilters, 'repositoryId'>; cursor?: string; limit: number }): Promise<{ ruleSuites: RuleSuiteDTO[]; nextCursor: string | null }>;
   get(params: RepositoryRef & { numericId: number }): Promise<RuleSuiteDTO>;
   ```
+
   Both `access.authorize({ ...target, operation: 'admin' })`. Keyset on `(createdAt, id)` desc via `lib/db/keyset.ts`. Evaluations loaded in one query for the page, ordered by `position`; `enforcement` reads `'deleted ruleset'` when `rulesetId` is null. The select produces `RuleSuiteDTO` fields directly (no reshaping helper).
 - `RuleSuiteDTO`: `{ id: string; numericId: number; actor: { id: string; username: string } | null; actorName: string | null; ref: string; beforeSha: string; afterSha: string; write: 'push' | 'pull_request_merge'; pullRequest: { number: number } | null; result; evaluationResult; createdAt: string; evaluations: { rulesetId: string | null; rulesetName: string; enforcement: 'active' | 'evaluate' | 'deleted ruleset'; rule: RuleType; result: 'pass' | 'fail'; requirements: Requirement[]; details: string | null }[] }`.
 - Route: `GET /api/repositories/:username/:repo/rule-suites?rulesetId&ref&actor&result&enforcement&period=day&cursor&limit` (repository-level path so it cannot collide with `rulesets/:id`). `period` defaults to `day`, `limit` defaults to the repo's `DEFAULT_PAGE_SIZE`, max 100.
@@ -191,11 +209,13 @@
 ### Task 5: GitHub REST `rule-suites`
 
 **Files:**
+
 - Modify: `apps/api/src/github/rest/rulesets/rulesets.controller.ts` (two routes declared **before** `rulesets/:id`)
 - Modify: `apps/api/src/github/rest/rulesets/rulesets.service.ts` (`ruleSuites`, `ruleSuite`)
 - Test: `apps/api/test/github-rule-suites.e2e-spec.ts` (new; harness as `github-rulesets.e2e-spec.ts`)
 
 **Interfaces:**
+
 - Consumes: `ruleSuiteFilter`, `RuleSuitesService.get`.
 - `GithubRulesetsService.ruleSuites(target: GithubRepositoryTarget, query: Record<string, unknown>): Promise<RestPage<object>>` — `github.readable`, then admin via the Ghost service's authorize; `pageOf(query)`; `time_period` (`hour|day|week|month`, default `day`), `actor_name`, `ref`, `rule_suite_result` (`all` default), `evaluate_status` (`all|active|evaluate`); unknown enum values → GitHub's 422 (`UnprocessableError`).
 - `GithubRulesetsService.ruleSuite(target, numericId: number, includeMetadata: boolean)`.
@@ -207,11 +227,13 @@
 ### Task 6: Web Insights tab
 
 **Files:**
+
 - Create: `apps/web/src/components/rulesets/rules-tabs.tsx` (Rulesets | Insights link tabs; first check `components/` for an existing link-tabs component and reuse it — rule 9)
 - Modify: `apps/web/src/app/[username]/[repo]/settings/rules/page.tsx` (render tabs)
 - Create: `apps/web/src/app/[username]/[repo]/settings/rules/insights/page.tsx`, `loading.tsx`, `rule-suite-filters.tsx`, `rule-suite-timeline.tsx` (timeline + its skeleton in the same file)
 
 **Interfaces:**
+
 - Consumes: `GET /api/repositories/{username}/{repo}/rule-suites` and `GET .../rulesets` (for the ruleset filter), via `createServerClient`.
 - Filters live in the URL (`ruleset`, `ref`, `actor`, `result`, `enforcement`, `period`, `cursor`); `CursorPagination` for paging; page `notFound()` when the API refuses.
 

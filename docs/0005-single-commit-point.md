@@ -34,13 +34,13 @@ than local git, which is only atomic under `--atomic`.
 
 ## Failure taxonomy
 
-| Failure point | Result |
-|---|---|
-| Before the entry upload | Nothing changed |
-| After the entry, before the CAS | Nothing changed; one orphaned entry |
-| CAS returns 412 / 409 | Retry (see [0007](0007-optimistic-concurrency.md)) |
-| CAS times out, outcome unknown | Resolved by ULID read-back |
-| After CAS 200 | Committed; client retries are idempotent |
+| Failure point                   | Result                                             |
+| ------------------------------- | -------------------------------------------------- |
+| Before the entry upload         | Nothing changed                                    |
+| After the entry, before the CAS | Nothing changed; one orphaned entry                |
+| CAS returns 412 / 409           | Retry (see [0007](0007-optimistic-concurrency.md)) |
+| CAS times out, outcome unknown  | Resolved by ULID read-back                         |
+| After CAS 200                   | Committed; client retries are idempotent           |
 
 ## S3 specifics that are easy to get wrong
 
@@ -54,7 +54,7 @@ than local git, which is only atomic under `--atomic`.
   concurrency that look like storage flakiness.
 - **`IfNoneMatch: '*'` on the first push** closes the bootstrap race where two
   pushes to a new repository both observe "no index".
-- **There is no fsync here.** The HTTP 200 *is* the flush.
+- **There is no fsync here.** The HTTP 200 _is_ the flush.
 
 ## Portability caveat
 

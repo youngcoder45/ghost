@@ -7,6 +7,7 @@
 **Goal:** Any user or org admin can register a Ghost App with permissions, events and private keys, and Octokit's `App` class authenticates as it and reads `GET /app`.
 
 **Architecture:**
+
 - **Data:** an `app` table (integer App ID, immutable slug, soft delete), an `app_public_key` table (the verifying half of each private key the owner generated; the API and UI still say "private key", as GitHub does), and a bot `user` row per app (`kind = 'bot'`, username `slug[bot]`) that can never hold a session or an API key.
 - **Management:** cookie-only Ghost API under `/api/apps` (and `/api/organizations/:slug/apps`), shaped like `resources/oauth-apps/`. A public read at `GET /api/apps/:slug` feeds the web page `/apps/:slug`.
 - **Identity:** `GithubAuthMiddleware` recognises an RS256 JWT, verifies it against the app's keys with `node:crypto`, and sets `req.githubApp`. A JWT is accepted only on the app-level paths in one allowlist (slice 1: `GET /api/v3/app`); anywhere else it is refused before any handler runs.
@@ -47,33 +48,35 @@
 
 ## File Structure
 
-| Path | Responsibility |
-|---|---|
-| `packages/db/src/schema/apps.ts` | `app`, `app_public_key` tables |
-| `packages/db/src/schema/auth.ts` | `user.kind` column (`'user' \| 'bot'`, default `'user'`) |
-| `packages/permissions/src/apps.ts` | Permission table and event-to-permission map, shared by api and web |
-| `apps/api/src/lib/apps/permissions.ts` | `grants`, validation over that table |
-| `apps/api/src/lib/apps/slug.ts` | `appSlug(name)` |
-| `apps/api/src/lib/apps/app-jwt.ts` | Decode and verify an app JWT, pure |
-| `apps/api/src/lib/apps/apps.errors.ts` | Domain errors for apps and JWTs |
-| `apps/api/src/resources/apps/` | `apps.module.ts`, `apps.controller.ts` (owner + org + public), `apps.service.ts`, `dto/app.dto.ts` |
-| `apps/api/src/services/apps/app-jwt.service.ts` | Loads an app's keys and calls `verifyAppJwt` |
-| `apps/api/src/github/rest/app/` | `app.module.ts`, `app.controller.ts` (`GET /api/v3/app`), `app.service.ts`, `dto/app.dto.ts` |
-| `apps/api/src/github/auth/` | `github-request.ts` (`githubApp`), `github-auth.middleware.ts` (JWT branch), `viewer.decorator.ts` (`CallingApp`) |
-| `apps/api/src/lib/github/rest.ts`, `node-id.ts` | `toUserRest` type `'Bot'`, node prefix `Bot: 'BOT'`, `App: 'APP'` |
-| `apps/web/src/app/settings/apps/`, `apps/web/src/app/[username]/settings/apps/`, `apps/web/src/app/apps/[slug]/`, `apps/web/src/components/apps/` | Task 5 |
-| `apps/docs/content/docs/apps/` | Task 5 docs stub |
+| Path                                                                                                                                              | Responsibility                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `packages/db/src/schema/apps.ts`                                                                                                                  | `app`, `app_public_key` tables                                                                                    |
+| `packages/db/src/schema/auth.ts`                                                                                                                  | `user.kind` column (`'user' \| 'bot'`, default `'user'`)                                                          |
+| `packages/permissions/src/apps.ts`                                                                                                                | Permission table and event-to-permission map, shared by api and web                                               |
+| `apps/api/src/lib/apps/permissions.ts`                                                                                                            | `grants`, validation over that table                                                                              |
+| `apps/api/src/lib/apps/slug.ts`                                                                                                                   | `appSlug(name)`                                                                                                   |
+| `apps/api/src/lib/apps/app-jwt.ts`                                                                                                                | Decode and verify an app JWT, pure                                                                                |
+| `apps/api/src/lib/apps/apps.errors.ts`                                                                                                            | Domain errors for apps and JWTs                                                                                   |
+| `apps/api/src/resources/apps/`                                                                                                                    | `apps.module.ts`, `apps.controller.ts` (owner + org + public), `apps.service.ts`, `dto/app.dto.ts`                |
+| `apps/api/src/services/apps/app-jwt.service.ts`                                                                                                   | Loads an app's keys and calls `verifyAppJwt`                                                                      |
+| `apps/api/src/github/rest/app/`                                                                                                                   | `app.module.ts`, `app.controller.ts` (`GET /api/v3/app`), `app.service.ts`, `dto/app.dto.ts`                      |
+| `apps/api/src/github/auth/`                                                                                                                       | `github-request.ts` (`githubApp`), `github-auth.middleware.ts` (JWT branch), `viewer.decorator.ts` (`CallingApp`) |
+| `apps/api/src/lib/github/rest.ts`, `node-id.ts`                                                                                                   | `toUserRest` type `'Bot'`, node prefix `Bot: 'BOT'`, `App: 'APP'`                                                 |
+| `apps/web/src/app/settings/apps/`, `apps/web/src/app/[username]/settings/apps/`, `apps/web/src/app/apps/[slug]/`, `apps/web/src/components/apps/` | Task 5                                                                                                            |
+| `apps/docs/content/docs/apps/`                                                                                                                    | Task 5 docs stub                                                                                                  |
 
 ---
 
 ### Task 1: Schema, bot user and lockout
 
 **Files:**
+
 - Create: `packages/db/src/schema/apps.ts`
 - Modify: `packages/db/src/schema/auth.ts`, `packages/db/src/schema/index.ts`, `apps/api/src/lib/auth.ts` (`RESERVED_NAMES`, `session.create.before`), `apps/api/src/lib/api-keys/verify-api-key.ts`
 - Test: `apps/api/test/apps-identity.e2e-spec.ts`
 
 **Interfaces (produces):**
+
 ```ts
 // schema/auth.ts
 user.kind: text('kind', { enum: ['user', 'bot'] }).notNull().default('user')
@@ -121,11 +124,13 @@ export const appPublicKey = pgTable('app_public_key', {
 ### Task 2: Owner endpoints
 
 **Files:**
+
 - Create: `packages/permissions/src/apps.ts` (exported from its `index.ts`), `lib/apps/permissions.ts`, `lib/apps/slug.ts`, `lib/apps/apps.errors.ts`, `resources/apps/{apps.module,apps.controller,apps.service}.ts`, `resources/apps/dto/app.dto.ts`
 - Modify: `app.module.ts`, `lib/auth.ts` (`beforeDeleteOrganization` soft-deletes the org's apps)
 - Test: `lib/apps/permissions.spec.ts`, `lib/apps/slug.spec.ts`, `apps/api/test/apps.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 tables; `administeredOrganization`, `AvatarStorageService`, `sealWebhookSecret`, `webhookEvents`.
 - Produces:
 ```ts
@@ -158,18 +163,18 @@ ListAppsResponseDTO { apps: AppDTO[] }
 ```
 Routes (all `@CookieOnly()` except the public read, which is anonymous):
 
-| Route | Answer |
-|---|---|
-| `GET /api/apps` | user's own live apps |
-| `POST /api/apps` | 201 `AppDTO`; creates the app and its bot user in one transaction |
-| `GET /api/organizations/:slug/apps`, `POST` same | org admins |
-| `GET /api/apps/:slug` | `PublicAppDTO`, anyone, 404 when deleted |
-| `GET /api/apps/:slug/settings` | `AppDTO`, owner or org admin |
-| `PATCH /api/apps/:slug` | `AppDTO`; rename updates the bot's `name`, never the slug |
-| `DELETE /api/apps/:slug` | 204; sets `deletedAt`, deletes keys, clears webhook; bot user kept |
-| `POST /api/apps/:slug/private-keys` | 201 `CreatedPrivateKeyDTO` |
-| `DELETE /api/apps/:slug/private-keys/:id` | 204 |
-| `PUT`/`DELETE /api/apps/:slug/logo` | as OAuth apps' logo; also sets the bot user's `image` |
+| Route                                            | Answer                                                             |
+| ------------------------------------------------ | ------------------------------------------------------------------ |
+| `GET /api/apps`                                  | user's own live apps                                               |
+| `POST /api/apps`                                 | 201 `AppDTO`; creates the app and its bot user in one transaction  |
+| `GET /api/organizations/:slug/apps`, `POST` same | org admins                                                         |
+| `GET /api/apps/:slug`                            | `PublicAppDTO`, anyone, 404 when deleted                           |
+| `GET /api/apps/:slug/settings`                   | `AppDTO`, owner or org admin                                       |
+| `PATCH /api/apps/:slug`                          | `AppDTO`; rename updates the bot's `name`, never the slug          |
+| `DELETE /api/apps/:slug`                         | 204; sets `deletedAt`, deletes keys, clears webhook; bot user kept |
+| `POST /api/apps/:slug/private-keys`              | 201 `CreatedPrivateKeyDTO`                                         |
+| `DELETE /api/apps/:slug/private-keys/:id`        | 204                                                                |
+| `PUT`/`DELETE /api/apps/:slug/logo`              | as OAuth apps' logo; also sets the bot user's `image`              |
 
 Someone else's app, or a deleted one, answers 404 on every management route.
 
@@ -197,11 +202,13 @@ Someone else's app, or a deleted one, answers 404 on every management route.
 ### Task 3: JWT verification
 
 **Files:**
+
 - Create: `lib/apps/app-jwt.ts`, `services/apps/app-jwt.service.ts`
 - Modify: `lib/apps/apps.errors.ts` (`AppJwtError`)
 - Test: `lib/apps/app-jwt.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `app`, `appPublicKey`.
 - Produces:
 ```ts
@@ -209,14 +216,24 @@ Someone else's app, or a deleted one, answers 404 on every management route.
 export const APP_JWT = /^eyJ[\w-]*\.[\w-]+\.[\w-]+$/; // how the middleware tells a JWT from an API key
 export type AppJwtClaims = { iss: number; iat: number; exp: number };
 export function decodeAppJwt(token: string): AppJwtClaims; // throws AppJwtError; checks alg === 'RS256', iss digits, iat/exp integers
-export function verifyAppJwt(token: string, claims: AppJwtClaims, publicKeys: string[], now: number): void; // throws AppJwtError; signature against any key, then the time rules
+export function verifyAppJwt(
+  token: string,
+  claims: AppJwtClaims,
+  publicKeys: string[],
+  now: number,
+): void; // throws AppJwtError; signature against any key, then the time rules
 
 // lib/apps/apps.errors.ts
-export class AppJwtError extends DomainError { status = 401 } // message is one of Global Constraints' three
-export const JWT_UNDECODABLE = 'A JSON web token could not be decoded';
+export class AppJwtError extends DomainError {
+  status = 401;
+} // message is one of Global Constraints' three
+export const JWT_UNDECODABLE = "A JSON web token could not be decoded";
 
 // services/apps/app-jwt.service.ts
-@Injectable() export class AppJwtService { verify(token: string): Promise<{ appId: string; numericId: number }> } // throws AppJwtError; deleted or unknown app → JWT_UNDECODABLE
+@Injectable()
+export class AppJwtService {
+  verify(token: string): Promise<{ appId: string; numericId: number }>;
+} // throws AppJwtError; deleted or unknown app → JWT_UNDECODABLE
 ```
 
 - [ ] **Step 1 (Claude): Write the failing tests** in `app-jwt.spec.ts`. A helper signs with `crypto.sign('sha256', ...)` from a fresh keypair; `now = 1_761_480_000`.
@@ -234,11 +251,13 @@ export const JWT_UNDECODABLE = 'A JSON web token could not be decoded';
 ### Task 4: `GET /app`, JWT in the middleware, bot users over REST
 
 **Files:**
+
 - Create: `github/rest/app/{app.module,app.controller,app.service}.ts`, `github/rest/app/dto/app.dto.ts`
 - Modify: `github/auth/github-request.ts`, `github/auth/github-auth.middleware.ts`, `github/auth/viewer.decorator.ts`, `github/github.module.ts`, `lib/github/rest.ts` (`'Bot'` type), `lib/github/node-id.ts` (`Bot: 'BOT'`, `App: 'APP'`), `github/rest/users/users.service.ts` (`type: 'Bot'` for `kind = 'bot'`), `github/rest/users/dto/user.dto.ts` (enum adds `'Bot'`), `apps/api/package.json` (devDependency `@octokit/app`)
 - Test: `apps/api/test/github-app.e2e-spec.ts`, `github/openapi.spec.ts` if it lists routes
 
 **Interfaces:**
+
 - Consumes: `AppJwtService.verify`, `JWT_UNDECODABLE`, `withMetadata`, `toUserRest`.
 - Produces:
 ```ts
@@ -273,6 +292,7 @@ GithubAppDTO { id: number; slug; node_id; owner: GithubSimpleUserDTO; name; desc
 ### Task 5 (Claude, after the audit): Web pages and docs stub
 
 **Files:**
+
 - Create: `apps/web/src/components/apps/` (list, create form with the `slug[bot]` preview, permission table, events filtered by `EVENT_PERMISSIONS`, private-keys card with one-time `.pem` download, delete card), `apps/web/src/app/settings/apps/{page,new/page,[slug]/page}.tsx` + `loading.tsx`, the same under `apps/web/src/app/[username]/settings/apps/`, `apps/web/src/app/apps/[slug]/page.tsx` + `loading.tsx`, `apps/docs/content/docs/apps/{index.mdx,meta.json}`
 - Modify: both settings navs (next to OAuth apps), `apps/docs/content/docs/meta.json`
 
