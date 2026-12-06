@@ -9,7 +9,7 @@ export default defineConfig({
   // Dockerfile serves statically, since every page renders in the browser.
   plugins: [
     tailwindcss(),
-    tanstackStart({ spa: { enabled: true } }),
+    tanstackStart({ spa: { enabled: true }),
     viteReact(),
   ],
 });

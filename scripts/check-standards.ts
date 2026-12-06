@@ -24,11 +24,16 @@ const checks: Check[] = [
     find: (source) =>
       source.split("\n").flatMap((line, i, lines) => {
         const comment = /^\s*\/\/(?!\s*(biome|eslint|oxlint|@ts-))/;
-        const wrappedLineComment =
-          i > 0 && comment.test(line) && comment.test(lines[i - 1]);
-        const wrappedJsxComment = line.includes("{/*") && !line.includes("*/}");
-        return wrappedLineComment || wrappedJsxComment ? [i + 1] : [];
+        return i > 0 && comment.test(line) && comment.test(lines[i - 1])
+          ? [i + 1]
+          : [];
       }),
+  },
+  {
+    // Only JSX has `{/* */}` comments; elsewhere `{/*` is a route pattern such as `{/*ref}`.
+    rule: "5. No wrapped comments or strings",
+    applies: (path) => path.endsWith(".tsx"),
+    find: (source) => linesMatching(source, /\{\/\*(?!.*\*\/\})/),
   },
   {
     rule: "6. `services/` holds services",
@@ -77,7 +82,7 @@ const files = Bun.spawnSync(["git", "ls-files", "*.ts", "*.tsx"])
   .split("\n")
   .filter(
     (path) =>
-      !/(^|\/)(node_modules|drizzle|dist)\/|\/lib\/api\/v1\.d\.ts$|next-env\.d\.ts$|^scripts\/check-standards\.ts$/.test(
+      !/(^|\/)(node_modules|drizzle|dist)\/|\/lib\/api\/v1\.d\.ts$|next-env\.d\.ts$|routeTree\.gen\.ts$|^scripts\/check-standards\.ts$/.test(
         path,
       ),
   );

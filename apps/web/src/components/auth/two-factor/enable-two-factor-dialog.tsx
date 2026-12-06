@@ -92,8 +92,7 @@ export function EnableTwoFactorDialog({
     [totpUri],
   );
 
-  // Manual entry fallback for authenticator apps that can't scan. The URI is
-  // an `otpauth://` URL, so the secret is just a query parameter.
+  // Manual entry fallback for authenticator apps that can't scan. The URI is an `otpauth://` URL, so the secret is just a query parameter.
   const setupKey = useMemo(() => {
     if (!totpUri) return null;
 

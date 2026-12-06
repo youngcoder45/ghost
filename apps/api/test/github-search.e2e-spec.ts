@@ -159,7 +159,7 @@ describe.skipIf(!hasBackends)('GitHub issue search across repositories', () => {
       ).toBe(`${username}/beta`);
     });
 
-    it('reads repeated user:, org: and repo: qualifiers as any of them', async () => {
+    it('reads repeated user:, org: and repo: qualifiers as alternatives', async () => {
       expect(
         titles(
           await search(`user:${username} org:${org} build is:issue`, owner.key),

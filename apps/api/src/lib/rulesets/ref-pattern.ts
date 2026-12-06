@@ -36,8 +36,7 @@ export function refTargeted(
 
 type Token = '**/' | '*' | ((char: string) => boolean);
 
-// GitHub's fnmatch, which is Ruby's `File.fnmatch` with `FNM_PATHNAME`: `*`, `?` and `[...]` never cross `/`, only `**/` does, a trailing `**` is a plain `*`, and braces are literal.
-// Walks the set of ref positions each token can reach rather than backtracking, so any pattern costs at most tokens × ref length.
+// GitHub's fnmatch, which is Ruby's `File.fnmatch` with `FNM_PATHNAME`: `*`, `?` and `[...]` never cross `/`, only `**/` does, a trailing `**` is a plain `*`, and braces are literal. Walks the set of ref positions each token can reach rather than backtracking, so any pattern costs at most tokens × ref length.
 function fnmatch(pattern: string, ref: string) {
   let reached = Array.from({ length: ref.length + 1 }, (_, at) => at === 0);
   for (const token of tokensOf(pattern)) {

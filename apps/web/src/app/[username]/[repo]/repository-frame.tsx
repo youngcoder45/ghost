@@ -25,6 +25,7 @@ import { ClonePopover } from "@/components/repositories/clone-popover";
 import { StarButton } from "@/components/repositories/star-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
 import { API_URL, sshCloneUrlFor } from "@/lib/env";
 import { splitRevision } from "@/lib/revision";
@@ -178,13 +179,15 @@ export function RepositoryFrame({
             </div>
 
             <div className="flex shrink-0 gap-2 sm:ml-auto">
-              <Suspense fallback={null}>
-                <StreamedWatchButton
-                  username={username}
-                  repo={slug}
-                  level={watchLevel}
-                />
-              </Suspense>
+              {viewer && (
+                <Suspense fallback={<Skeleton className="h-7 w-20" />}>
+                  <StreamedWatchButton
+                    username={username}
+                    repo={slug}
+                    level={watchLevel}
+                  />
+                </Suspense>
+              )}
               <StarButton
                 username={username}
                 slug={slug}
@@ -210,7 +213,9 @@ export function RepositoryFrame({
                 <Icon className="size-4" />
                 {label}
                 {count !== null && (
-                  <Suspense fallback={null}>
+                  <Suspense
+                    fallback={<Skeleton className="h-5 w-6 rounded-full" />}
+                  >
                     <TabCount count={count} />
                   </Suspense>
                 )}
