@@ -23,8 +23,8 @@ export default function GlobalError({
           digest={error.digest}
         >
           <Button onClick={retry}>Try again</Button>
-          {/* a plain link: client navigation would reuse the layout that just failed */}
           <Button asChild variant="outline">
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a plain link: client navigation would reuse the layout that just failed */}
             <a href="/">Go home</a>
           </Button>
         </ErrorPage>

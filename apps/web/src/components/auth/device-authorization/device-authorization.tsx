@@ -150,6 +150,7 @@ export function DeviceAuthorization({ className }: DeviceAuthorizationProps) {
     const code = new URLSearchParams(window.location.search).get("user_code");
     if (!code) return;
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL's code is read after hydration, so the server and first client render agree on an empty field.
     setUserCode(
       normalizeDeviceCode(code)
         .replace(/[^A-Z0-9]/g, "")
@@ -239,6 +240,7 @@ export function DeviceAuthorization({ className }: DeviceAuthorizationProps) {
     [localization.invalidDeviceCode, submitCode, userCodeLength],
   );
 
+  // eslint-disable-next-line react-hooks/refs -- read once verification succeeded, which re-renders after the ref was set; the code shown never changes after that.
   const authorizedCode = submittedCodeRef.current ?? "";
 
   const cardClassName = cn("w-full max-w-sm", className);

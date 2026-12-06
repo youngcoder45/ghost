@@ -80,6 +80,7 @@ export function CreateOrganizationDialog({
     if (!open) {
       submissionGeneration.current += 1;
       form.reset();
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the dialog resets however it closes, including when the parent closes it without calling onOpenChange.
       setSlugEdited(false);
     }
   }, [form, open]);

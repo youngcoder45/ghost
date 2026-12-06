@@ -43,6 +43,7 @@ export function Auth({ path }: { path: string }) {
           (key) => pluginAuthPaths[key] === path,
         ));
     const PluginView = pluginView && plugin.views?.auth?.[pluginView];
+    // eslint-disable-next-line react-hooks/static-components -- a plugin's views are module-level components; this picks one, it creates none.
     if (PluginView) return <PluginView />;
   }
 
@@ -53,5 +54,6 @@ export function Auth({ path }: { path: string }) {
     );
   }
 
+  // eslint-disable-next-line react-hooks/static-components -- AUTH_VIEWS holds module-level components; this picks one, it creates none.
   return <AuthView />;
 }
