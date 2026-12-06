@@ -22,7 +22,7 @@ Three rules make it a transport rather than a second implementation:
 
 ## Authentication is a key, and only a key
 
-SSH authenticates the *connection*, before any repository or command is known.
+SSH authenticates the _connection_, before any repository or command is known.
 OpenSSH probes with the `none` method first and only offers a key once the
 server rejects it, so a server that accepts `none` never sees the client's key.
 
@@ -44,7 +44,7 @@ ever actually needed — the policy belongs to the endpoint, never to a username
 output is piped back, and nothing is buffered. It is the faster path and the
 simpler one.
 
-`receive-pack` cannot be, because the log has to accept a push *before* git
+`receive-pack` cannot be, because the log has to accept a push _before_ git
 sees it, and the ref commands can only be read from the front of a body that
 must still be replayed in full. So a push is spooled to a temp file
 ([0015](0015-nothing-holds-a-packfile.md)), committed, then fed to

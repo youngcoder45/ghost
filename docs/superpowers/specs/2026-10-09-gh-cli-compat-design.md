@@ -61,17 +61,17 @@ A new ADR, `docs/0040-github-compatibility-is-a-translation-layer.md`, records t
 
 The aim is to support every way `gh` authenticates. Anything that proves out of reach is listed as unsupported on the compatibility page (see [Compatibility documentation](#compatibility-documentation)), with the reason.
 
-| `gh` auth path | How Ghost serves it |
-| --- | --- |
-| `gh auth login --with-token`, pasted token | PAT verified by the token guard |
-| `GH_TOKEN` / `GH_ENTERPRISE_TOKEN` | Same header, same guard |
-| `gh auth login --web` | OAuth device flow, `gh` as a built-in OAuth app |
-| `gh auth refresh --scopes …` | Device flow again with the wider scopes; the new token replaces the old one |
-| `gh auth status` | `GET /api/v3/` with `X-OAuth-Scopes`, `viewer { login }` |
-| `gh auth setup-git`, git credential helper | Git Basic auth with the token as password; the git middleware already verifies API keys and also enforces scopes |
-| SSH key upload during `gh auth login`, `gh ssh-key add/list` | `GET`/`POST /api/v3/user/keys` over the existing SSH key service |
-| `gh auth token`, `logout`, `switch` | Local to `gh`; nothing to serve |
-| GitHub App installation tokens (`ghs_…`), fine-grained PAT permissions | Unsupported in milestone 1; listed on the compatibility page |
+| `gh` auth path                                                         | How Ghost serves it                                                                                              |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `gh auth login --with-token`, pasted token                             | PAT verified by the token guard                                                                                  |
+| `GH_TOKEN` / `GH_ENTERPRISE_TOKEN`                                     | Same header, same guard                                                                                          |
+| `gh auth login --web`                                                  | OAuth device flow, `gh` as a built-in OAuth app                                                                  |
+| `gh auth refresh --scopes …`                                           | Device flow again with the wider scopes; the new token replaces the old one                                      |
+| `gh auth status`                                                       | `GET /api/v3/` with `X-OAuth-Scopes`, `viewer { login }`                                                         |
+| `gh auth setup-git`, git credential helper                             | Git Basic auth with the token as password; the git middleware already verifies API keys and also enforces scopes |
+| SSH key upload during `gh auth login`, `gh ssh-key add/list`           | `GET`/`POST /api/v3/user/keys` over the existing SSH key service                                                 |
+| `gh auth token`, `logout`, `switch`                                    | Local to `gh`; nothing to serve                                                                                  |
+| GitHub App installation tokens (`ghs_…`), fine-grained PAT permissions | Unsupported in milestone 1; listed on the compatibility page                                                     |
 
 ### Tokens
 

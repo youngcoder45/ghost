@@ -65,7 +65,7 @@ The fix copies GitHub.
   authorizes with `write` (which only a covering installation grants a bot)
   and relies on `AppPermissionGuard` having checked `issues: write` before the
   resolver ran. Tests target the GraphQL mutation and Ghost's route, not the
-  method signature. *(Claude's call.)*
+  method signature. _(Claude's call.)_
 - `DeleteIssuePayload` is added to `GRAPHQL_TYPE_PERMISSIONS` as `metadata`,
   like the other mutation payloads.
 - A refusal in GraphQL reads as GitHub's FORBIDDEN wording, through

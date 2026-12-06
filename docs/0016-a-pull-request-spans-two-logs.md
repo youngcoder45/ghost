@@ -66,16 +66,16 @@ pack-objects --revs   ←  "M\n^A3\n^A5\n"       one object
 
 ```ts
 commitPush({
-  repoId: 'repo_a1b2',
-  transitions: [{ ref: 'refs/heads/main', oldOid: A3, newOid: M }],
+  repoId: "repo_a1b2",
+  transitions: [{ ref: "refs/heads/main", oldOid: A3, newOid: M }],
   body: fileBody(pack.path, pack.size),
   packOffset: 0,
-})
+});
 ```
 
 Result: seq 5, `refs { main: M, feature: A5 }`. The head branch is left alone.
 
-Deleting it on merge is one more transition in the *same* entry, because
+Deleting it on merge is one more transition in the _same_ entry, because
 `applyTransitions` reads `ZERO_OID` as a delete:
 
 ```ts
@@ -146,12 +146,12 @@ printf "M\n^B4\n" | git pack-objects --revs <prefix>
 
 ```ts
 commitPush({
-  repoId: 'repo_bob',
-  transitions: [{ ref: 'refs/heads/main', oldOid: B4, newOid: M }],
+  repoId: "repo_bob",
+  transitions: [{ ref: "refs/heads/main", oldOid: B4, newOid: M }],
   body: fileBody(pack.path, pack.size),
   packOffset: 0,
   pushedBy: bobUserId,
-})
+});
 ```
 
 ```
@@ -169,7 +169,7 @@ Three things are wrong with it:
 
 - Fetching a raw sha needs `uploadpack.allowAnySHA1InWant` on the source, so it
   either requires config on every cache or an `--upload-pack` override.
-- Fetching a *ref* instead lands in `FETCH_HEAD`, which is a single file per
+- Fetching a _ref_ instead lands in `FETCH_HEAD`, which is a single file per
   repository. Two concurrent requests against the same base clobber each
   other's.
 - It copies objects that already exist a directory away.
@@ -209,7 +209,7 @@ repository that has only the base's objects, and asserts the full history walks.
 
 ## Conflicts and errors both exit 1
 
-`git merge-tree --write-tree` exits 1 for a conflict *and* for a commit it
+`git merge-tree --write-tree` exits 1 for a conflict _and_ for a commit it
 cannot read. They are told apart by stderr: a conflict writes the tree and the
 conflicted paths to stdout and leaves stderr empty; an unreadable commit writes
 `not something we can merge` to stderr.
@@ -275,7 +275,7 @@ rows as history so the same branch can be proposed again.
 - Both caches must be on the same node. That is already true of every read path,
   and it is the assumption to revisit first if the API is ever sharded by
   repository.
-- The merge pack excludes only the base tip, so objects on the base's *other*
+- The merge pack excludes only the base tip, so objects on the base's _other_
   branches can be packed a second time. That is entry size, not correctness;
   excluding every base ref is the fix if it ever matters.
 - Renaming a user or a repository is now safe. Logs and caches are keyed by row

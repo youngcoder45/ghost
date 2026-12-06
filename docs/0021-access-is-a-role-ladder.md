@@ -11,13 +11,13 @@ least the operation's? Roles and operations share one ladder, lowest first:
 read < triage < write < maintain < admin < owner
 ```
 
-| Operation | Needed for |
-|-----------|------------|
-| `read`    | clone and fetch a private repository, open issues and comment |
-| `triage`  | close, label and assign other people's issues and pull requests |
-| `write`   | push, merge, edit anyone's issues and comments, manage labels |
-| `maintain`| repository settings: name, description, default branch |
-| `admin`   | visibility, collaborators, deleting the repository |
+| Operation  | Needed for                                                      |
+| ---------- | --------------------------------------------------------------- |
+| `read`     | clone and fetch a private repository, open issues and comment   |
+| `triage`   | close, label and assign other people's issues and pull requests |
+| `write`    | push, merge, edit anyone's issues and comments, manage labels   |
+| `maintain` | repository settings: name, description, default branch          |
+| `admin`    | visibility, collaborators, deleting the repository              |
 
 The owner is `repository.ownerId`, never a row. Everyone else holds a role
 through `repository_collaborator`, and only once `acceptedAt` is set: a

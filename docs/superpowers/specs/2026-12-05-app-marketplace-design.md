@@ -69,17 +69,17 @@ Search through Zoekt or Postgres full-text search was dropped: the scale does no
 
 `app_listing`, one row per app (`app_id` primary key, cascade on app delete):
 
-| Column | Notes |
-|---|---|
-| `short_description` | Required to list. Up to 120 characters. |
-| `long_description` | Markdown. Required to list. Up to 10,000 characters. |
-| `privacy_policy_url` | `https` URL. Required to list. |
-| `support_url` | `https` URL or `mailto:` address. Required to list. |
-| `terms_url` | `https` URL. Optional. |
-| `categories` | `text[]`, 0 to 2 values from a fixed list (below). |
-| `listed_at` | timestamptz, null when unlisted. |
-| `first_listed_at` | timestamptz, set the first time the app is listed and never changed after. The marketplace sorts by it, so unlisting and listing again does not move an app to the top (Claude's call). |
-| `created_at`, `updated_at` | |
+| Column                     | Notes                                                                                                                                                                                   |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `short_description`        | Required to list. Up to 120 characters.                                                                                                                                                 |
+| `long_description`         | Markdown. Required to list. Up to 10,000 characters.                                                                                                                                    |
+| `privacy_policy_url`       | `https` URL. Required to list.                                                                                                                                                          |
+| `support_url`              | `https` URL or `mailto:` address. Required to list.                                                                                                                                     |
+| `terms_url`                | `https` URL. Optional.                                                                                                                                                                  |
+| `categories`               | `text[]`, 0 to 2 values from a fixed list (below).                                                                                                                                      |
+| `listed_at`                | timestamptz, null when unlisted.                                                                                                                                                        |
+| `first_listed_at`          | timestamptz, set the first time the app is listed and never changed after. The marketplace sorts by it, so unlisting and listing again does not move an app to the top (Claude's call). |
+| `created_at`, `updated_at` |                                                                                                                                                                                         |
 
 The app's existing `description` and the listing's `short_description` are separate (Claude's call). When a draft is first created, `short_description` is filled from `description` (cut to 120 characters). While listed, `/apps/:slug` uses `short_description` in its header and page metadata and shows `long_description` as the body in place of `description`. While unlisted, the page stays as it is today. Search matches `name` and `short_description`.
 

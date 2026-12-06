@@ -50,11 +50,11 @@ Both rules apply at the same two moments, as the user decided:
 
 ### Parameters
 
-| Parameter | Type | Meaning |
-|---|---|---|
-| `required_status_checks` | array of `{ context: string }` | contexts that must report `success` |
-| `strict_required_status_checks_policy` | boolean | the pull request's head must contain the base tip |
-| `do_not_enforce_on_create` | boolean | creating a targeted ref skips the rule |
+| Parameter                              | Type                           | Meaning                                           |
+| -------------------------------------- | ------------------------------ | ------------------------------------------------- |
+| `required_status_checks`               | array of `{ context: string }` | contexts that must report `success`               |
+| `strict_required_status_checks_policy` | boolean                        | the pull request's head must contain the base tip |
+| `do_not_enforce_on_create`             | boolean                        | creating a targeted ref skips the rule            |
 
 Take the defaults, the validation messages and the required keys from GitHub's REST schema for repository rulesets. An empty list is allowed if GitHub allows it (verify).
 

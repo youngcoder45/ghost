@@ -54,14 +54,14 @@ These would make the work a failure even if it technically works:
 
 ### Two apps
 
-| | Ghost App `ghost-sync` | GitHub App (same name where available) |
-| --- | --- | --- |
-| Registered by | The operator, once, on Ghost's settings (`/settings/apps/new`) | The operator, once, on GitHub |
-| Writes as | `ghost-sync[bot]` | `<slug>[bot]` |
-| Repository permissions | `contents: write`, `pull_requests: write`, `issues: write`, `checks: write`, `statuses: write`, `metadata: read` | `contents: write`, `pull_requests: write`, `issues: write`, `checks: write`, `statuses: write`, `metadata: read`, `administration: write` (to create repositories with the user's token) |
-| Events | `push`, `pull_request.*`, `pull_request_review_thread.resolved`, `pull_request_review_thread.unresolved`, `issue.*` (including `issue.deleted`), `label.*`, `check_suite.requested`, `check_suite.rerequested`, `check_run.created`, `check_run.completed`, `check_run.rerequested`, `commit_status.created`, `installation.*` | Push, Create, Delete, Pull request, Issues, Issue comment, Label, Pull request review, Pull request review comment, Pull request review thread, Check run, Status, Installation, Installation repositories |
-| User sign-in | Yes: this is how users log in | Yes: to link GitHub, list repositories and create a repository |
-| "Request user authorization during installation" | On | On |
+|                                                  | Ghost App `ghost-sync`                                                                                                                                                                                                                                                                                                         | GitHub App (same name where available)                                                                                                                                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Registered by                                    | The operator, once, on Ghost's settings (`/settings/apps/new`)                                                                                                                                                                                                                                                                 | The operator, once, on GitHub                                                                                                                                                                              |
+| Writes as                                        | `ghost-sync[bot]`                                                                                                                                                                                                                                                                                                              | `<slug>[bot]`                                                                                                                                                                                              |
+| Repository permissions                           | `contents: write`, `pull_requests: write`, `issues: write`, `checks: write`, `statuses: write`, `metadata: read`                                                                                                                                                                                                               | `contents: write`, `pull_requests: write`, `issues: write`, `checks: write`, `statuses: write`, `metadata: read`, `administration: write` (to create repositories with the user's token)                   |
+| Events                                           | `push`, `pull_request.*`, `pull_request_review_thread.resolved`, `pull_request_review_thread.unresolved`, `issue.*` (including `issue.deleted`), `label.*`, `check_suite.requested`, `check_suite.rerequested`, `check_run.created`, `check_run.completed`, `check_run.rerequested`, `commit_status.created`, `installation.*` | Push, Create, Delete, Pull request, Issues, Issue comment, Label, Pull request review, Pull request review comment, Pull request review thread, Check run, Status, Installation, Installation repositories |
+| User sign-in                                     | Yes: this is how users log in                                                                                                                                                                                                                                                                                                  | Yes: to link GitHub, list repositories and create a repository                                                                                                                                             |
+| "Request user authorization during installation" | On                                                                                                                                                                                                                                                                                                                             | On                                                                                                                                                                                                         |
 
 Both apps are registered by hand by the operator. `apps/sync/README.md` lists the exact settings above. Ghost Apps keep GitHub's names (`installation_id`, `setup_action`, the `ghu_`/`ghr_`/`ghs_` token kinds, JWT rules), so the same code mints tokens on both sides.
 
@@ -107,15 +107,15 @@ Who can do what: a signed-in user who is an admin of both repositories, both cov
 
 Branches and tags sync both ways. Ghost Sync keeps, per sync and ref, the **base**: the commit both sides last agreed on. For each ref it compares Ghost's commit, GitHub's commit and the base:
 
-| Ghost | GitHub | Action |
-| --- | --- | --- |
-| Equal to base | Equal to base | Nothing. |
-| Changed (moved, force-pushed or deleted) | Equal to base | Copy Ghost's change to GitHub exactly: fast-forward, force-push or delete. A person made it; the other side loses nothing. |
-| Equal to base | Changed | The same, GitHub to Ghost. |
-| Changed | Changed, to the same commit | Record the new base. |
-| Changed | Changed, one contains the other | Fast-forward the one behind. |
-| Changed | Changed, neither contains the other, or one deleted and the other moved | **Diverged.** Touch neither side. Flag it (below). |
-| Exists | Missing, no base (new ref) | Create it on the other side. Same the other way. |
+| Ghost                                    | GitHub                                                                  | Action                                                                                                                     |
+| ---------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Equal to base                            | Equal to base                                                           | Nothing.                                                                                                                   |
+| Changed (moved, force-pushed or deleted) | Equal to base                                                           | Copy Ghost's change to GitHub exactly: fast-forward, force-push or delete. A person made it; the other side loses nothing. |
+| Equal to base                            | Changed                                                                 | The same, GitHub to Ghost.                                                                                                 |
+| Changed                                  | Changed, to the same commit                                             | Record the new base.                                                                                                       |
+| Changed                                  | Changed, one contains the other                                         | Fast-forward the one behind.                                                                                               |
+| Changed                                  | Changed, neither contains the other, or one deleted and the other moved | **Diverged.** Touch neither side. Flag it (below).                                                                         |
+| Exists                                   | Missing, no base (new ref)                                              | Create it on the other side. Same the other way.                                                                           |
 
 - Every push names the commit it expects to replace (`--force-with-lease=<ref>:<expected>`, or the equivalent for a create or delete), so a person pushing at the same moment makes Ghost Sync's push fail rather than be overwritten. A failed lease re-runs the comparison.
 - Tags follow the same table; a tag moved or deleted by a person is copied only when the other side still has the base.
@@ -269,18 +269,18 @@ Every variable Ghost Sync reads that Ghost also uses carries a `SYNC_` prefix: t
 
 Environment of `apps/sync/api` (the builder may rename):
 
-| Variable | |
-| --- | --- |
-| `SYNC_DATABASE_URL` | Ghost Sync's own Postgres |
-| `GHOST_WEB_URL` | Ghost's web app, for the "Install on Ghost" link (`/apps/<slug>/installations/new`) |
-| `SYNC_AUTH_SECRET`, `SYNC_API_URL` | better-auth's secret and the API's own URL |
-| `SYNC_WEB_URL` | For redirects and trusted origins |
-| `GHOST_API_URL` | Ghost's API base; REST is under `/api/v3` |
-| `GHOST_APP_ID`, `GHOST_APP_SLUG`, `GHOST_APP_PRIVATE_KEY`, `GHOST_APP_CLIENT_ID`, `GHOST_APP_CLIENT_SECRET`, `GHOST_APP_WEBHOOK_SECRET` | The Ghost App |
-| `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_WEBHOOK_SECRET` | The GitHub App |
-| `SYNC_DATA_DIR` | Bare mirrors, on a volume. Default `/data` |
-| `RECONCILE_INTERVAL` | Seconds, default `600` |
-| `SYNC_PORT` | |
+| Variable                                                                                                                                      |                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `SYNC_DATABASE_URL`                                                                                                                           | Ghost Sync's own Postgres                                                           |
+| `GHOST_WEB_URL`                                                                                                                               | Ghost's web app, for the "Install on Ghost" link (`/apps/<slug>/installations/new`) |
+| `SYNC_AUTH_SECRET`, `SYNC_API_URL`                                                                                                            | better-auth's secret and the API's own URL                                          |
+| `SYNC_WEB_URL`                                                                                                                                | For redirects and trusted origins                                                   |
+| `GHOST_API_URL`                                                                                                                               | Ghost's API base; REST is under `/api/v3`                                           |
+| `GHOST_APP_ID`, `GHOST_APP_SLUG`, `GHOST_APP_PRIVATE_KEY`, `GHOST_APP_CLIENT_ID`, `GHOST_APP_CLIENT_SECRET`, `GHOST_APP_WEBHOOK_SECRET`       | The Ghost App                                                                       |
+| `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_WEBHOOK_SECRET` | The GitHub App                                                                      |
+| `SYNC_DATA_DIR`                                                                                                                               | Bare mirrors, on a volume. Default `/data`                                          |
+| `RECONCILE_INTERVAL`                                                                                                                          | Seconds, default `600`                                                              |
+| `SYNC_PORT`                                                                                                                                   |                                                                                     |
 
 `apps/sync/web` needs only the API's URL. The API's Dockerfile follows `apps/importer`'s and adds `git`. Bare mirrors grow with the number of syncs; the volume is sized by hand for now.
 

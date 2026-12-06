@@ -28,7 +28,7 @@ moving.
 ## Migration
 
 `drizzle-kit generate` emits a bare `SET DATA TYPE timestamp with time zone`,
-which reinterprets existing walls in the *migrating* session's zone. That is
+which reinterprets existing walls in the _migrating_ session's zone. That is
 implicitly correct only on some machines, so every statement in `0015` carries
 an explicit conversion instead:
 

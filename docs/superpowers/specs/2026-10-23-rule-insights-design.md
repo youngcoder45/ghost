@@ -65,8 +65,8 @@ Not recorded:
 - `system` writes (`RefWriter = 'system'`: repairs, `refs/pull/*`, repository initialisation);
 - merge requirements computed for display (merge box, `merge-requirements`, `gh pr view`, `gh pr status`);
 - a write that never reached the ruleset check, for example a push refused earlier for lacking write access or a bad pack;
-- a write the rulesets allowed (`pass` or `bypass`) that then failed for another reason: a stale old OID (`NonFastForwardError`), log contention, an unreplayable ref, a storage quota refusal, or the merge transaction's draft/not-open re-check. Nothing landed and no ruleset refused it, so there is nothing to audit. *(Claude's call: a `pass` or `bypass` record must mean the write landed, so "who put this commit on `main`" is always answered truthfully.)*
-- a merge refused only because the actor could bypass every failure but did not opt in (`RulesetBypassRequiredError`). That refusal is a confirmation prompt, not a decision; the retry with `bypassRules` records the `bypass`. GitHub has no such step. *(Claude's call.)*
+- a write the rulesets allowed (`pass` or `bypass`) that then failed for another reason: a stale old OID (`NonFastForwardError`), log contention, an unreplayable ref, a storage quota refusal, or the merge transaction's draft/not-open re-check. Nothing landed and no ruleset refused it, so there is nothing to audit. _(Claude's call: a `pass` or `bypass` record must mean the write landed, so "who put this commit on `main`" is always answered truthfully.)_
+- a merge refused only because the actor could bypass every failure but did not opt in (`RulesetBypassRequiredError`). That refusal is a confirmation prompt, not a decision; the retry with `bypassRules` records the `bypass`. GitHub has no such step. _(Claude's call.)_
 
 ### Result
 
@@ -91,7 +91,7 @@ Rule suite:
 - time (`pushed_at`)
 - a GitHub-style integer id (the `numericId` pattern used by rulesets, releases and pull requests)
 
-Rule evaluation, one per rule of every `active` or `evaluate` ruleset targeting that ref, as GitHub's `rule_evaluations` has one entry per rule. A rule that cannot break on this write (the `creation` rule on an update, the `pull_request` rule on a create or delete) is listed as `pass`. *(Claude's call; **verify** that GitHub lists such rules rather than leaving them out, and follow GitHub.)* Fields:
+Rule evaluation, one per rule of every `active` or `evaluate` ruleset targeting that ref, as GitHub's `rule_evaluations` has one entry per rule. A rule that cannot break on this write (the `creation` rule on an update, the `pull_request` rule on a create or delete) is listed as `pass`. _(Claude's call; **verify** that GitHub lists such rules rather than leaving them out, and follow GitHub.)_ Fields:
 
 - ruleset (nullable reference, set null when the ruleset is deleted) plus a copy of the ruleset name at the time
 - enforcement at the time: `active` or `evaluate`; reported as `deleted ruleset` once the ruleset is gone

@@ -5,9 +5,16 @@ import { join } from "node:path";
 export function run(cwd: string, ...args: string[]) {
   const result = Bun.spawnSync(["git", ...args], {
     cwd,
-    env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" },
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: "t",
+      GIT_AUTHOR_EMAIL: "t@t",
+      GIT_COMMITTER_NAME: "t",
+      GIT_COMMITTER_EMAIL: "t@t",
+    },
   });
-  if (result.exitCode !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr.toString()}`);
+  if (result.exitCode !== 0)
+    throw new Error(`git ${args.join(" ")}: ${result.stderr.toString()}`);
   return result.stdout.toString().trim();
 }
 
@@ -27,12 +34,25 @@ export function hostRepo(name: string) {
     commit(branch: string, message: string) {
       run(work, "checkout", "--quiet", "-B", branch);
       run(work, "commit", "--quiet", "--allow-empty", "-m", message);
-      run(work, "push", "--quiet", "--force", "origin", `${branch}:refs/heads/${branch}`);
+      run(
+        work,
+        "push",
+        "--quiet",
+        "--force",
+        "origin",
+        `${branch}:refs/heads/${branch}`,
+      );
       return run(work, "rev-parse", "HEAD");
     },
     /** Fetches another host's history in, so its commits exist here too. */
     fetchFrom(other: { bare: string }) {
-      run(work, "fetch", "--quiet", other.bare, "+refs/heads/*:refs/remotes/other/*");
+      run(
+        work,
+        "fetch",
+        "--quiet",
+        other.bare,
+        "+refs/heads/*:refs/remotes/other/*",
+      );
     },
     /** Moves the work tree to the host's current `branch`, as `git pull` would before a person commits. */
     pull(branch: string) {
@@ -43,14 +63,21 @@ export function hostRepo(name: string) {
       run(work, "checkout", "--quiet", "--detach", ref);
     },
     ref(name: string) {
-      const result = Bun.spawnSync(["git", "rev-parse", "--verify", "--quiet", name], { cwd: bare });
+      const result = Bun.spawnSync(
+        ["git", "rev-parse", "--verify", "--quiet", name],
+        { cwd: bare },
+      );
       return result.exitCode === 0 ? result.stdout.toString().trim() : null;
     },
     tag(name: string, sha: string) {
       run(bare, "tag", name, sha);
     },
     rejectPushes(message: string) {
-      writeFileSync(join(bare, "hooks", "pre-receive"), `#!/bin/sh\necho "${message}" >&2\nexit 1\n`, { mode: 0o755 });
+      writeFileSync(
+        join(bare, "hooks", "pre-receive"),
+        `#!/bin/sh\necho "${message}" >&2\nexit 1\n`,
+        { mode: 0o755 },
+      );
     },
   };
 }

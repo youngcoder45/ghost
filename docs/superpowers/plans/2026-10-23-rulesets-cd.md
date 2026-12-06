@@ -41,11 +41,13 @@
 ### Task 1: Data
 
 **Files:**
+
 - Modify: `packages/db/src/schema/rulesets.ts` (`rulesetRuleType`)
 - Modify: `packages/db/src/schema/auth.ts` (new table beside `userSshKey`)
 - Test: none beyond the generated migration and type check
 
 **Interfaces:**
+
 - Produces:
   - Enum values `required_status_checks` and `required_signatures`, appended to `rulesetRuleType`.
   - `userSshSigningKey` (`user_ssh_signing_key`) with columns `id` text pk (`sshsig_${createId()}`), `userId` (cascade), `title`, `fingerprint` (unique within this table), `publicKey`, `createdAt`. Index on `userId`. Copy `userSshKey`'s column comments for `fingerprint` and `publicKey`.
@@ -56,6 +58,7 @@
 ### Task 2: SSH signing keys and `sshsig` verification (#60)
 
 **Files:**
+
 - Create: `apps/api/src/lib/ssh/sshsig.ts`
 - Modify: `apps/api/src/lib/git/commits/commit-signature.ts` (stop skipping SSH signatures)
 - Modify: `apps/api/src/services/gpg/commit-verification.service.ts`
@@ -65,7 +68,9 @@
 - Test: `apps/api/src/lib/ssh/sshsig.spec.ts`, `apps/api/src/services/gpg/commit-verification.service.spec.ts`, `apps/api/test/ssh-signing-keys.e2e-spec.ts` (new), `apps/api/test/gh-cli.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces:
+
   ```ts
   // lib/ssh/sshsig.ts
   export type SshSignature = { publicKey: Buffer; namespace: string; hashAlgorithm: 'sha256' | 'sha512'; signature: Buffer };
@@ -108,13 +113,16 @@
 ### Task 3: The evaluator
 
 **Files:**
+
 - Modify: `apps/api/src/lib/rulesets/rulesets.types.ts`
 - Modify: `apps/api/src/lib/rulesets/evaluate-rulesets.ts`
 - Create: `apps/api/src/lib/rulesets/status-check-parameters.ts`
 - Test: `apps/api/src/lib/rulesets/evaluate-rulesets.spec.ts`, `apps/api/src/lib/rulesets/status-check-parameters.spec.ts`
 
 **Interfaces:**
+
 - Produces, in `rulesets.types.ts`:
+
   ```ts
   export const StatusCheckRuleParametersZodSchema = z.strictObject({
     required_status_checks: z.array(z.strictObject({ context: z.string().min(1), integration_id: z.never().optional() })),
@@ -133,6 +141,7 @@
     unverifiedCommits?: { sha: string; reason: string }[];
   };
   ```
+
   `REQUIREMENTS` gains `'status_checks'`, `'up_to_date'` and `'signatures'`.
 - `parseStatusCheckParameters(input: unknown)` in `status-check-parameters.ts` has the same result shape as `parsePullRequestParameters`. A set `integration_id` gives `{ ok: false, message: 'integration_id needs Ghost Apps, which this server does not have yet' }`.
 - `requiredContexts(rulesets: Ruleset[], ref: string, defaultBranch: string): string[]` is exported from `evaluate-rulesets.ts`. It returns the union of contexts from active rulesets targeting `ref`, sorted. It is used by `isRequired` and the merge box.
@@ -170,6 +179,7 @@
 ### Task 4: Push facts (git push and Ghost's API writes)
 
 **Files:**
+
 - Create: `apps/api/src/lib/git/refs/added-commits.ts`
 - Modify: `apps/api/src/lib/git/protocol/verify-push.ts` (pass the quarantine `env` to the callback)
 - Modify: `apps/api/src/services/rulesets/ruleset-verdicts.service.ts`
@@ -178,8 +188,10 @@
 - Test: `apps/api/src/lib/git/refs/added-commits.spec.ts`, `apps/api/test/rulesets-enforcement.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 3 `RefFacts`, and Task 2 `CommitVerificationService.verifyCommits`.
 - Produces:
+
   ```ts
   // lib/git/refs/added-commits.ts
   /** Commits `newOid` reaches that the write adds: beyond `oldOid` for an update, beyond every ref outside refs/pull/* for a create (as refFacts judges). */
@@ -223,11 +235,13 @@
 ### Task 5: Merge facts, merge blocking and the merge-requirements endpoint
 
 **Files:**
+
 - Modify: `apps/api/src/resources/pull-requests/pull-requests.service.ts` (`judgeMerge`, `mergeRequirements`, merge paths)
 - Modify: `apps/api/src/resources/pull-requests/dto/pull-request.dto.ts` (merge requirements DTO)
 - Test: `apps/api/test/pull-request-rules.e2e-spec.ts`, `apps/api/test/rule-insights.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 3 and Task 4.
 - `judgeMerge` adds to the base ref's facts, only when an applicable ruleset carries the rule:
   - **C:** `statuses` from `combinedFor([base.id], [git.headSha])`, and `upToDate` from `merge-base --is-ancestor <baseSha> <headSha>` in the base directory.
@@ -258,6 +272,7 @@
 ### Task 6: Ruleset APIs accept C and D
 
 **Files:**
+
 - Modify: `apps/api/src/resources/rulesets/rulesets.service.ts` (`insertChildren`, plus a signing-key check before the transaction)
 - Modify: `apps/api/src/resources/rulesets/dto/ruleset.dto.ts`, `apps/api/src/github/rest/rulesets/dto/rulesets.dto.ts` (enum and parameter docs)
 - Modify: `apps/api/src/github/rest/rulesets/rulesets.service.ts` (map the errors to 422)
@@ -266,6 +281,7 @@
 - Test: `apps/api/test/rulesets.e2e-spec.ts`, `apps/api/test/github-rulesets.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - `RequiredSignaturesNeedKeyError` (400, with the Global Constraints message), thrown when the body has `required_signatures` and `CommitSigningService.signer` is undefined;
   - `InvalidRuleParametersError('required_status_checks', message)` for bad parameters;
@@ -291,12 +307,14 @@
 ### Task 7: gh compatibility
 
 **Files:**
+
 - Modify: `apps/api/src/github/graphql/resolvers/pull-request/pull-request-nodes.service.ts` (`mergeStateStatus`)
 - Modify: `apps/api/src/github/graphql/resolvers/pull-request/pull-request.resolver.ts` (`StatusContextResolver.isRequired`; remove the "Ghost has no branch protection" comment)
 - Modify: the REST pulls `mergeable_state` mapping (`apps/api/src/github/rest/pulls/pulls.service.ts`)
 - Test: `apps/api/test/github-pull-request-rules.e2e-spec.ts`, `apps/api/test/gh-cli.e2e-spec.ts`
 
 **Interfaces:**
+
 - `mergeStateStatus` keeps `DRAFT` and `DIRTY` first. Then:
   - `BEHIND` when the only unmet requirement is `up_to_date`;
   - `BLOCKED` for any other violation or bypassed violation;
@@ -326,6 +344,7 @@
 ### Task 8: Web and docs
 
 **Files:**
+
 - Modify: `apps/web/src/components/rulesets/ruleset-form.tsx`
 - Modify: `apps/web/src/app/[username]/[repo]/pull/[number]/merge-panel.tsx` (and its children as needed)
 - Modify: `apps/web/src/app/settings/keys/page.tsx` (signing keys section)

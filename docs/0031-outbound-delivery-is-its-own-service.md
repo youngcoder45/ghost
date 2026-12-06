@@ -15,8 +15,22 @@ A job is a finished message:
 
 ```ts
 type DeliveryJob =
-  | { kind: 'email'; idempotencyKey: string; to: string; subject: string; html: string; text: string; headers?: Record<string, string> }
-  | { kind: 'webhook'; idempotencyKey: string; endpointId: string; event: string; body: string };
+  | {
+      kind: "email";
+      idempotencyKey: string;
+      to: string;
+      subject: string;
+      html: string;
+      text: string;
+      headers?: Record<string, string>;
+    }
+  | {
+      kind: "webhook";
+      idempotencyKey: string;
+      endpointId: string;
+      event: string;
+      body: string;
+    };
 ```
 
 `idempotency_key` is unique, so a fan-out that runs twice enqueues once. A webhook body is frozen at fan-out, so a redelivery sends the same bytes.

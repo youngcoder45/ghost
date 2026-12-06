@@ -34,6 +34,7 @@
 ### Task 1: Name safety for organizations and app slugs
 
 **Files:**
+
 - Modify: `packages/permissions/src/apps.ts` (add `ORGANIZATION_SLUG_PATTERN`)
 - Modify: `packages/permissions/src/apps.test.ts`
 - Modify: `packages/db/src/schema/auth.ts:111-126` (check constraint `organization_slug_format`)
@@ -45,15 +46,19 @@
 - Test: `apps/api/test/organizations.e2e-spec.ts`, `apps/api/test/apps.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces: `ORGANIZATION_SLUG_PATTERN: RegExp` exported from `@ghost/permissions`.
 
 - [ ] **Step 1: Write failing tests**
 
 `packages/permissions/src/apps.test.ts`:
+
 ```ts
 test("organization slugs allow letters, digits, _ . -", () => {
-  for (const ok of ["acme", "Acme_1", "a.b-c"]) expect(ORGANIZATION_SLUG_PATTERN.test(ok)).toBe(true);
-  for (const bad of ["ci[bot]", "a b", "a/b", ""]) expect(ORGANIZATION_SLUG_PATTERN.test(bad)).toBe(false);
+  for (const ok of ["acme", "Acme_1", "a.b-c"])
+    expect(ORGANIZATION_SLUG_PATTERN.test(ok)).toBe(true);
+  for (const bad of ["ci[bot]", "a b", "a/b", ""])
+    expect(ORGANIZATION_SLUG_PATTERN.test(bad)).toBe(false);
 });
 ```
 `organizations.e2e-spec.ts`: `it('refuses an organization slug outside the name rule, on create and rename')` checks that creating `ci${stamp}[bot]` and renaming an existing org to `a b${stamp}` each answer 422 with `code: 'NAME_INVALID'`.
@@ -81,6 +86,7 @@ Expected: FAIL (`ORGANIZATION_SLUG_PATTERN` undefined; 200/201 instead of 422)
 ### Task 2: One bot-link rule, and the webhook link fix
 
 **Files:**
+
 - Modify: `packages/permissions/src/apps.ts` (add `botAppSlug`)
 - Modify: `packages/permissions/src/apps.test.ts`
 - Modify: `apps/api/src/lib/github/rest.ts:65-80`, `apps/api/src/lib/github/nodes.ts:77`
@@ -88,6 +94,7 @@ Expected: FAIL (`ORGANIZATION_SLUG_PATTERN` undefined; 200/201 instead of 422)
 - Test: `apps/api/test/webhook-events.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces: `botAppSlug(username: string): string | null`, which returns the app slug for `slug[bot]` and null otherwise. Exported from `@ghost/permissions`. Tasks 7–9 use it on the web.
 
 - [ ] **Step 1: Write failing tests**
@@ -116,12 +123,14 @@ test("botAppSlug reads the app slug off a bot login", () => {
 ### Task 3: Listing schema and categories
 
 **Files:**
+
 - Create: `packages/db/src/schema/app-listing.ts`, and export it from the schema index
 - Modify: `packages/permissions/src/apps.ts` (add `APP_CATEGORIES`, `AppCategory`, `APP_LISTING_LIMITS`)
 - Create: migration via `db:generate` (`0088_*.sql`)
 - Test: `packages/permissions/src/apps.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `schema.appListing`, with columns `appId` (pk, fk `app.id` cascade), `shortDescription`, `longDescription`, `privacyPolicyUrl`, `supportUrl`, `termsUrl` (all `text`, nullable), `categories text[] not null default '{}'`, `listedAt`, `firstListedAt` (timestamptz, nullable), `createdAt`, `updatedAt`.
   - `schema.appListingScreenshot`, with columns `id` (`als_${createId()}`), `appId` (fk cascade), `position integer not null`, `url text not null`, `createdAt`, and a unique `(app_id, position)` index.
@@ -142,6 +151,7 @@ test("botAppSlug reads the app slug off a bot login", () => {
 ### Task 4: Owner listing routes (draft, list, unlist)
 
 **Files:**
+
 - Create: `apps/api/src/services/apps/app-listings.service.ts`
 - Create: `apps/api/src/resources/apps/app-listings.controller.ts`
 - Create: `apps/api/src/resources/apps/dto/app-listing.dto.ts`
@@ -151,6 +161,7 @@ test("botAppSlug reads the app slug off a bot login", () => {
 - Test: `apps/api/test/app-listings.e2e-spec.ts` (new; harness setup copied from `apps.e2e-spec.ts`)
 
 **Interfaces:**
+
 - Consumes: `schema.appListing` and `APP_LISTING_LIMITS`/`APP_CATEGORIES` (Task 3).
 - Produces:
   - `AppListingDTO { shortDescription, longDescription, privacyPolicyUrl, supportUrl, termsUrl: string | null; categories: AppCategory[]; screenshots: { id: string; url: string }[]; listedAt: string | null; missing: string[] }`. `missing` lists the field names still blocking listing (`logo` included).
@@ -175,6 +186,7 @@ test("botAppSlug reads the app slug off a bot login", () => {
 ### Task 5: Screenshots
 
 **Files:**
+
 - Create: `apps/api/src/resources/apps/app-listing-screenshots.controller.ts` (`@Controller('apps/:slug/listing/screenshots')`)
 - Modify: `apps/api/src/services/apps/app-listings.service.ts` (`addScreenshot`, `removeScreenshot`, `reorderScreenshots`)
 - Modify: `apps/api/src/resources/apps/apps.module.ts`
@@ -182,6 +194,7 @@ test("botAppSlug reads the app slug off a bot login", () => {
 - Test: `apps/api/test/app-listings.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: `AvatarStorageService.store({ ownerId, contentType, body })` and `.remove(ownerId)`.
 - Produces: `POST /` (raw PNG/JPEG body) → `AppListingDTO`; `DELETE /:id` → 204; `PUT /order` with `{ ids: string[] }` → `AppListingDTO`.
 
@@ -200,6 +213,7 @@ test("botAppSlug reads the app slug off a bot login", () => {
 ### Task 6: Public marketplace and public listing
 
 **Files:**
+
 - Create: `apps/api/src/resources/apps/marketplace.controller.ts` (`@Controller('marketplace/apps')`, `@Anonymous()`)
 - Modify: `apps/api/src/services/apps/app-listings.service.ts` (`marketplace({ q, category, cursor })`)
 - Modify: `apps/api/src/resources/apps/apps.service.ts` (`describe` adds `listing`)
@@ -208,6 +222,7 @@ test("botAppSlug reads the app slug off a bot login", () => {
 - Test: `apps/api/test/app-listings.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - `GET /api/marketplace/apps?q&category&cursor` → `{ apps: MarketplaceAppDTO[]; nextCursor: string | null }`, 24 per page. `MarketplaceAppDTO { slug, name, logoUrl, shortDescription, categories, owner: AppOwnerDTO }`.
   - `PublicAppListingDTO { shortDescription, longDescription, privacyPolicyUrl, supportUrl, termsUrl, categories, screenshots: { id, url }[] }`. It is set only while listed.
@@ -230,6 +245,7 @@ test("botAppSlug reads the app slug off a bot login", () => {
 ### Task 7: Bot badge and bot profile redirect (web)
 
 **Files:**
+
 - Create: `apps/web/src/components/users/bot-badge.tsx`
 - Modify: `apps/web/src/components/users/user-link.tsx:44-79`
 - Modify: `apps/web/src/components/markdown-editor/markdown-editor.tsx:400-412`, plus any other raw-username render the audit finds
@@ -237,12 +253,13 @@ test("botAppSlug reads the app slug off a bot login", () => {
 - Test: `apps/web/src/components/users/user-link.test.tsx` (new, in the style of `cursor-pagination.test.tsx`)
 
 **Interfaces:**
+
 - Consumes: `botAppSlug` (Task 2).
 - Produces: `<BotBadge />`, a small outline badge with the text `bot`.
 
 - [ ] **Step 1: Write failing tests.** `UserLink` given `sync-bot[bot]` renders the text `sync-bot`, a `bot` badge and `href="/apps/sync-bot"`, with no `[bot]` in the text. Given `ada`, it renders `ada` with no badge and `href="/ada"`.
 - [ ] **Step 2: Run `bun run --cwd apps/web test`, expect FAIL**
-- [ ] **Step 3: Implement.** `UserLink` uses `botAppSlug`. Audit with `grep -rn "username}" apps/web/src --include='*.tsx'` and decide for each hit whether a bot can appear there (mention suggestions can; team members and the settings header cannot). Use `UserLink` or `BotBadge` where one can. In `[username]/page.tsx`, call `redirect(\`/apps/${slug}\`)` when `botAppSlug(username)` is set, before any fetch.
+- [ ] **Step 3: Implement.** `UserLink` uses `botAppSlug`. Audit with `grep -rn "username}" apps/web/src --include='*.tsx'` and decide for each hit whether a bot can appear there (mention suggestions can; team members and the settings header cannot). Use `UserLink` or `BotBadge` where one can. In `[username]/page.tsx`, call `redirect(\`/apps/${slug}\`)`when`botAppSlug(username)` is set, before any fetch.
 - [ ] **Step 4: Run, expect PASS**, and run `check-types` and `lint` for web.
 - [ ] **Step 5: Commit**: `git commit -m "feat(web): show bots by name with a bot badge"`
 
@@ -251,12 +268,14 @@ test("botAppSlug reads the app slug off a bot login", () => {
 ### Task 8: Marketplace page (web)
 
 **Files:**
+
 - Create: `apps/web/src/app/apps/page.tsx`, `apps/web/src/app/apps/loading.tsx`
 - Create: `apps/web/src/components/apps/marketplace.tsx` (grid, card, search and category chips; one family)
 - Modify: `apps/web/src/components/app-header.tsx` (an "Apps" link to `/apps`)
 - Test: `apps/web/src/components/apps/marketplace.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `GET /api/marketplace/apps` (Task 6), `APP_CATEGORIES`, `CursorPagination` (`pathname`, `params`, `cursor`, `nextCursor`).
 
 - [ ] **Step 1: Write failing tests.** The grid renders one card per app with its name, owner and short description, linking to `/apps/<slug>`. An empty result renders "No apps found". The selected category chip carries `aria-pressed="true"`.
@@ -270,11 +289,13 @@ test("botAppSlug reads the app slug off a bot login", () => {
 ### Task 9: App page shows the listing (web)
 
 **Files:**
+
 - Modify: `apps/web/src/app/apps/[slug]/page.tsx`
 - Create: `apps/web/src/components/apps/app-listing-view.tsx` (description, screenshots, sidebar)
 - Test: `apps/web/src/components/apps/app-listing-view.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `PublicAppDTO.listing` (Task 6), the existing Markdown renderer (`components/markdown.tsx`), and the permission summary component used by `apps/[slug]/installations/new`.
 
 - [ ] **Step 1: Write failing tests.** Given a listing, the component renders the long description's Markdown, one `img` per screenshot in order, links for privacy policy, support (`mailto:` kept as is) and terms, the categories, and the permission summary. Without terms, there is no terms link.
@@ -288,6 +309,7 @@ test("botAppSlug reads the app slug off a bot login", () => {
 ### Task 10: Listing settings (web)
 
 **Files:**
+
 - Create: `apps/web/src/components/apps/app-listing-form.tsx`
 - Create: `apps/web/src/components/apps/app-listing-screenshots.tsx`
 - Modify: `apps/web/src/components/apps/app-detail.tsx` (add a "Marketplace listing" section)
@@ -295,6 +317,7 @@ test("botAppSlug reads the app slug off a bot login", () => {
 - Test: `apps/web/src/components/apps/app-listing-form.test.tsx`
 
 **Interfaces:**
+
 - Consumes: the Task 4 and Task 5 routes and `AppListingDTO.missing`.
 
 - [ ] **Step 1: Write failing tests.** With `missing: ["logo", "privacyPolicyUrl"]`, the checklist shows both items as missing and the "List in marketplace" switch is disabled. With `missing: []`, the switch is enabled. The short description counter shows `n/120`.
@@ -308,6 +331,7 @@ test("botAppSlug reads the app slug off a bot login", () => {
 ### Task 11: Docs, changelog and spec note
 
 **Files:**
+
 - Create: `apps/docs/content/docs/apps/listing.mdx` (requirements, categories, screenshots, unlisting, no review)
 - Modify: `apps/docs/content/docs/apps/index.mdx` (mention the marketplace) and the section's `meta.json` if it orders pages
 - Modify: `apps/web/src/app/changelog/entries.ts` (entry: marketplace and bot badges, linking `${DOCS_URL}/apps/listing`)

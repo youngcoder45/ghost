@@ -6,7 +6,7 @@
 
 Entry objects are keyed `repos/<repoId>/entries/<ulid>.pack` and their headers
 contain no `seq`. Ordering lives exclusively in the index's `layers` array,
-where position *i* is sequence `compactedThroughSeq + i + 1`.
+where position _i_ is sequence `compactedThroughSeq + i + 1`.
 
 ## Why the earlier `entries/<seq>-<ulid>.pack` could not work
 

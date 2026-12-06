@@ -29,19 +29,40 @@ export function syncRow(overrides: Partial<SyncRow> = {}): SyncRow {
   };
 }
 
-export type TestContext = SyncContext & { ghost: FakeRest; github: FakeRest; store: FakeStore; git: FakeGit };
+export type TestContext = SyncContext & {
+  ghost: FakeRest;
+  github: FakeRest;
+  store: FakeStore;
+  git: FakeGit;
+};
 
-export function testContext(opts: { ghost?: Routes; github?: Routes; git?: FakeGit; sync?: Partial<SyncRow> } = {}): TestContext {
+export function testContext(
+  opts: {
+    ghost?: Routes;
+    github?: Routes;
+    git?: FakeGit;
+    sync?: Partial<SyncRow>;
+  } = {},
+): TestContext {
   // Reconcile reads each repository's default branch.
-  const ghost = fakeRest({ "GET /repos/acme/app": { default_branch: "main" }, ...opts.ghost });
-  const github = fakeRest({ "GET /repos/acme-gh/app": { default_branch: "main" }, ...opts.github });
+  const ghost = fakeRest({
+    "GET /repos/acme/app": { default_branch: "main" },
+    ...opts.ghost,
+  });
+  const github = fakeRest({
+    "GET /repos/acme-gh/app": { default_branch: "main" },
+    ...opts.github,
+  });
   const sync = syncRow(opts.sync);
   const store = fakeStore({ syncs: [sync] });
   const git = opts.git ?? fakeGit();
   return {
     sync,
     rest: { ghost, github },
-    repo: { ghost: { owner: "acme", name: "app" }, github: { owner: "acme-gh", name: "app" } },
+    repo: {
+      ghost: { owner: "acme", name: "app" },
+      github: { owner: "acme-gh", name: "app" },
+    },
     remote: async () => fakeRemotes,
     git,
     dir: "/unused",

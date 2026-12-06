@@ -32,14 +32,14 @@ object store fails.
 
 Two things make this work:
 
-- **Sequence order is mandatory.** Layer *n*'s bases live in layers before it,
+- **Sequence order is mandatory.** Layer _n_'s bases live in layers before it,
   so replay walks `layers` in index order and never in parallel.
 - **`git index-pack --fix-thin --stdin`** completes the pack against the objects
   already present, rather than `unpack-objects`, which cannot.
 
 ## Refs are reconciled, not replayed
 
-Entries carry transitions, but materialization applies the index's *snapshot*
+Entries carry transitions, but materialization applies the index's _snapshot_
 via a single `git update-ref --stdin` batch, then deletes any cached ref the
 snapshot no longer carries. Replaying transitions one at a time would produce
 identical final state at more cost, and would fail on a cache that had drifted.
@@ -49,7 +49,7 @@ makes a stale or hand-edited cache self-healing.
 ## HEAD
 
 A bare repository whose `HEAD` names a branch that does not exist clones as
-*empty with no error* — one of git's least helpful behaviours. After reconciling,
+_empty with no error_ — one of git's least helpful behaviours. After reconciling,
 `ensureHead` repoints `HEAD` at `main`, then `master`, then any branch present.
 
 ## The push path deliberately leaves the marker stale

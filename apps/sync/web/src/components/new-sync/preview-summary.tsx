@@ -4,13 +4,28 @@ import { Callout } from "../ui/callout.tsx";
 import { Skeleton } from "../ui/skeleton.tsx";
 
 /** What the first sync will copy each way. Nothing is overwritten: branches that differ on both sides are left alone and flagged. */
-export function PreviewSummary({ ghost, github }: { ghost: string; github: string }) {
+export function PreviewSummary({
+  ghost,
+  github,
+}: {
+  ghost: string;
+  github: string;
+}) {
   const preview = useQuery({
     queryKey: ["preview", ghost, github],
-    queryFn: () => api<Preview>("/api/syncs/preview", { method: "POST", body: { ghost: { fullName: ghost }, github: { fullName: github } } }),
+    queryFn: () =>
+      api<Preview>("/api/syncs/preview", {
+        method: "POST",
+        body: { ghost: { fullName: ghost }, github: { fullName: github } },
+      }),
   });
 
-  if (preview.error) return <Callout tone="danger" title="The preview could not be built">{preview.error.message}</Callout>;
+  if (preview.error)
+    return (
+      <Callout tone="danger" title="The preview could not be built">
+        {preview.error.message}
+      </Callout>
+    );
   if (!preview.data) return <PreviewSummarySkeleton />;
 
   const { branches, issues, pulls } = preview.data;
@@ -33,14 +48,29 @@ export function PreviewSummary({ ghost, github }: { ghost: string; github: strin
           {rows.map(([label, toGitHub, toGhost]) => (
             <tr key={label}>
               <td className="py-2">{label}</td>
-              <td className={`py-2 text-right tabular-nums ${toGitHub ? "font-medium" : "text-zinc-400"}`}>{toGitHub}</td>
-              <td className={`py-2 text-right tabular-nums ${toGhost ? "font-medium" : "text-zinc-400"}`}>{toGhost}</td>
+              <td
+                className={`py-2 text-right tabular-nums ${toGitHub ? "font-medium" : "text-zinc-400"}`}
+              >
+                {toGitHub}
+              </td>
+              <td
+                className={`py-2 text-right tabular-nums ${toGhost ? "font-medium" : "text-zinc-400"}`}
+              >
+                {toGhost}
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
       {branches.diverged > 0 && (
-        <Callout tone="warning" title={branches.diverged === 1 ? "1 branch differs on both sides" : `${branches.diverged} branches differ on both sides`}>
+        <Callout
+          tone="warning"
+          title={
+            branches.diverged === 1
+              ? "1 branch differs on both sides"
+              : `${branches.diverged} branches differ on both sides`
+          }
+        >
           They are left alone and flagged until someone makes them agree.
         </Callout>
       )}

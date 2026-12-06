@@ -22,7 +22,7 @@ A Ghost App, modelled on a GitHub App, gives them three things:
 
 ### Compatibility target
 
-An app built for GitHub with Octokit or Probot should run against Ghost **mostly** fine when pointed at Ghost's API base URL (user's words: "*MOSTLY* fine. 100% compat is not expected"). In practice:
+An app built for GitHub with Octokit or Probot should run against Ghost **mostly** fine when pointed at Ghost's API base URL (user's words: "_MOSTLY_ fine. 100% compat is not expected"). In practice:
 
 - **REST: match GitHub.** Use GitHub's paths, payloads and status codes for the JWT, installation and token endpoints, and for the existing REST endpoints an installation token calls. Where this document is silent on REST behaviour, do what GitHub does.
 - **Webhooks: Ghost's format, not GitHub's.** App webhooks use Ghost's existing format: `noun.verb` event names, the `X-Ghost-*` headers and the current body shape (user decision, 2026-10-25: too many things depend on the current format to change it now). Ghost adds only what an app cannot work without; see slice 3. A Probot app needs a small adapter for events. Its REST calls work unchanged.
@@ -68,15 +68,15 @@ These would make the work a failure even if it technically works:
 
 Use GitHub's permission names so Octokit apps ask for the same ones (user approved, 2026-10-25).
 
-| Permission | Scope | `read` | `write` |
-|---|---|---|---|
-| `metadata` | repository | always granted: repository, branches, collaborators list | — |
-| `contents` | repository | files, commits, compare/diffs, git clone/fetch | git push, refs, releases |
-| `pull_requests` | repository | pull requests, reviews, review comments | open/edit, review, comment; merge with `contents: write` too (Claude's call after review, 2026-10-29, as GitHub) |
-| `issues` | repository | issues, comments, labels | create, edit, comment, label |
-| `statuses` | repository | commit statuses | post commit statuses |
-| `members` | organization | members and teams | — |
-| `administration` | repository | later | later |
+| Permission       | Scope        | `read`                                                   | `write`                                                                                                          |
+| ---------------- | ------------ | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `metadata`       | repository   | always granted: repository, branches, collaborators list | —                                                                                                                |
+| `contents`       | repository   | files, commits, compare/diffs, git clone/fetch           | git push, refs, releases                                                                                         |
+| `pull_requests`  | repository   | pull requests, reviews, review comments                  | open/edit, review, comment; merge with `contents: write` too (Claude's call after review, 2026-10-29, as GitHub) |
+| `issues`         | repository   | issues, comments, labels                                 | create, edit, comment, label                                                                                     |
+| `statuses`       | repository   | commit statuses                                          | post commit statuses                                                                                             |
+| `members`        | organization | members and teams                                        | —                                                                                                                |
+| `administration` | repository   | later                                                    | later                                                                                                            |
 
 Rules:
 
@@ -109,7 +109,7 @@ Rules:
 - **Installation token.** Minted by `POST /app/installations/:installation_id/access_tokens`. It expires after 1 hour, is opaque with a recognisable prefix (`ghs_`, as on GitHub, so tools that sniff prefixes work), and is accepted:
   - as `Authorization: token|Bearer <token>` on the GitHub-compatible REST layer;
   - as the password in git-over-HTTPS Basic auth (GitHub's username is `x-access-token`; Ghost ignores the username today, so this already fits).
-  It is refused on Ghost's own API and, until slice 6, on GraphQL. Suspending or uninstalling revokes every token from that installation at once.
+    It is refused on Ghost's own API and, until slice 6, on GraphQL. Suspending or uninstalling revokes every token from that installation at once.
 - **Where auth plugs in.** The GitHub-compat auth middleware (`apps/api/src/github/auth/github-auth.middleware.ts`) and the git Basic-auth middleware (`apps/api/src/git/middleware/git-basic-auth/`) both resolve a key to a viewer today. Both learn a third kind of caller, an installation, and `GithubViewer` grows to say which kind it is. The design of that viewer type is the builder's call.
 
 ## Slices
@@ -149,7 +149,7 @@ Each slice is one issue on Ghost, created from this document. The order matters:
 - New events in Ghost's `noun.verb` style:
   - `installation.created`, `installation.deleted`, `installation.suspended`, `installation.unsuspended`;
   - `installation.repositories_added`, `installation.repositories_removed`.
-  The builder may adjust the names to match Ghost's existing style. Installation events go to the app whatever it subscribed to, as on GitHub.
+    The builder may adjust the names to match Ghost's existing style. Installation events go to the app whatever it subscribed to, as on GitHub.
 - Every body sent to an app carries `installation: { id }`, the integer id the token endpoint takes. Nothing else in the body changes.
 - Delivery reuses the existing `webhook_endpoint`, delivery jobs, signing (`X-Ghost-Signature-256`, `X-Hub-Signature-256`), retries and auto-disable. Whether an app's endpoint is a `webhook_endpoint` row owned by the app, or a sibling table, is the builder's call. The current `num_nonnulls(repository_id, organization_id) = 1` check will need to change either way.
 - Owner UI: the app's recent deliveries and redelivery, the same as the existing repository webhook pages.

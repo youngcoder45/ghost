@@ -21,12 +21,20 @@ Either the function that produces the data produces the exact fields the caller 
 ```ts
 // No: the row is fetched, then renamed.
 function toCommitSummary(commit: PathCommit): CommitSummaryDTO {
-  return { sha: commit.commitSha, message: commit.subject, committedAt: commit.committedAt.toISOString() };
+  return {
+    sha: commit.commitSha,
+    message: commit.subject,
+    committedAt: commit.committedAt.toISOString(),
+  };
 }
 
 // Yes: the query selects the fields the response is made of.
 const [commit] = await this.db
-  .select({ sha: schema.commit.sha, message: schema.commit.subject, committedAt: schema.commit.committedAt })
+  .select({
+    sha: schema.commit.sha,
+    message: schema.commit.subject,
+    committedAt: schema.commit.committedAt,
+  })
   .from(schema.commit);
 ```
 
@@ -163,11 +171,9 @@ Anything that waits for data shows a skeleton while it waits. A route segment th
 </Suspense>
 ```
 
-
 ## 11. Changes to Infra or env variables must be propagated to `docker` and `apps/*/Dockerfile`
 
 If a new item to the workspace is added, the apps/*/Dockerfile needs to update else the build fails. and self hosting setup(in /docker) and docs in (apps/docker) needs to be updated too.
-
 
 ## 12. Controllers pass, services do (`apps/api`)
 
@@ -205,10 +211,12 @@ function refuseDiscussion(category: string | undefined) {
 refuseDiscussion(body.discussion_category_name);
 
 // Yes.
-if (body.discussion_category_name !== undefined) throw new DiscussionCategoryNotFoundError();
+if (body.discussion_category_name !== undefined)
+  throw new DiscussionCategoryNotFoundError();
 ```
 
 ## 14. Only 1 `@Controller` per file
+
 There should not be more than 1 exported class annotated with `@Controller` in a single typescript file inside `apps/api`.
 
 ## Philosophy

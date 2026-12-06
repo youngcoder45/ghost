@@ -6,9 +6,13 @@ import type { SyncAction } from "./sync/action.ts";
 const tick = () => new Promise((resolve) => setTimeout(resolve, 1));
 /** Names a job in tests; the queue never looks inside an action. */
 const named = (name: string): SyncAction => ({ kind: "refs", refs: [name] });
-const nameOf = (action: SyncAction) => (action.kind === "refs" ? (action.refs[0] ?? "") : action.kind);
+const nameOf = (action: SyncAction) =>
+  action.kind === "refs" ? (action.refs[0] ?? "") : action.kind;
 
-function setup(jobs: Record<string, () => Promise<void>> = {}, opts: { concurrency?: number; leaseMs?: number } = {}) {
+function setup(
+  jobs: Record<string, () => Promise<void>> = {},
+  opts: { concurrency?: number; leaseMs?: number } = {},
+) {
   const store = fakeStore();
   const ran: { syncId: string; name: string }[] = [];
   const errors: [string | null, unknown][] = [];
@@ -38,7 +42,14 @@ test("jobs on one sync run in order and never overlap", async () => {
   const { queue } = setup({ a: job("a"), b: job("b"), c: job("c") });
   for (const name of ["a", "b", "c"]) await queue.push("s1", named(name));
   await queue.idle();
-  expect(log).toEqual(["start a", "end a", "start b", "end b", "start c", "end c"]);
+  expect(log).toEqual([
+    "start a",
+    "end a",
+    "start b",
+    "end b",
+    "start c",
+    "end c",
+  ]);
 });
 
 test("jobs on two syncs run concurrently", async () => {
@@ -69,7 +80,12 @@ test("no more than `concurrency` jobs run at once", async () => {
     running--;
   };
   const { queue, ran } = setup({ a: job, b: job, c: job }, { concurrency: 2 });
-  for (const [sync, name] of [["s1", "a"], ["s2", "b"], ["s3", "c"]] as const) await queue.push(sync, named(name));
+  for (const [sync, name] of [
+    ["s1", "a"],
+    ["s2", "b"],
+    ["s3", "c"],
+  ] as const)
+    await queue.push(sync, named(name));
   await queue.idle();
   expect(ran).toHaveLength(3);
   expect(most).toBe(2);
@@ -130,15 +146,27 @@ test("jobs stored before a restart are run by the next process", async () => {
 });
 
 test("a job running longer than its lease is not run again by another worker", async () => {
-  const { queue, ran, store, errors } = setup({ slow: () => Bun.sleep(100) }, { leaseMs: 30 });
-  const other = createQueue({ store, leaseMs: 30, run: async (syncId, action) => void ran.push({ syncId, name: nameOf(action) }), onError: () => {} });
+  const { queue, ran, store, errors } = setup(
+    { slow: () => Bun.sleep(100) },
+    { leaseMs: 30 },
+  );
+  const other = createQueue({
+    store,
+    leaseMs: 30,
+    run: async (syncId, action) =>
+      void ran.push({ syncId, name: nameOf(action) }),
+    onError: () => {},
+  });
   await queue.push("s1", named("slow"));
-  await Promise.all([queue.idle(), (async () => {
-    for (let i = 0; i < 10; i++) {
-      await Bun.sleep(15);
-      await other.idle();
-    }
-  })()]);
+  await Promise.all([
+    queue.idle(),
+    (async () => {
+      for (let i = 0; i < 10; i++) {
+        await Bun.sleep(15);
+        await other.idle();
+      }
+    })(),
+  ]);
   expect(ran).toEqual([{ syncId: "s1", name: "slow" }]);
   expect(errors).toEqual([]);
 });

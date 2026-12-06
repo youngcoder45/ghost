@@ -29,14 +29,14 @@ About 83 ms per layer: 47 ms to open it (two store requests) and 36 ms to stream
 
 Decoded from the production index object (13,967 bytes) with `decodeIndex`:
 
-| | |
-|---|---|
-| seq | 135, `compactedThroughSeq` 0 |
-| Layers | 135, one empty |
-| Layer bytes | 23.9 MB in total |
+|             |                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------ |
+| seq         | 135, `compactedThroughSeq` 0                                                                     |
+| Layers      | 135, one empty                                                                                   |
+| Layer bytes | 23.9 MB in total                                                                                 |
 | Layer sizes | median 13.8 KB, 90th percentile 303 KB, largest 8.5 MB; 59 under 10 KB, several 217 to 499 bytes |
-| Refs | 128: 89 branches, 36 `refs/pull/*`, 3 tags |
-| Growth | 4 layers a day over 34 days; 11 to 18 a day in the week to 2026-10-17 |
+| Refs        | 128: 89 branches, 36 `refs/pull/*`, 3 tags                                                       |
+| Growth      | 4 layers a day over 34 days; 11 to 18 a day in the week to 2026-10-17                            |
 
 Pull ref writes ([0033](../../0033-pull-requests-keep-refs-in-the-base-log.md)) add a layer each, which is why layers outnumber pushes and most are tiny. At last week's rate a cold open gained 1 to 1.5 s a day.
 
@@ -46,10 +46,10 @@ Keep a copy of this index as a test fixture when the work starts: it is the best
 
 `ghost/ghost` cloned from production repacks into one 15.9 MB pack with a 355 KB `.idx`, 12,645 objects and 630 commits. Splitting `main` into 30 incremental packs and replaying them on a laptop:
 
-| Replay | Time |
-|---|---|
-| 30 × `index-pack --fix-thin --stdin` | 0.8 to 0.9 s |
-| 1 × `index-pack` of the repacked pack | 0.35 to 0.4 s |
+| Replay                                          | Time           |
+| ----------------------------------------------- | -------------- |
+| 30 × `index-pack --fix-thin --stdin`            | 0.8 to 0.9 s   |
+| 1 × `index-pack` of the repacked pack           | 0.35 to 0.4 s  |
 | Copying the pack and `.idx` into `objects/pack` | 0.11 to 0.13 s |
 
 Even on a slower CPU the index-packs explain only part of production's time; the rest is per-layer round trips.
@@ -62,11 +62,11 @@ A cold open after compaction costs one index read (~0.1 s), one parallel fetch o
 
 Three steps, each shipped and run on real traffic before the next. Only the last cannot be undone.
 
-| Step | What | Reversible | Saves |
-|---|---|---|---|
-| A | Checkpoints; every layer kept | yes | cold-open time |
-| B | Trim the index; billing moves to checkpoints | yes, from kept entries | index size and per-layer metadata |
-| C | Delete trimmed entries after a day | **no** | storage |
+| Step | What                                         | Reversible             | Saves                             |
+| ---- | -------------------------------------------- | ---------------------- | --------------------------------- |
+| A    | Checkpoints; every layer kept                | yes                    | cold-open time                    |
+| B    | Trim the index; billing moves to checkpoints | yes, from kept entries | index size and per-layer metadata |
+| C    | Delete trimmed entries after a day           | **no**                 | storage                           |
 
 ### Step A: checkpoints
 
@@ -122,13 +122,13 @@ Set `compactedThroughSeq = N` and keep only the layers after N. Replay and push 
 
 Each reader changes first:
 
-| Reader | Change |
-|---|---|
-| Pull ref accounting | The compactor reconciles every pending write for the repository before trimming. A layer a pending write still names is never trimmed. |
-| Storage billing | One transaction through the quota service replaces the trimmed layers' `repository_log_entry` rows with one row for the checkpoint. Repacking dedupes, so this usually lowers the bill: 16 MB against 23.9 MB for `ghost/ghost`. |
-| Fork | Copies the checkpoint and the remaining layers; bills the checkpoint's size plus theirs. |
-| Push retry | Nothing: it only looks for its own layer, younger than an hour. |
-| Repair | Replays from the checkpoint as its base; can still rewrite the remaining layers. The checkpoint is trusted because it was verified when built. |
+| Reader              | Change                                                                                                                                                                                                                           |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pull ref accounting | The compactor reconciles every pending write for the repository before trimming. A layer a pending write still names is never trimmed.                                                                                           |
+| Storage billing     | One transaction through the quota service replaces the trimmed layers' `repository_log_entry` rows with one row for the checkpoint. Repacking dedupes, so this usually lowers the bill: 16 MB against 23.9 MB for `ghost/ghost`. |
+| Fork                | Copies the checkpoint and the remaining layers; bills the checkpoint's size plus theirs.                                                                                                                                         |
+| Push retry          | Nothing: it only looks for its own layer, younger than an hour.                                                                                                                                                                  |
+| Repair              | Replays from the checkpoint as its base; can still rewrite the remaining layers. The checkpoint is trusted because it was verified when built.                                                                                   |
 
 Once layers 1 to N leave the index, the checkpoint is their only path: the full-replay fallback is gone. So step B also needs:
 
