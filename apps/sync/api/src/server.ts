@@ -5,7 +5,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { createAppAuth } from "./apps.ts";
-import { createAuth, linkedUserId, userToken as storedUserToken } from "./auth.ts";
+import { createAuth, createUserTokens, linkedUserId } from "./auth.ts";
 import type { Config } from "./config.ts";
 import type * as schema from "./db/schema.ts";
 import { fetchBoth, fetchPullHead, isAncestor, pushRef, type Remote } from "./git.ts";
@@ -51,7 +51,7 @@ export function createServer(config: Config, db: PostgresJsDatabase<typeof schem
     github: createAppAuth({ appId: config.GITHUB_APP_ID, privateKey: config.GITHUB_APP_PRIVATE_KEY, apiUrl: hosts.github.api, fetch }),
   };
   const git = { fetchBoth, fetchPullHead, isAncestor, pushRef };
-  const userToken = overrides.userToken ?? ((userId: string, side: Side) => storedUserToken(auth, db, userId, side));
+  const userToken = overrides.userToken ?? createUserTokens(auth, db);
   const restOn = (side: Side, token: () => Promise<string>) => createRest({ baseUrl: hosts[side].api, graphqlUrl: hosts[side].graphql, token, fetch });
   const gitUrl = (side: Side, fullName: string) => `${hosts[side].git}/${fullName}.git`;
   const mirrorOf = (syncId: string) => join(config.SYNC_DATA_DIR, `${syncId}.git`);

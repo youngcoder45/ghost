@@ -68,18 +68,30 @@ export async function linkedUserId(db: Database, side: Side, accountId: string):
   return linked?.userId ?? null;
 }
 
-/** The user's own token for `side`, refreshed when expired; null when that side is not linked or the refresh fails. */
-export async function userToken(auth: Auth, db: Database, userId: string, side: Side): Promise<string | null> {
-  const [linked] = await db
-    .select({ id: schema.account.id })
-    .from(schema.account)
-    .where(and(eq(schema.account.userId, userId), eq(schema.account.providerId, side)));
-  if (!linked) return null;
-  try {
-    const { accessToken } = await auth.api.getAccessToken({ body: { accountId: linked.id, userId } });
-    return accessToken ?? null;
-  } catch {
-    // A refresh the host refuses means the user revoked us or the token aged out; they must sign in or link again.
-    return null;
-  }
+/** Reads a user's own token for a side, refreshed when expired; null when that side is not linked or the refresh fails. */
+export function createUserTokens(auth: Auth, db: Database) {
+  // Ghost and GitHub spend a refresh token on its first use: callers refreshing at once would each send it, and every refused one would store the spent token back over the winner's.
+  const reading = new Map<string, Promise<string | null>>();
+
+  const read = async (accountId: string, userId: string) => {
+    try {
+      const { accessToken, accessTokenExpiresAt } = await auth.api.getAccessToken({ body: { accountId, userId } });
+      // The hosts refuse a refresh with a 200, which better-auth hands back as the expired token it already had.
+      if (accessTokenExpiresAt && accessTokenExpiresAt.getTime() <= Date.now()) return null;
+      return accessToken ?? null;
+    } catch {
+      return null;
+    }
+  };
+
+  return async (userId: string, side: Side): Promise<string | null> => {
+    const [linked] = await db
+      .select({ id: schema.account.id })
+      .from(schema.account)
+      .where(and(eq(schema.account.userId, userId), eq(schema.account.providerId, side)));
+    if (!linked) return null;
+    const pending = reading.get(linked.id) ?? read(linked.id, userId).finally(() => reading.delete(linked.id));
+    reading.set(linked.id, pending);
+    return pending;
+  };
 }
