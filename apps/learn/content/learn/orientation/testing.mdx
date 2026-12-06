@@ -49,7 +49,7 @@ Note that the e2e app also loads the root `.env`. A variable set there reaches t
 
 ## What CI runs
 
-<Source path=".github/workflows/api.yml" /> type-checks the API, runs unit and e2e tests against service containers, fails if the committed `github.schema.gql` is stale, and runs `go vet` and `go test` for delivery. The root `bun run lint` also runs <Source path="scripts/check-standards.ts" />, which enforces the mechanical code standards.
+<Source path=".github/workflows/ci.yml" /> type-checks the API, runs its unit and e2e tests against service containers, fails if the committed `github.schema.gql` is stale, runs `go vet` and `go test` for delivery, tests the sync API and every other workspace, and builds the images a change affects. The root `bun run lint` also runs <Source path="scripts/check-standards.ts" />, which enforces the mechanical code standards.
 
 <TryIt>
 Run the unit suite with no backends (`cd apps/api && bunx vitest run`), note how many tests were skipped, then start the throwaway Postgres and run it again with `TEST_DATABASE_URL`. The difference is the integration tier.

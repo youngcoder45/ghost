@@ -5,15 +5,21 @@ description: What runs on every push to a pull request, and how a version is cut
 
 ## CI
 
-<Source path=".github/workflows/api.yml" />:
+<Source path=".github/workflows/ci.yml" /> runs on every pull request and every push to `main`. Each job starts with `bun install --frozen-lockfile`.
 
-1. `bun install --frozen-lockfile`
-2. Map `ghost.test` to 127.0.0.1 and allow binding port 443, for the `gh` suite
-3. `turbo run check-types --filter=@ghost/api` (builds the workspace packages it imports)
-4. Unit tests, then end-to-end tests, against Postgres and RustFS service containers, with `--no-file-parallelism`
-5. Upload the `gh-capture` artifact
-6. Fail if `apps/api/github.schema.gql` changed (it must be committed current)
-7. For `apps/delivery`: migrate a database, `go vet`, `go test`
+- `workspace-tests`: `turbo run test` for every workspace that needs no services, so all but the API, sync API and delivery.
+- `test`, for the API:
+  1. Map `ghost.test` to 127.0.0.1 and allow binding port 443, for the `gh` suite
+  2. `turbo run check-types --filter=@ghost/api` (builds the workspace packages it imports)
+  3. Unit tests, then end-to-end tests, against Postgres, RustFS and Redis service containers, with `--no-file-parallelism`
+  4. Upload the `gh-capture` artifact
+  5. Fail if `apps/api/github.schema.gql` changed (it must be committed current)
+- `delivery`: migrate a database, then `go vet` and `go test` in `apps/delivery`.
+- `sync`: type-check and test `apps/sync/api` against Postgres.
+- `docker`: build the image of every app a change affects.
+- `report`: the code standards, `biome format`, each app's linter and every type check. These are report-only: a failure here does not fail the run.
+
+<Source path=".github/workflows/security.yml" /> runs CodeQL and, on pull requests, reviews new dependencies and audits `bun.lock` against the base branch.
 
 <Source path=".github/workflows/self-host-e2e.yml" /> boots the self-hosting stack and tests it.
 
