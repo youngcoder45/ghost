@@ -94,6 +94,7 @@ export function TwoFactorChallenge({ className }: TwoFactorChallengeProps) {
 
   useEffect(() => {
     const stored = readTwoFactorMethods();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the methods live in sessionStorage, which only the client can read; reading them after hydration keeps the first render matching the server.
     setMethods(stored);
     setMethod(stored[0] ?? "totp");
   }, []);

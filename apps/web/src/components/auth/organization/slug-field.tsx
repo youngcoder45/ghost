@@ -65,6 +65,7 @@ export function SlugField({
 
   useEffect(() => {
     // Clear stale validation errors when the controlled value changes externally (e.g. the parent resets the form), not just via this input's onChange.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a value changed from outside, such as a form reset, must drop the error found for the old one.
     setSlugError(undefined);
 
     if (!checkSlugEnabled) return;
