@@ -1,0 +1,273 @@
+# Tests every workspace and builds every image on each pull request, stacked ones included, and on every push to main.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # The packages and apps that need no services: api, sync-api and delivery have their own jobs below.
+  workspace-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - run: bun install --frozen-lockfile
+
+      - run: bunx turbo run test --continue --filter='!@ghost/api' --filter='!@ghost/sync-api' --filter='!@ghost/delivery'
+
+  # Report-only until the existing findings are fixed
+  report:
+    name: report (${{ matrix.check }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: standards
+            run: bun scripts/check-standards.ts
+          - check: format
+            run: bunx biome format .
+          - check: lint
+            run: bunx turbo run lint --continue --filter='!@ghost/delivery'
+          - check: types
+            run: bunx turbo run check-types --continue
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - run: bun install --frozen-lockfile
+
+      - run: ${{ matrix.run }}
+
+  affected-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      apps: ${{ steps.affected.outputs.apps }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - run: bun install --frozen-lockfile
+
+      # Every image reads the root files below, which belong to no package; checkout leaves only origin/<base>, which turbo does not find on its own; zoekt is no package either and its image, one copied script, always builds.
+      - id: affected
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet "origin/$GITHUB_BASE_REF" HEAD -- .dockerignore package.json bun.lock; then
+            packages=$(TURBO_SCM_BASE="origin/$GITHUB_BASE_REF" bunx turbo ls --affected --output=json)
+          else
+            packages=$(bunx turbo ls --output=json)
+          fi
+          apps=$({ jq -r '.packages.items[].path' <<< "$packages"; echo apps/zoekt; } | while read -r app; do if [ -f "$app/Dockerfile" ]; then echo "$app"; fi; done | jq -Rnc '[inputs]')
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+
+  docker:
+    name: docker (${{ matrix.app }})
+    needs: affected-images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.affected-images.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: ${{ matrix.app }}/Dockerfile
+          push: false
+          # Next.js inlines these at build time and some pages fail to prerender without a valid URL.
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.example.com
+            NEXT_PUBLIC_SITE_URL=https://example.com
+            NEXT_PUBLIC_DOCS_URL=https://docs.example.com
+            NEXT_PUBLIC_WEB_APP_URL=https://example.com
+            NEXT_PUBLIC_LEARN_URL=https://learn.example.com
+            NEXT_PUBLIC_REPOSITORY_URL=https://example.com/ghost
+            NEXT_PUBLIC_SSH_CLONE_HOST=example.com
+          cache-from: type=gha,scope=${{ matrix.app }}
+          # Only main writes, so pull requests reuse its layers without filling the repository's 10 GB cache.
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope={0}', matrix.app) || '' }}
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      rustfs:
+        image: rustfs/rustfs:latest
+        env:
+          RUSTFS_ACCESS_KEY: ghost
+          RUSTFS_SECRET_KEY: ghostsecret
+          RUSTFS_VOLUMES: /data
+          RUSTFS_ADDRESS: 0.0.0.0:9000
+        ports: ["9000:9000"]
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+      TEST_S3_ENDPOINT: http://localhost:9000
+      TEST_REDIS_URL: redis://localhost:6379
+      GH_E2E_HOST: ghost.test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - run: bun install --frozen-lockfile
+
+      # gh refuses a port in GH_HOST, so the gh suite serves HTTPS on 443 for a name only this runner resolves.
+      - name: Serve ghost.test on 443 without root
+        run: |
+          echo "127.0.0.1 ghost.test" | sudo tee -a /etc/hosts
+          sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443
+
+      - run: gh --version
+
+      # Builds the workspace packages the API imports from dist, then type-checks it.
+      - run: bunx turbo run check-types --filter=@ghost/api
+
+      # Integration specs among them migrate the same database, and racing migrators collide on the journal table.
+      - name: Unit tests
+        working-directory: apps/api
+        run: bunx vitest run --no-file-parallelism
+
+      - name: End-to-end tests
+        working-directory: apps/api
+        run: bunx vitest run --config ./vitest.config.e2e.ts --no-file-parallelism
+        env:
+          GH_CAPTURE_DIR: ${{ runner.temp }}/gh-capture
+
+      # What real gh sent, to refresh apps/api/test/fixtures/gh-capture with `gh run download -n gh-capture`.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: gh-capture
+          path: ${{ runner.temp }}/gh-capture
+          if-no-files-found: ignore
+
+      - name: Committed GraphQL schema is current
+        run: git diff --exit-code -- apps/api/github.schema.gql
+
+  delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+      TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: apps/delivery/go.mod
+          cache-dependency-path: apps/delivery/go.sum
+
+      - run: bun install --frozen-lockfile
+
+      # The queue tests read and write delivery_job, which the API's migrations create.
+      - name: Migrate the database
+        run: |
+          bunx turbo run build --filter=@ghost/db
+          bun packages/db/dist/migrate.js
+
+      - name: go vet
+        working-directory: apps/delivery
+        run: go vet ./...
+
+      - name: go test
+        working-directory: apps/delivery
+        run: go test ./...
+
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    # The store tests empty their tables here, and each end-to-end file creates its own sync_e2e_<file> database beside it.
+    env:
+      TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - run: bun install --frozen-lockfile
+
+      - run: bunx turbo run check-types --filter=@ghost/sync-api
+
+      - name: Tests
+        working-directory: apps/sync/api
+        run: bun test

@@ -7,7 +7,7 @@
     "build": "bun run generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "check-types": "tsc --noEmit",
+    "check-types": "next typegen && tsc --noEmit",
     "generate": "openapi-typescript ../api/openapi.json -o ./src/lib/api/v1.d.ts --default-non-nullable false",
     "format": "biome format --write .",
     "test": "bun test"
