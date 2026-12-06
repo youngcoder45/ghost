@@ -24,22 +24,22 @@ Line 144 is the native call. Node's C++ `Hash::HashUpdate` throws
 pack was 2,415,919,104.
 
 `createHash('sha256').update(pack)` was never going to survive a real
-repository, and [0011](0011-deferred.md) said so: *"caps repository size at
-process heap… the first thing that breaks at scale."* This is that.
+repository, and [0011](0011-deferred.md) said so: _"caps repository size at
+process heap… the first thing that breaks at scale."_ This is that.
 
 ## Every place a large pack was fatal
 
 Fixing the hash alone would have moved the failure one line down. All of these
 were 2 GiB landmines and all are now streams:
 
-| Was | Now |
-|---|---|
-| `readStream(req)` into a Buffer | spooled to a temp file |
-| `createHash().update(pack)` | `pipeline(body.open(offset), hash)` |
-| `Buffer.concat([header, pack])` | `prefixed()` — an async generator |
-| `putObject({ Body: buffer })` | `Body` stream + explicit `ContentLength` |
-| `readEntryPack()` → Buffer | `openEntryPack()` → ranged GET stream |
-| `runGit({ input: Buffer })` | `input: Buffer \| Readable` |
+| Was                             | Now                                      |
+| ------------------------------- | ---------------------------------------- |
+| `readStream(req)` into a Buffer | spooled to a temp file                   |
+| `createHash().update(pack)`     | `pipeline(body.open(offset), hash)`      |
+| `Buffer.concat([header, pack])` | `prefixed()` — an async generator        |
+| `putObject({ Body: buffer })`   | `Body` stream + explicit `ContentLength` |
+| `readEntryPack()` → Buffer      | `openEntryPack()` → ranged GET stream    |
+| `runGit({ input: Buffer })`     | `input: Buffer \| Readable`              |
 
 ## Why `GitRequestBody` rather than a `Readable`
 

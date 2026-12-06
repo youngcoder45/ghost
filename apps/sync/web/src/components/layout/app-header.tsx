@@ -21,12 +21,16 @@ export function AppHeader() {
             <dl className="mr-2 hidden items-center gap-4 text-zinc-500 sm:flex">
               <div className="flex gap-1.5">
                 <dt>Ghost</dt>
-                <dd className="font-medium text-zinc-900 dark:text-zinc-100">@{me.data.ghost?.login}</dd>
+                <dd className="font-medium text-zinc-900 dark:text-zinc-100">
+                  @{me.data.ghost?.login}
+                </dd>
               </div>
               {me.data.github && (
                 <div className="flex gap-1.5">
                   <dt>GitHub</dt>
-                  <dd className="font-medium text-zinc-900 dark:text-zinc-100">@{me.data.github.login}</dd>
+                  <dd className="font-medium text-zinc-900 dark:text-zinc-100">
+                    @{me.data.github.login}
+                  </dd>
                 </div>
               )}
             </dl>
@@ -35,7 +39,12 @@ export function AppHeader() {
                 Connect GitHub
               </Button>
             )}
-            <Button variant="ghost" onClick={() => authClient.signOut().then(() => window.location.assign("/"))}>
+            <Button
+              variant="ghost"
+              onClick={() =>
+                authClient.signOut().then(() => window.location.assign("/"))
+              }
+            >
               Sign out
             </Button>
           </div>

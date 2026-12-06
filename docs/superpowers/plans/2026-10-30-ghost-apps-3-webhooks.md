@@ -7,6 +7,7 @@
 **Goal:** A Ghost App gets the events it subscribed to, from every repository its live installations cover, filtered by the permissions and events each owner accepted, with `installation: { id }` in every body. It also gets lifecycle events for its installations. Pull requests get their own `pull_request.opened/edited/closed/reopened` events. Every list of webhook events in the codebase comes from one package.
 
 **Architecture:**
+
 - **One event table:** the new package `@ghost/webhooks` (`packages/webhooks`) holds every subscribable event with its picker label and the app permission it needs, plus the installation events. The API's DTO enum, the web picker, the app form's event filter and `appPermissionsProblem` all read it. `EVENT_PERMISSIONS` leaves `@ghost/permissions`.
 - **PR split at the webhook layer:** internal events stay as they are (`issue.opened` and the rest fire for pull requests too). `WebhookFanoutService.handle` loads the thread first. Then `webhookEventOf(type, isPullRequest)` names the webhook event, and the endpoint query and body use that name. Chat formats render the new names.
 - **App endpoint = a `webhook_endpoint` row** with `app_id`. `apps/delivery` and its signing, retries and 410 auto-disable work unchanged. The breaker's sweep also works unchanged; its email learns about app owners. `app.webhook_url` and `app.webhook_secret` are dropped. `AppsService` keeps the row in step with the app form.
@@ -45,33 +46,35 @@
 
 ## File Structure
 
-| Path | Responsibility |
-|---|---|
-| `packages/webhooks/` (`package.json`, `tsconfig.json`, `src/index.ts`, `src/index.spec.ts`) | `WEBHOOK_EVENTS` table, `webhookEvents` tuple, `WebhookEvent`, `INSTALLATION_EVENTS`, `InstallationEvent` |
-| `packages/permissions/src/apps.ts` | Loses `EVENT_PERMISSIONS` |
-| `apps/api/src/lib/webhooks/webhooks.ts` | Re-exports the tuple, `webhookEventOf`, `WebhookOwner` gains the app case, `WebhookBody` gains `installation` |
-| `apps/api/src/lib/webhooks/formats/message.ts` | Chat lines for the new pull request events |
-| `apps/api/src/lib/apps/permissions.ts` | `appPermissionsProblem` reads `WEBHOOK_EVENTS` |
-| `apps/api/src/services/webhooks/webhook-fanout.service.ts` | PR split, app fan-out, `installation` events body |
-| `apps/api/src/services/webhooks/webhook-breaker.service.ts` | Emails app owners |
-| `apps/api/src/mail/mail.service.ts` | `sendWebhookDisabledEmail` takes `settingsPath` |
-| `packages/db/src/schema/webhooks.ts`, `apps.ts` | `webhook_endpoint.app_id`, new check; drop `app.webhook_url`, `app.webhook_secret` |
-| `apps/api/src/lib/apps/delete-apps.ts` | Deletes the app's endpoint |
-| `apps/api/src/resources/apps/apps.service.ts`, `dto/app.dto.ts`, `apps.controller.ts` | Endpoint sync, webhook fields on `AppDTO`, webhook routes |
-| `apps/api/src/resources/installations/installations.service.ts` | Enqueues installation events |
-| `apps/web/src/lib/webhooks.ts`, `components/webhooks/*` | Labels from the package, `app` owner kind |
-| `apps/web/src/components/apps/app-fields.tsx`, `app-webhook.tsx` (new), app detail pages | Event filter from the package, Webhook section |
+| Path                                                                                        | Responsibility                                                                                                |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `packages/webhooks/` (`package.json`, `tsconfig.json`, `src/index.ts`, `src/index.spec.ts`) | `WEBHOOK_EVENTS` table, `webhookEvents` tuple, `WebhookEvent`, `INSTALLATION_EVENTS`, `InstallationEvent`     |
+| `packages/permissions/src/apps.ts`                                                          | Loses `EVENT_PERMISSIONS`                                                                                     |
+| `apps/api/src/lib/webhooks/webhooks.ts`                                                     | Re-exports the tuple, `webhookEventOf`, `WebhookOwner` gains the app case, `WebhookBody` gains `installation` |
+| `apps/api/src/lib/webhooks/formats/message.ts`                                              | Chat lines for the new pull request events                                                                    |
+| `apps/api/src/lib/apps/permissions.ts`                                                      | `appPermissionsProblem` reads `WEBHOOK_EVENTS`                                                                |
+| `apps/api/src/services/webhooks/webhook-fanout.service.ts`                                  | PR split, app fan-out, `installation` events body                                                             |
+| `apps/api/src/services/webhooks/webhook-breaker.service.ts`                                 | Emails app owners                                                                                             |
+| `apps/api/src/mail/mail.service.ts`                                                         | `sendWebhookDisabledEmail` takes `settingsPath`                                                               |
+| `packages/db/src/schema/webhooks.ts`, `apps.ts`                                             | `webhook_endpoint.app_id`, new check; drop `app.webhook_url`, `app.webhook_secret`                            |
+| `apps/api/src/lib/apps/delete-apps.ts`                                                      | Deletes the app's endpoint                                                                                    |
+| `apps/api/src/resources/apps/apps.service.ts`, `dto/app.dto.ts`, `apps.controller.ts`       | Endpoint sync, webhook fields on `AppDTO`, webhook routes                                                     |
+| `apps/api/src/resources/installations/installations.service.ts`                             | Enqueues installation events                                                                                  |
+| `apps/web/src/lib/webhooks.ts`, `components/webhooks/*`                                     | Labels from the package, `app` owner kind                                                                     |
+| `apps/web/src/components/apps/app-fields.tsx`, `app-webhook.tsx` (new), app detail pages    | Event filter from the package, Webhook section                                                                |
 
 ---
 
 ### Task 1: `@ghost/webhooks`, the one list of events
 
 **Files:**
+
 - Create: `packages/webhooks/package.json`, `tsconfig.json`, `src/index.ts`, `src/index.spec.ts` (shape copied from `packages/permissions`)
 - Modify: `packages/permissions/src/apps.ts` (remove `EVENT_PERMISSIONS`), `apps/api/package.json`, `apps/web/package.json` (add `"@ghost/webhooks": "workspace:*"`), `apps/api/src/lib/webhooks/webhooks.ts`, `apps/api/src/lib/apps/permissions.ts`, `apps/api/src/lib/apps/permissions.spec.ts`, `apps/web/src/lib/webhooks.ts`, `apps/web/src/components/apps/app-fields.tsx`, `apps/api/openapi.json`, `apps/web/src/lib/api/v1.d.ts`
 - Check: the API's Dockerfile or the turbo pipeline, if it lists workspace packages by name
 
 **Interfaces:**
+
 - Produces:
   - `WEBHOOK_EVENTS: { readonly [E in WebhookEvent]: { label: string; permission: AppPermission } }`. Insertion order is the picker order.
   - `webhookEvents: readonly [WebhookEvent, ...WebhookEvent[]]`
@@ -100,10 +103,12 @@
 ### Task 2: Pull requests send their own lifecycle events
 
 **Files:**
+
 - Modify: `apps/api/src/lib/webhooks/webhooks.ts`, `apps/api/src/services/webhooks/webhook-fanout.service.ts`, `apps/api/src/lib/webhooks/formats/message.ts`
 - Test: `apps/api/src/lib/webhooks/webhooks.spec.ts`, `apps/api/src/lib/webhooks/formats/formats.spec.ts`, `apps/api/src/resources/webhooks/webhooks.integration.spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - `webhookEventOf(type: EventType, isPullRequest: boolean): WebhookEvent | EventType`. For a pull request it maps `issue.opened|edited|closed|reopened` to `pull_request.*`; every other type passes through unchanged.
   - `WebhookBody.event: WebhookEvent | EventType | InstallationEvent | 'ping'`.
@@ -123,6 +128,7 @@
 ### Task 3: An app's webhook is a `webhook_endpoint` row
 
 **Files:**
+
 - Modify: `packages/db/src/schema/webhooks.ts` (`appId: text().references(() => app.id, { onDelete: 'cascade' })`, index `webhook_endpoint_app_idx` unique on `app_id`, check `num_nonnulls(repository_id, organization_id, app_id) = 1`), `packages/db/src/schema/apps.ts` (drop `webhookUrl`, `webhookSecret`), generated migration
 - Modify: `apps/api/src/lib/webhooks/webhooks.ts` (`WebhookOwner` gains `| { appId: string; name: string }`), `apps/api/src/resources/webhooks/webhooks.service.ts` (`ownedBy` app branch), `apps/api/src/services/webhooks/webhook-fanout.service.ts` (`ping` body carries `app: { slug }` for an app owner)
 - Modify: `apps/api/src/resources/apps/apps.service.ts`, `dto/app.dto.ts`, `apps.controller.ts`, `apps.module.ts` (import `WebhooksModule`), `apps/api/src/lib/apps/delete-apps.ts`, `apps/api/src/lib/apps/apps.errors.ts`
@@ -130,6 +136,7 @@
 - Test: `apps/api/test/apps.e2e-spec.ts`, `apps/api/src/resources/webhooks/webhooks.integration.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `WebhooksService.ping/deliveries/redeliver(owner, webhookId, ...)`, `webhookUrlProblem`, `sealWebhookSecret`.
 - Produces:
   - `AppDTO` gains `webhookActive: boolean`, `webhookDisabledReason: string | null`, `webhookId: string | null`. `webhookUrl` and `webhookSecretSet` are now read from the row.
@@ -163,10 +170,12 @@
 ### Task 4: Fan repository events out to installed apps
 
 **Files:**
+
 - Modify: `apps/api/src/services/webhooks/webhook-fanout.service.ts`, `apps/api/src/lib/webhooks/webhooks.ts` (`WebhookBody.installation?: { id: number }`)
 - Test: `apps/api/src/resources/webhooks/webhooks.integration.spec.ts` (new `describe('app endpoints')`, with an app, its bot user, endpoint and installations built from rows)
 
 **Interfaces:**
+
 - Consumes: `installationCovers(repository)`, `grants(held, permission, 'read')` from `lib/apps/permissions.ts`, `WEBHOOK_EVENTS[name].permission`.
 - Produces: an app job body is the repository body plus `installation: { id: numericId }`, rendered with `renderWebhookBody` like any other. Its idempotency key is `${event.id}:${endpoint.id}`, the same as today.
 
@@ -188,10 +197,12 @@
 ### Task 5: Installation lifecycle events
 
 **Files:**
+
 - Modify: `apps/api/src/resources/installations/installations.service.ts`, `installations.module.ts` (provide or import `WebhookFanoutService`), `apps/api/src/services/webhooks/webhook-fanout.service.ts`, `apps/api/src/lib/webhooks/webhooks.ts`
 - Test: `apps/api/test/apps-installations.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - `WebhookFanoutService.installationEvent(tx: Executor, installationId: string, event: InstallationEvent, sender: string, repositoryIds?: string[]): Promise<void>`. It reads the installation, its app endpoint and the account. It does nothing without an active endpoint. Otherwise it inserts one job through `tx`.
   - Body: `{ event, installation: { id, account: { login, kind: 'user' | 'organization' }, repositorySelection, permissions, events }, repositories?: { id, fullName }[], sender: UserRef, createdAt }`. The idempotency key is `installation:${installationId}:${event}:${randomUUID()}`.
@@ -220,6 +231,7 @@
 ### Task 6: Web: Webhook section on the app, new event labels
 
 **Files:**
+
 - Modify: `apps/web/src/lib/webhooks.ts` (`webhookOwnerSchema` gains `{ kind: 'app', slug }`), `apps/web/src/components/webhooks/actions.ts` (`pingWebhook` and `redeliverWebhook` route the app kind to the Task 3 paths; the other actions refuse it in the schema), `apps/web/src/components/webhooks/webhook-deliveries.tsx` (unchanged API, takes the app owner)
 - Create: `apps/web/src/components/apps/app-webhook.tsx`, holding the disabled alert, an Active switch (calls the app update action with `webhookActive`) and `WebhookDeliveries`
 - Modify: `apps/web/src/app/settings/apps/[slug]/page.tsx`, `apps/web/src/app/[username]/settings/apps/[slug]/page.tsx` (fetch deliveries when `webhookId` is set; render `AppWebhook` under the app settings), `apps/web/src/components/apps/actions.ts`

@@ -18,7 +18,7 @@ Only its author edits a comment or summary, so nobody's words are changed under 
 
 `#123` in a summary, line comment or reply is recorded like a comment's, keyed by the review or comment id. A pending comment's mentions are recorded when it is submitted.
 
-A ```` ```suggestion ```` block in a comment proposes replacement text for the lines the comment covers. Applying it builds a commit on the head with a throwaway index, so the cache's own index is never touched, and pushes it through the head repository's `commitPush` like any push ([0016](0016-a-pull-request-spans-two-logs.md)). It takes `write` on the head repository, which for a fork is the fork, and only applies while the head is still the commit the comment was made on: a suggestion made against an older head would replace whatever lines have moved into its place. Only lines on the head side can be replaced, in a text file under the blob size limit.
+A ` ```suggestion ` block in a comment proposes replacement text for the lines the comment covers. Applying it builds a commit on the head with a throwaway index, so the cache's own index is never touched, and pushes it through the head repository's `commitPush` like any push ([0016](0016-a-pull-request-spans-two-logs.md)). It takes `write` on the head repository, which for a fork is the fork, and only applies while the head is still the commit the comment was made on: a suggestion made against an older head would replace whatever lines have moved into its place. Only lines on the head side can be replaced, in a text file under the blob size limit.
 
 A draft is `pull_request.draft`. It cannot be merged. The author or anyone with `write` marks it ready or turns it back into a draft, which records `ready_for_review` or `converted_to_draft`.
 

@@ -1,4 +1,16 @@
-import { and, count, desc, eq, inArray, isNull, lt, notExists, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  notExists,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "./db/schema.ts";
@@ -6,19 +18,44 @@ import type { LinkKind, RefFlag, SyncedFields } from "./db/schema.ts";
 import type { Side } from "./side.ts";
 import type { SyncAction } from "./sync/action.ts";
 
-export type { LinkKind, RefFlag, SyncedFields, SyncStatus } from "./db/schema.ts";
+export type {
+  LinkKind,
+  RefFlag,
+  SyncedFields,
+  SyncStatus,
+} from "./db/schema.ts";
 export type SyncRow = typeof schema.sync.$inferSelect;
 export type Link = typeof schema.link.$inferSelect;
 export type RefRow = typeof schema.ref.$inferSelect;
 export type ActivityRow = Omit<typeof schema.activity.$inferSelect, "id">;
 /** A job held by one worker; `claimToken` proves the hold, so a worker whose lease lapsed cannot finish a job someone else now runs. */
-export type ClaimedJob = { id: number; syncId: string; action: SyncAction; claimToken: string };
+export type ClaimedJob = {
+  id: number;
+  syncId: string;
+  action: SyncAction;
+  claimToken: string;
+};
 
 export type Store = {
-  findLink(syncId: string, kind: LinkKind, side: Side, id: string): Promise<Link | null>;
+  findLink(
+    syncId: string,
+    kind: LinkKind,
+    side: Side,
+    id: string,
+  ): Promise<Link | null>;
   /** `synced` is what both sides agree on right after the write; left out, nothing is known yet. */
-  saveLink(link: Omit<Link, "updatedAt" | "synced" | "pairedAt"> & { synced?: SyncedFields | null; pairedAt?: Date | null }): Promise<void>;
-  deleteLink(syncId: string, kind: LinkKind, side: Side, id: string): Promise<void>;
+  saveLink(
+    link: Omit<Link, "updatedAt" | "synced" | "pairedAt"> & {
+      synced?: SyncedFields | null;
+      pairedAt?: Date | null;
+    },
+  ): Promise<void>;
+  deleteLink(
+    syncId: string,
+    kind: LinkKind,
+    side: Side,
+    id: string,
+  ): Promise<void>;
   /** How many items of each kind are paired; kinds with none are left out. */
   countLinks(syncId: string): Promise<Partial<Record<LinkKind, number>>>;
   getRef(syncId: string, name: string): Promise<RefRow | null>;
@@ -34,9 +71,38 @@ export type Store = {
   listActivity(syncId: string, limit: number): Promise<ActivityRow[]>;
   getSync(id: string): Promise<SyncRow | null>;
   findSyncByRepo(side: Side, repoId: string): Promise<SyncRow | null>;
-  listSyncs(filter: { status?: SyncRow["status"][]; ownerId?: string; installation?: { side: Side; id: number } }): Promise<SyncRow[]>;
-  createSync(input: Pick<SyncRow, "ownerId" | "ghostRepoId" | "ghostFullName" | "githubRepoId" | "githubFullName" | "ghostInstallationId" | "githubInstallationId"> & { backfill?: boolean }): Promise<SyncRow>;
-  updateSync(id: string, patch: Partial<Pick<SyncRow, "status" | "lastError" | "disconnectReason" | "lastReconciledAt" | "ghostInstallationId" | "githubInstallationId" | "refsAtSetup">>): Promise<void>;
+  listSyncs(filter: {
+    status?: SyncRow["status"][];
+    ownerId?: string;
+    installation?: { side: Side; id: number };
+  }): Promise<SyncRow[]>;
+  createSync(
+    input: Pick<
+      SyncRow,
+      | "ownerId"
+      | "ghostRepoId"
+      | "ghostFullName"
+      | "githubRepoId"
+      | "githubFullName"
+      | "ghostInstallationId"
+      | "githubInstallationId"
+    > & { backfill?: boolean },
+  ): Promise<SyncRow>;
+  updateSync(
+    id: string,
+    patch: Partial<
+      Pick<
+        SyncRow,
+        | "status"
+        | "lastError"
+        | "disconnectReason"
+        | "lastReconciledAt"
+        | "ghostInstallationId"
+        | "githubInstallationId"
+        | "refsAtSetup"
+      >
+    >,
+  ): Promise<void>;
   /** Removes the sync with its links, refs and activity. */
   deleteSync(id: string): Promise<void>;
   prune(now: Date): Promise<void>;
@@ -51,16 +117,25 @@ export type Store = {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const { activity, delivery, job, link, ref, sync } = schema;
 const older = alias(job, "older");
-const leaseEnd = (leaseMs: number) => sql`now() + ${leaseMs} * interval '1 millisecond'`;
+const leaseEnd = (leaseMs: number) =>
+  sql`now() + ${leaseMs} * interval '1 millisecond'`;
 
 export function createStore(db: PostgresJsDatabase<typeof schema>): Store {
   const linkOf = (syncId: string, kind: LinkKind, side: Side, id: string) =>
-    and(eq(link.syncId, syncId), eq(link.kind, kind), eq(side === "ghost" ? link.ghostId : link.githubId, id));
-  const refOf = (syncId: string, name: string) => and(eq(ref.syncId, syncId), eq(ref.name, name));
+    and(
+      eq(link.syncId, syncId),
+      eq(link.kind, kind),
+      eq(side === "ghost" ? link.ghostId : link.githubId, id),
+    );
+  const refOf = (syncId: string, name: string) =>
+    and(eq(ref.syncId, syncId), eq(ref.name, name));
 
   return {
     async findLink(syncId, kind, side, id) {
-      const [row] = await db.select().from(link).where(linkOf(syncId, kind, side, id));
+      const [row] = await db
+        .select()
+        .from(link)
+        .where(linkOf(syncId, kind, side, id));
       return row ?? null;
     },
     async saveLink(next) {
@@ -68,15 +143,32 @@ export function createStore(db: PostgresJsDatabase<typeof schema>): Store {
       await db.transaction(async (tx) => {
         await tx
           .delete(link)
-          .where(and(eq(link.syncId, next.syncId), eq(link.kind, next.kind), or(eq(link.ghostId, next.ghostId), eq(link.githubId, next.githubId))));
-        await tx.insert(link).values({ ...next, synced: next.synced ?? null, pairedAt: next.pairedAt ?? null });
+          .where(
+            and(
+              eq(link.syncId, next.syncId),
+              eq(link.kind, next.kind),
+              or(
+                eq(link.ghostId, next.ghostId),
+                eq(link.githubId, next.githubId),
+              ),
+            ),
+          );
+        await tx.insert(link).values({
+          ...next,
+          synced: next.synced ?? null,
+          pairedAt: next.pairedAt ?? null,
+        });
       });
     },
     async deleteLink(syncId, kind, side, id) {
       await db.delete(link).where(linkOf(syncId, kind, side, id));
     },
     async countLinks(syncId) {
-      const rows = await db.select({ kind: link.kind, count: count() }).from(link).where(eq(link.syncId, syncId)).groupBy(link.kind);
+      const rows = await db
+        .select({ kind: link.kind, count: count() })
+        .from(link)
+        .where(eq(link.syncId, syncId))
+        .groupBy(link.kind);
       return Object.fromEntries(rows.map((row) => [row.kind, row.count]));
     },
     async getRef(syncId, name) {
@@ -92,24 +184,48 @@ export function createStore(db: PostgresJsDatabase<typeof schema>): Store {
       await db
         .insert(ref)
         .values({ syncId, name, baseSha: sha, diverged: null })
-        .onConflictDoUpdate({ target: [ref.syncId, ref.name], set: { baseSha: sha, diverged: null } });
+        .onConflictDoUpdate({
+          target: [ref.syncId, ref.name],
+          set: { baseSha: sha, diverged: null },
+        });
     },
     async flagRef(syncId, name, diverged) {
-      await db.insert(ref).values({ syncId, name, diverged }).onConflictDoUpdate({ target: [ref.syncId, ref.name], set: { diverged } });
+      await db
+        .insert(ref)
+        .values({ syncId, name, diverged })
+        .onConflictDoUpdate({
+          target: [ref.syncId, ref.name],
+          set: { diverged },
+        });
     },
     async claimDelivery(side, deliveryId) {
-      const inserted = await db.insert(delivery).values({ side, deliveryId }).onConflictDoNothing().returning({ deliveryId: delivery.deliveryId });
+      const inserted = await db
+        .insert(delivery)
+        .values({ side, deliveryId })
+        .onConflictDoNothing()
+        .returning({ deliveryId: delivery.deliveryId });
       return inserted.length > 0;
     },
     async releaseDelivery(side, deliveryId) {
-      await db.delete(delivery).where(and(eq(delivery.side, side), eq(delivery.deliveryId, deliveryId)));
+      await db
+        .delete(delivery)
+        .where(
+          and(eq(delivery.side, side), eq(delivery.deliveryId, deliveryId)),
+        );
     },
     async addActivity(entry) {
       await db.insert(activity).values(entry);
     },
     listActivity: (syncId, limit) =>
       db
-        .select({ syncId: activity.syncId, at: activity.at, direction: activity.direction, kind: activity.kind, summary: activity.summary, error: activity.error })
+        .select({
+          syncId: activity.syncId,
+          at: activity.at,
+          direction: activity.direction,
+          kind: activity.kind,
+          summary: activity.summary,
+          error: activity.error,
+        })
         .from(activity)
         .where(eq(activity.syncId, syncId))
         .orderBy(desc(activity.at), desc(activity.id))
@@ -122,7 +238,9 @@ export function createStore(db: PostgresJsDatabase<typeof schema>): Store {
       const [row] = await db
         .select()
         .from(sync)
-        .where(eq(side === "ghost" ? sync.ghostRepoId : sync.githubRepoId, repoId));
+        .where(
+          eq(side === "ghost" ? sync.ghostRepoId : sync.githubRepoId, repoId),
+        );
       return row ?? null;
     },
     listSyncs(filter) {
@@ -130,7 +248,14 @@ export function createStore(db: PostgresJsDatabase<typeof schema>): Store {
       if (filter.status) conditions.push(inArray(sync.status, filter.status));
       if (filter.ownerId) conditions.push(eq(sync.ownerId, filter.ownerId));
       if (filter.installation)
-        conditions.push(eq(filter.installation.side === "ghost" ? sync.ghostInstallationId : sync.githubInstallationId, filter.installation.id));
+        conditions.push(
+          eq(
+            filter.installation.side === "ghost"
+              ? sync.ghostInstallationId
+              : sync.githubInstallationId,
+            filter.installation.id,
+          ),
+        );
       return db
         .select()
         .from(sync)
@@ -139,7 +264,10 @@ export function createStore(db: PostgresJsDatabase<typeof schema>): Store {
     },
     async createSync(input) {
       const [row] = await db.insert(sync).values(input).returning();
-      if (!row) throw new Error(`Saving the sync of ${input.ghostFullName} with ${input.githubFullName} returned no row`);
+      if (!row)
+        throw new Error(
+          `Saving the sync of ${input.ghostFullName} with ${input.githubFullName} returned no row`,
+        );
       return row;
     },
     async updateSync(id, patch) {
@@ -152,8 +280,12 @@ export function createStore(db: PostgresJsDatabase<typeof schema>): Store {
       await db.delete(sync).where(eq(sync.id, id));
     },
     async prune(now) {
-      await db.delete(activity).where(lt(activity.at, new Date(now.getTime() - 30 * DAY_MS)));
-      await db.delete(delivery).where(lt(delivery.receivedAt, new Date(now.getTime() - 7 * DAY_MS)));
+      await db
+        .delete(activity)
+        .where(lt(activity.at, new Date(now.getTime() - 30 * DAY_MS)));
+      await db
+        .delete(delivery)
+        .where(lt(delivery.receivedAt, new Date(now.getTime() - 7 * DAY_MS)));
     },
     async enqueueJob(syncId, action) {
       const json = JSON.stringify(action);
@@ -168,7 +300,12 @@ export function createStore(db: PostgresJsDatabase<typeof schema>): Store {
         .where(
           and(
             or(isNull(job.lockedUntil), lt(job.lockedUntil, sql`now()`)),
-            notExists(db.select({ id: older.id }).from(older).where(and(eq(older.syncId, job.syncId), lt(older.id, job.id)))),
+            notExists(
+              db
+                .select({ id: older.id })
+                .from(older)
+                .where(and(eq(older.syncId, job.syncId), lt(older.id, job.id))),
+            ),
           ),
         )
         .orderBy(job.id)
@@ -189,7 +326,9 @@ export function createStore(db: PostgresJsDatabase<typeof schema>): Store {
         .where(and(eq(job.id, held.id), eq(job.claimToken, held.claimToken)));
     },
     async finishJob(held) {
-      await db.delete(job).where(and(eq(job.id, held.id), eq(job.claimToken, held.claimToken)));
+      await db
+        .delete(job)
+        .where(and(eq(job.id, held.id), eq(job.claimToken, held.claimToken)));
     },
   };
 }

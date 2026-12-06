@@ -38,12 +38,14 @@
 ### Task 1: Schema
 
 **Files:**
+
 - Modify: `packages/db/src/schema/pull-requests.ts`
 - Modify: `packages/db/src/schema/issues.ts` (`issueEventType`, `issueEvent`)
 - Modify: `packages/db/src/schema/notifications.ts` (`notificationReason`)
 - Create: the generated migration under `packages/db/drizzle/` (via `bun db:generate`)
 
 **Interfaces:**
+
 - Produces:
   - `schema.pullRequestReviewRequest`: `id` (`prq_` prefix), `pullRequestId` → `pull_request.id` cascade, `reviewerUserId` → user cascade (nullable), `reviewerTeamId` → team cascade (nullable), `requestedById` → user set null, `asCodeOwner` boolean default false, `createdAt`, `clearedAt` nullable, `clearedReason` enum `review_request_cleared_reason` (`reviewed`, `removed`) nullable.
     - Check constraint: exactly one of `reviewerUserId` / `reviewerTeamId` is set.
@@ -63,6 +65,7 @@
 ### Task 2: ReviewRequestsService and Ghost routes
 
 **Files:**
+
 - Create: `apps/api/src/resources/pull-requests/review-requests.service.ts`
 - Create: `apps/api/src/resources/pull-requests/review-requests.controller.ts`
 - Create: `apps/api/src/resources/pull-requests/dto/review-requests.dto.ts`
@@ -74,6 +77,7 @@
 - Test: `apps/api/test/review-requests.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 schema; `PullRequestsService.load(params: PullRequestRef)`; `publishEvent`; `teamSlug(name)` from `lib/organizations/team-slug.ts`; `touchIssue`.
 - Produces:
   - `type RequestedReviewers = { users: { id: string; username: string; name: string | null; image: string | null; asCodeOwner: boolean }[]; teams: { id: string; slug: string; name: string; asCodeOwner: boolean }[] }`
@@ -107,11 +111,13 @@
 ### Task 3: Clear requests when a review is submitted
 
 **Files:**
+
 - Modify: `apps/api/src/resources/pull-requests/reviews.service.ts` (`submitReview`, the transaction around line 121)
 - Modify: `apps/api/src/resources/pull-requests/review-requests.service.ts`
 - Test: `apps/api/test/review-requests.e2e-spec.ts` (new cases)
 
 **Interfaces:**
+
 - Produces: `ReviewRequestsService.clearForReview(tx: Executor, args: { pullRequestId: string; reviewerId: string; reviewId: string }): Promise<void>`. Sets `clearedAt = now()` and `clearedReason = 'reviewed'` on the reviewer's pending user request and on every pending team request whose team the reviewer is a member of. Inserts one `pull_request_review_on_behalf_of` row per cleared team. Publishes **no** `review_request_removed` event.
 
 - [ ] **Step 1: Write failing cases:**
@@ -130,6 +136,7 @@
 ### Task 4: Notifications and webhooks
 
 **Files:**
+
 - Modify: `apps/api/src/services/notifications/notifier.service.ts`
 - Modify: `apps/api/src/mail/components/thread.tsx` (reason copy) and the mail template map in `apps/api/src/mail/mail.service.ts` (new `thread-review-requested` template)
 - Modify: `apps/api/src/lib/webhooks/webhooks.ts` (`webhookEvents`)
@@ -138,6 +145,7 @@
 - Test: `apps/api/src/services/notifications/notifications.integration.spec.ts`, `apps/api/src/lib/webhooks/formats/formats.spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 2 events.
 - Produces: `Activity` gains `reviewRequestedIds: string[]`, mapped to reason `review_requested` in `recipientsOf`, ranked above `mentioned` and below `assigned`. A team request expands to team members. The author and actor are excluded as today.
 
@@ -155,6 +163,7 @@
 ### Task 5: GitHub REST
 
 **Files:**
+
 - Create: `apps/api/src/github/rest/pulls/requested-reviewers.controller.ts`
 - Modify: `apps/api/src/github/rest/pulls/pulls.module.ts`
 - Modify: `apps/api/src/lib/github/rest.ts` (`toPullRest`: `requested_reviewers`, `requested_teams`)
@@ -162,6 +171,7 @@
 - Test: `apps/api/test/github-pulls.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: `ReviewRequestsService.list/request/remove`.
 - Produces: `GET/POST/DELETE /repos/{owner}/{repo}/pulls/{n}/requested_reviewers` with body `{ reviewers?: string[]; team_reviewers?: string[] }`. GET answers `{ users: SimpleUser[], teams: Team[] }`. POST answers the pull request (201). DELETE answers the pull request (200). Use the existing user/team REST shapes in `lib/github/rest.ts`.
 
@@ -176,6 +186,7 @@
 ### Task 6: GitHub GraphQL and search
 
 **Files:**
+
 - Modify: `apps/api/src/github/graphql/resolvers/pull-request/pull-request.resolver.ts` (`reviewRequests`, line ~311)
 - Modify: `apps/api/src/github/graphql/types/pull-request.type.ts` (`ReviewRequestNode.asCodeOwner`, `PullRequestReview.onBehalfOf`)
 - Modify: `apps/api/src/github/graphql/resolvers/pull-request-mutations/pull-request-mutations.{resolver,service}.ts` (`requestReviews`)
@@ -185,6 +196,7 @@
 - Test: `apps/api/test/github-graphql.e2e-spec.ts`, `apps/api/src/lib/github/issue-search.spec.ts`, `apps/api/test/gh-cli.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - `requestReviews(input: { pullRequestId: ID!, userIds: [ID!], teamIds: [ID!], union: Boolean })`. `union: true` adds; otherwise the pending set becomes exactly the given ids. Returns `{ pullRequest }`.
   - `getIssues` query option `reviewRequested?: { userId: string; direct: boolean } | { teamId: string }`. A user matches a pending request to them, or (`direct: false`) to any team they belong to.
@@ -204,10 +216,12 @@
 ### Task 7: CODEOWNERS parser and matcher
 
 **Files:**
+
 - Create: `apps/api/src/lib/codeowners/codeowners.ts`
 - Test: `apps/api/src/lib/codeowners/codeowners.spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - `export const CODEOWNERS_PATHS = ['.ghost/CODEOWNERS', '.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'] as const;`
   - `export const MAX_CODEOWNERS_BYTES = 3 * 1024 * 1024;`
@@ -240,12 +254,14 @@
 ### Task 8: CodeownersService, error check and endpoints
 
 **Files:**
+
 - Create: `apps/api/src/services/codeowners/codeowners.service.ts` (+ module, registered where other services are)
 - Create: `apps/api/src/resources/repositories/codeowners.controller.ts` (Ghost routes)
 - Create: `apps/api/src/github/rest/repos/codeowners.controller.ts` (GitHub route)
 - Test: `apps/api/src/services/codeowners/codeowners.service.spec.ts` or `apps/api/test/codeowners.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 7; `statBlob` / `readBlob` from `lib/git/blob/read-blob.ts`; the materializer (as `PullRequestsService.open` uses it) to get a git dir; `RepositoryAccessService.explicitRole`; `teamSlug`; `userEmail` (verified rows) and `user.emailVerified`.
 - Produces:
   - `type ResolvedOwner = { kind: 'user'; userId: string; username: string } | { kind: 'team'; teamId: string; slug: string; organization: string }`
@@ -272,17 +288,19 @@
 ### Task 9: Automatic code-owner requests
 
 **Files:**
+
 - Create: `apps/api/src/services/codeowners/codeowner-requests.service.ts`
 - Modify: `apps/api/src/services/events/outbox.service.ts` (call it beside `notifier.handle` / `webhooks.handle`)
 - Test: `apps/api/test/codeowner-requests.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: `CodeownersService.load/ownersOf`; `PullRequestsService.open` (base git dir, `mergeBase`, `headSha`) and `listDiffFiles` as `getFiles` uses them; `ReviewRequestsService.addRequests` with `asCodeOwner: true`.
 - Produces: `CodeownerRequestsService.handle(event: StoredEvent): Promise<void>`. Acts on:
   - `issue.opened` when the issue is a non-draft pull request;
   - `pull_request.ready_for_review`;
   - `pull_request.synchronized` when the request is open and not a draft.
-  It requests owners of every changed file, read from the **base** repository's base ref, except owners with **any** row (pending or cleared) for this pull request. The author is skipped by `addRequests`. Catches and logs its own errors, so the outbox never retries an event because of CODEOWNERS.
+    It requests owners of every changed file, read from the **base** repository's base ref, except owners with **any** row (pending or cleared) for this pull request. The author is skipped by `addRequests`. Catches and logs its own errors, so the outbox never retries an event because of CODEOWNERS.
 
 - [ ] **Step 1: Write failing tests:**
   - CODEOWNERS on `main`: `*.txt @reviewer`. Opening a PR that changes `a.txt` creates a pending request with `asCodeOwner: true`, and a timeline event from the PR author.
@@ -303,6 +321,7 @@
 ### Task 10: Web, PR sidebar Reviewers and timeline
 
 **Files:**
+
 - Modify: `apps/web/src/app/[username]/[repo]/pull/[number]/page.tsx`. The PR page has no sidebar yet. Add one with the issue page's grid (`lg:grid-cols-[minmax(0,1fr)_260px]`, `apps/web/src/app/[username]/[repo]/issues/[number]/page.tsx:52`).
 - Create: `apps/web/src/app/[username]/[repo]/pull/[number]/reviewer-editor.tsx`, modelled on `issues/[number]/assignee-editor.tsx`
 - Create: `apps/web/src/components/pull-requests/reviewer-picker.tsx`, modelled on `components/issues/assignee-picker.tsx`, with users and teams
@@ -311,6 +330,7 @@
 - Run: `bun openapi` at the root
 
 **Interfaces:**
+
 - Consumes: Ghost routes from Task 2; the PR's reviews (already loaded for the merge panel's verdicts).
 
 - [ ] **Step 1:** Run `bun openapi`. Expected: `apps/web/src/lib/api/v1.d.ts` has `requested-reviewers`.
@@ -328,6 +348,7 @@
 ### Task 11: Web, pulls filter and dashboard
 
 **Files:**
+
 - Modify: `apps/web/src/app/[username]/[repo]/pulls/page.tsx` (a "Review requested" filter)
 - Modify: `apps/web/src/app/dashboard/page.tsx` (a "Review requests" list)
 - Modify: `apps/api/src/resources/pull-requests/pull-requests.controller.ts` + service: `reviewRequested?: string` query on `GET pulls` (username or `@me`)
@@ -345,11 +366,13 @@
 ### Task 12: Web, ownership and CODEOWNERS errors
 
 **Files:**
+
 - Modify: `apps/web/src/app/[username]/[repo]/blob/[ref]/[[...path]]/page.tsx` (shield in the file header; errors banner and line markers)
 - Modify: `apps/web/src/app/[username]/[repo]/pull/[number]/files/page.tsx` and `review-diff.tsx` (owner shield per file, from the base ref)
 - Create: `apps/web/src/components/codeowners/owners-badge.tsx`
 
 **Interfaces:**
+
 - Consumes: Task 8 Ghost routes.
 
 - [ ] **Step 1:** Blob view:
@@ -367,6 +390,7 @@
 ### Task 13: Docs
 
 **Files:**
+
 - Modify: `docs/roadmap.md`. Mark review requests and CODEOWNERS done under Pull requests. Note that the "require code owner review" rule waits for rulesets (#17).
 - Create: an ADR `docs/00NN-review-requests-keep-their-history.md` (next free number). It records why cleared requests are kept (code-owner re-request rule) and why ownership is read from the base ref.
 - Modify: the user docs in `apps/docs`, if pull request docs live there: requesting reviewers, CODEOWNERS file locations including `.ghost/CODEOWNERS`.

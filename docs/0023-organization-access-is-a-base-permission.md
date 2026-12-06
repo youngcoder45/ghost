@@ -5,14 +5,14 @@
 
 ## Decision
 
-An organization role says what someone may do *to the organization*; it no
+An organization role says what someone may do _to the organization_; it no
 longer doubles as their role on its repositories.
 
-| Organization role | On every repository | Runs the organization |
-|-------------------|---------------------|-----------------------|
-| `owner`           | `owner`             | everything, including deleting it |
+| Organization role | On every repository | Runs the organization                |
+| ----------------- | ------------------- | ------------------------------------ |
+| `owner`           | `owner`             | everything, including deleting it    |
 | `admin`           | `admin`             | settings, people, teams, invitations |
-| `member`          | the base permission | nothing |
+| `member`          | the base permission | nothing                              |
 
 The **base permission** (`organization_settings.basePermission`) is any
 repository role, or none. On top of it, a member is raised by the roles their

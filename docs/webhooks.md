@@ -4,15 +4,15 @@ Ghost POSTs JSON to each webhook URL when one of the events it subscribes to hap
 
 ## Headers
 
-| Header | Value |
-|---|---|
-| `Content-Type` | `application/json` |
-| `User-Agent` | `Ghost-Hookshot/1` |
-| `X-Ghost-Event` | The event, such as `issue.opened`, or `ping` for the test delivery |
-| `X-Ghost-Delivery` | A UUID for this delivery. A retry keeps it; a manual redelivery gets a new one. |
-| `X-Ghost-Timestamp` | When this attempt was signed, in Unix seconds |
-| `X-Ghost-Signature-256` | `sha256=` and the hex HMAC-SHA256 of `<timestamp>.<body>` |
-| `X-Hub-Signature-256` | `sha256=` and the hex HMAC-SHA256 of the body alone, the way GitHub signs |
+| Header                  | Value                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| `Content-Type`          | `application/json`                                                              |
+| `User-Agent`            | `Ghost-Hookshot/1`                                                              |
+| `X-Ghost-Event`         | The event, such as `issue.opened`, or `ping` for the test delivery              |
+| `X-Ghost-Delivery`      | A UUID for this delivery. A retry keeps it; a manual redelivery gets a new one. |
+| `X-Ghost-Timestamp`     | When this attempt was signed, in Unix seconds                                   |
+| `X-Ghost-Signature-256` | `sha256=` and the hex HMAC-SHA256 of `<timestamp>.<body>`                       |
+| `X-Hub-Signature-256`   | `sha256=` and the hex HMAC-SHA256 of the body alone, the way GitHub signs       |
 
 Both signatures use the endpoint's signing secret, the `whsec_…` value shown once when the webhook is created.
 
@@ -31,7 +31,7 @@ Reply with any 2xx status within 10 seconds, and do slow work after replying.
 ### Node.js
 
 ```ts
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 const TOLERANCE_SECONDS = 5 * 60;
 
@@ -42,9 +42,10 @@ export function verifyGhostWebhook(
   signature: string | undefined,
 ): boolean {
   if (!timestamp || !signature) return false;
-  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > TOLERANCE_SECONDS) return false;
+  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > TOLERANCE_SECONDS)
+    return false;
 
-  const expected = `sha256=${createHmac('sha256', secret).update(`${timestamp}.`).update(rawBody).digest('hex')}`;
+  const expected = `sha256=${createHmac("sha256", secret).update(`${timestamp}.`).update(rawBody).digest("hex")}`;
   const a = Buffer.from(expected);
   const b = Buffer.from(signature);
   return a.length === b.length && timingSafeEqual(a, b);
@@ -54,16 +55,16 @@ export function verifyGhostWebhook(
 With Express, keep the raw body by parsing it with `express.raw`:
 
 ```ts
-app.post('/webhook', express.raw({ type: 'application/json' }), (req, res) => {
+app.post("/webhook", express.raw({ type: "application/json" }), (req, res) => {
   const ok = verifyGhostWebhook(
     process.env.GHOST_WEBHOOK_SECRET!,
     req.body,
-    req.get('X-Ghost-Timestamp'),
-    req.get('X-Ghost-Signature-256'),
+    req.get("X-Ghost-Timestamp"),
+    req.get("X-Ghost-Signature-256"),
   );
   if (!ok) return res.sendStatus(401);
   res.sendStatus(204);
-  handle(req.get('X-Ghost-Event'), JSON.parse(req.body.toString('utf8')));
+  handle(req.get("X-Ghost-Event"), JSON.parse(req.body.toString("utf8")));
 });
 ```
 

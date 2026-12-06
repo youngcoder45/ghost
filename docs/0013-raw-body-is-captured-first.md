@@ -14,13 +14,13 @@ the live socket.
 
 ```ts
 const repoDirectory = await this.openCache({ username, repo }); // S3 + subprocesses
-const body = await readStream(input);                            // too late
+const body = await readStream(input); // too late
 ```
 
 An unattended request stream loses whatever arrives while the handler is busy.
 Git writes its command section in its own socket write, so the chunk dropped
 during that await was exactly the ref updates. The body then began at the flush
-packet that follows them, and the parser reported *"no ref update commands"* —
+packet that follows them, and the parser reported _"no ref update commands"_ —
 an error that describes the symptom perfectly and points nowhere near the cause.
 
 It reproduces only when the await is slow enough, which is why it appeared

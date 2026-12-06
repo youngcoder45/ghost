@@ -7,7 +7,8 @@ const valid = {
   SYNC_AUTH_SECRET: "s".repeat(32),
   SYNC_API_URL: "https://sync-api.example.com",
   SYNC_WEB_URL: "https://sync.example.com",
-  GHOST_API_URL: "https://api.example.com", GHOST_WEB_URL: "https://ghost.example.com",
+  GHOST_API_URL: "https://api.example.com",
+  GHOST_WEB_URL: "https://ghost.example.com",
   GHOST_APP_ID: "7",
   GHOST_APP_SLUG: "ghost-sync",
   GHOST_APP_PRIVATE_KEY: "pem",
@@ -32,14 +33,23 @@ test("defaults", () => {
 });
 
 test("overrides", () => {
-  const config = loadConfig({ ...valid, SYNC_PORT: "4000", RECONCILE_INTERVAL: "60", SYNC_DATA_DIR: "/tmp/sync" });
+  const config = loadConfig({
+    ...valid,
+    SYNC_PORT: "4000",
+    RECONCILE_INTERVAL: "60",
+    SYNC_DATA_DIR: "/tmp/sync",
+  });
   expect(config.SYNC_PORT).toBe(4000);
   expect(config.RECONCILE_INTERVAL).toBe(60);
   expect(config.SYNC_DATA_DIR).toBe("/tmp/sync");
 });
 
 test("private keys accept \\n-escaped PEMs", () => {
-  const config = loadConfig({ ...valid, GHOST_APP_PRIVATE_KEY: "a\\nb", GITHUB_APP_PRIVATE_KEY: "c\\nd" });
+  const config = loadConfig({
+    ...valid,
+    GHOST_APP_PRIVATE_KEY: "a\\nb",
+    GITHUB_APP_PRIVATE_KEY: "c\\nd",
+  });
   expect(config.GHOST_APP_PRIVATE_KEY).toBe("a\nb");
   expect(config.GITHUB_APP_PRIVATE_KEY).toBe("c\nd");
 });
@@ -50,7 +60,9 @@ test("a missing value names the variable", () => {
 });
 
 test("a non-numeric app id is refused", () => {
-  expect(() => loadConfig({ ...valid, GITHUB_APP_ID: "nine" })).toThrow(/GITHUB_APP_ID/);
+  expect(() => loadConfig({ ...valid, GITHUB_APP_ID: "nine" })).toThrow(
+    /GITHUB_APP_ID/,
+  );
 });
 
 test("sides", () => {

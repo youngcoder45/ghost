@@ -27,8 +27,10 @@ describe("appSlug", () => {
 
 describe("ORGANIZATION_SLUG_PATTERN", () => {
   test("organization slugs allow letters, digits, _ . -", () => {
-    for (const ok of ["acme", "Acme_1", "a.b-c"]) expect(ORGANIZATION_SLUG_PATTERN.test(ok)).toBe(true);
-    for (const bad of ["ci[bot]", "a b", "a/b", ""]) expect(ORGANIZATION_SLUG_PATTERN.test(bad)).toBe(false);
+    for (const ok of ["acme", "Acme_1", "a.b-c"])
+      expect(ORGANIZATION_SLUG_PATTERN.test(ok)).toBe(true);
+    for (const bad of ["ci[bot]", "a b", "a/b", ""])
+      expect(ORGANIZATION_SLUG_PATTERN.test(bad)).toBe(false);
   });
 });
 

@@ -32,7 +32,7 @@ across nodes. So:
   (`GitService.receivePack`).
 - Serving a fetch materializes forward from the log when the local cache's
   recorded seq is behind the index.
-- A crash between the commit and the local write leaves the cache *behind* the
+- A crash between the commit and the local write leaves the cache _behind_ the
   log, which the next materialization repairs.
 
 Reversing those two steps is unrecoverable: a failed commit would leave a

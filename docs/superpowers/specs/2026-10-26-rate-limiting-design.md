@@ -45,13 +45,13 @@ This work gives Ghost one rate limiter, backed by Redis, that every transport co
 
 Names and meanings are GitHub's:
 
-| Header | Value |
-|---|---|
-| `X-RateLimit-Limit` | The budget's size, e.g. `120` |
-| `X-RateLimit-Remaining` | Requests left in the current window, after this one |
-| `X-RateLimit-Used` | Requests used in the current window, including this one |
-| `X-RateLimit-Reset` | When the window resets, as Unix epoch **seconds** (GitHub's format; `@nestjs/throttler` sends seconds-until-reset by default, which is wrong here) |
-| `X-RateLimit-Resource` | Which budget: `core` for the main one, `search` for expensive reads, `auth` for sign-in and friends, `git` for git over HTTP |
+| Header                  | Value                                                                                                                                              |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `X-RateLimit-Limit`     | The budget's size, e.g. `120`                                                                                                                      |
+| `X-RateLimit-Remaining` | Requests left in the current window, after this one                                                                                                |
+| `X-RateLimit-Used`      | Requests used in the current window, including this one                                                                                            |
+| `X-RateLimit-Reset`     | When the window resets, as Unix epoch **seconds** (GitHub's format; `@nestjs/throttler` sends seconds-until-reset by default, which is wrong here) |
+| `X-RateLimit-Resource`  | Which budget: `core` for the main one, `search` for expensive reads, `auth` for sign-in and friends, `git` for git over HTTP                       |
 
 When a request draws from more than one budget (an expensive read draws from `core` and `search`), the headers show the budget with the fewest requests remaining.
 
@@ -72,16 +72,16 @@ A fixed one-minute window per caller per budget, started by the caller's first r
 
 ## Budgets and defaults
 
-| Budget | Key | Default | Env var |
-|---|---|---|---|
-| `core`, signed in | account id | 120/min | `RATE_LIMIT_PER_MINUTE` |
-| `core`, anonymous | client IP | 30/min | `RATE_LIMIT_ANONYMOUS_PER_MINUTE` |
-| `search` (code search, path list, source archives, diffs: Ghost's `GET pulls/compare`, `GET pulls/compare/patch`, `GET pulls/:number/files`, and GitHub REST's `GET pulls/:number/files` and its `.diff`/`.patch` media types) | account id, else IP | 30/min | `RATE_LIMIT_SEARCH_PER_MINUTE` |
-| `auth`, sign-in attempts | client IP | 5/min | `RATE_LIMIT_SIGN_IN_PER_MINUTE` |
-| `auth`, failed sign-ins | client IP | 3/min (builder's call on exact number) | `RATE_LIMIT_FAILED_SIGN_IN_PER_MINUTE` |
-| `auth`, sign-up and password reset | client IP | 3/min | `RATE_LIMIT_SIGN_UP_PER_MINUTE` |
-| `web`, the web app rendering pages | account id, else the forwarded client IP | 300/min signed in, 120/min anonymous (my call on the numbers) | `RATE_LIMIT_WEB_PER_MINUTE`, `RATE_LIMIT_WEB_ANONYMOUS_PER_MINUTE` |
-| `git` over HTTP and SSH | account id, else IP | 60/min | `RATE_LIMIT_GIT_PER_MINUTE` |
+| Budget                                                                                                                                                                                                                         | Key                                      | Default                                                       | Env var                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `core`, signed in                                                                                                                                                                                                              | account id                               | 120/min                                                       | `RATE_LIMIT_PER_MINUTE`                                            |
+| `core`, anonymous                                                                                                                                                                                                              | client IP                                | 30/min                                                        | `RATE_LIMIT_ANONYMOUS_PER_MINUTE`                                  |
+| `search` (code search, path list, source archives, diffs: Ghost's `GET pulls/compare`, `GET pulls/compare/patch`, `GET pulls/:number/files`, and GitHub REST's `GET pulls/:number/files` and its `.diff`/`.patch` media types) | account id, else IP                      | 30/min                                                        | `RATE_LIMIT_SEARCH_PER_MINUTE`                                     |
+| `auth`, sign-in attempts                                                                                                                                                                                                       | client IP                                | 5/min                                                         | `RATE_LIMIT_SIGN_IN_PER_MINUTE`                                    |
+| `auth`, failed sign-ins                                                                                                                                                                                                        | client IP                                | 3/min (builder's call on exact number)                        | `RATE_LIMIT_FAILED_SIGN_IN_PER_MINUTE`                             |
+| `auth`, sign-up and password reset                                                                                                                                                                                             | client IP                                | 3/min                                                         | `RATE_LIMIT_SIGN_UP_PER_MINUTE`                                    |
+| `web`, the web app rendering pages                                                                                                                                                                                             | account id, else the forwarded client IP | 300/min signed in, 120/min anonymous (my call on the numbers) | `RATE_LIMIT_WEB_PER_MINUTE`, `RATE_LIMIT_WEB_ANONYMOUS_PER_MINUTE` |
+| `git` over HTTP and SSH                                                                                                                                                                                                        | account id, else IP                      | 60/min                                                        | `RATE_LIMIT_GIT_PER_MINUTE`                                        |
 
 Plus `REDIS_URL`, required, and `WEB_API_SECRET` (see "The web app").
 

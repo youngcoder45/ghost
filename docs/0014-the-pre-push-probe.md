@@ -48,7 +48,7 @@ The probe is where git expects to be challenged. When the Basic auth guard lands
 ([0011](0011-deferred.md)), it must run on the probe and return `401` with
 `WWW-Authenticate: Basic realm="Ghost"` — that is the whole reason the probe
 exists. Skipping auth for flush-only bodies would defeat it, so the probe
-short-circuit sits *after* guards, inside the handler, not in middleware.
+short-circuit sits _after_ guards, inside the handler, not in middleware.
 
 ## Note on `upload-pack`
 

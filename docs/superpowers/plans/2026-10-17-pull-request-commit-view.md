@@ -32,10 +32,12 @@
 ### Task 1: Thread placement over a patch
 
 **Files:**
+
 - Create: `apps/web/src/lib/review-placement.ts`
 - Test: `apps/web/src/lib/review-placement.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `additionRanges(patch: string): Map<string, [start: number, end: number][]>`: the new-file line ranges of each file's hunks, keyed by the `+++ b/` path. A deleted file (`+++ /dev/null`) has no entry.
   - `placeThreads<T extends { path: string; side: "additions" | "deletions"; line: number }>(threads: T[], patch: string): { placed: T[]; unplaced: T[] }`
@@ -74,7 +76,10 @@ diff --git a/gone.js b/gone.js
 
 describe("additionRanges", () => {
   it("reads each hunk's new-file range, defaulting a missing count to 1", () => {
-    expect(additionRanges(patch).get("src/greet.js")).toEqual([[1, 13], [48, 49]]);
+    expect(additionRanges(patch).get("src/greet.js")).toEqual([
+      [1, 13],
+      [48, 49],
+    ]);
   });
   it("keys a renamed file by its new path and skips a deleted one", () => {
     expect(additionRanges(patch).get("renamed.js")).toEqual([[3, 5]]);
@@ -83,14 +88,24 @@ describe("additionRanges", () => {
 });
 
 describe("placeThreads", () => {
-  const at = (path: string, line: number, side: "additions" | "deletions" = "additions") => ({ path, line, side });
+  const at = (
+    path: string,
+    line: number,
+    side: "additions" | "deletions" = "additions",
+  ) => ({ path, line, side });
   it("places an additions thread whose line is inside a hunk", () => {
-    const { placed, unplaced } = placeThreads([at("src/greet.js", 9), at("src/greet.js", 20)], patch);
+    const { placed, unplaced } = placeThreads(
+      [at("src/greet.js", 9), at("src/greet.js", 20)],
+      patch,
+    );
     expect(placed).toEqual([at("src/greet.js", 9)]);
     expect(unplaced).toEqual([at("src/greet.js", 20)]);
   });
   it("never places a deletions-side thread or one on a file the commit does not touch", () => {
-    const { placed } = placeThreads([at("src/greet.js", 2, "deletions"), at("other.js", 1)], patch);
+    const { placed } = placeThreads(
+      [at("src/greet.js", 2, "deletions"), at("other.js", 1)],
+      patch,
+    );
     expect(placed).toEqual([]);
   });
 });
@@ -122,6 +137,7 @@ git commit -m "place review threads on the lines a commit's patch shows"
 ### Task 2: Shared pieces: commit header, thread card, commit links
 
 **Files:**
+
 - Create: `apps/web/src/components/repositories/commit-header.tsx`, extracted from `apps/web/src/app/[username]/[repo]/commit/[hash]/page.tsx:29-55`
 - Modify: `apps/web/src/app/[username]/[repo]/commit/[hash]/page.tsx`: use `CommitHeader`
 - Modify: `apps/web/src/components/pull-requests/review.tsx:121-142`: extract the bordered thread block into an exported `ThreadCard`
@@ -130,6 +146,7 @@ git commit -m "place review threads on the lines a commit's patch shows"
 - Modify: `apps/web/src/app/[username]/[repo]/pull/[number]/pull-request-nav.tsx:30`
 
 **Interfaces:**
+
 - Produces:
   - `CommitHeader({ commit, browseHref, children? }: { commit: CommitDetail; browseHref: string; children?: ReactNode })`. `CommitDetail` is the `/commits/{sha}` response type. `children` renders at the right of the title row, which is where Task 3 puts its prev/next links.
   - `ThreadCard({ thread, headSha, pending?, ...viewing })`: the path/lines header, the `Outdated` badge, the `DiffHunk`, then `ReviewThread`. It renders exactly as the timeline does today.
@@ -165,21 +182,25 @@ git commit -am "share the commit header and review thread card; link pull reques
 ### Task 3: The pull request commit page
 
 **Files:**
+
 - Create: `apps/web/src/app/[username]/[repo]/pull/[number]/commits/[sha]/page.tsx`
 - Create: `apps/web/src/app/[username]/[repo]/pull/[number]/commits/[sha]/loading.tsx`, copied from `../loading.tsx`
 
 **Interfaces:**
+
 - Consumes: `placeThreads` (Task 1). `CommitHeader`, `ThreadCard` and `CommitList.commitHref` (Task 2). `ReviewThread`, `FileDiffs`, `CommitChecks`.
 
 - [ ] **Step 1: Load the data**
 
 Fetch these in parallel:
+
 - the pull request
 - `pulls/{number}/commits` with `limit: 100`
 - the timeline
 - the pending review, when signed in
 
 Then:
+
 - Resolve the commit repository: the head, or the base when the head is gone, as in the Commits tab.
 - If `<sha>` is not in the commits → `notFound()`. Add `// ponytail: first 100 commits only; page through when a request outgrows it.`
 - Fetch `/api/repositories/{owner}/{slug}/commits/{sha}`, plus that repository's `/commits/{sha}/patch` as text, server-side.

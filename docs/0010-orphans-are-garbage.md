@@ -4,7 +4,7 @@
 
 ## Decision
 
-The entry upload happens *outside* the retry loop and is never rolled back. An
+The entry upload happens _outside_ the retry loop and is never rolled back. An
 entry that no index references is dead weight to be swept later, and is not an
 error condition.
 

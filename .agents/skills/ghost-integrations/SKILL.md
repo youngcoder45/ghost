@@ -1,4 +1,5 @@
 ---
+
 name: ghost-integrations
 description: Build software that talks to Ghost, the GitHub-compatible code host. Use when writing or porting an OAuth app, a webhook receiver, a Ghost App (bot, like a GitHub App), or a Probot or Octokit integration against Ghost.
 ---

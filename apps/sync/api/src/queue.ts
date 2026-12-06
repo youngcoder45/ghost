@@ -29,7 +29,13 @@ export function createQueue({
 
   const execute = async (held: ClaimedJob) => {
     // The lease outlives a crashed worker by at most `leaseMs`; renewing it keeps a long job (a first backfill) from being claimed twice.
-    const heartbeat = setInterval(() => store.extendJob(held, leaseMs).catch((error) => onError(held.syncId, error)), leaseMs / 3);
+    const heartbeat = setInterval(
+      () =>
+        store
+          .extendJob(held, leaseMs)
+          .catch((error) => onError(held.syncId, error)),
+      leaseMs / 3,
+    );
     try {
       await run(held.syncId, held.action);
     } catch (error) {

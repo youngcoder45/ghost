@@ -1,9 +1,7 @@
 {
   "uid": "ghost-overview",
   "title": "Ghost",
-  "tags": [
-    "ghost"
-  ],
+  "tags": ["ghost"],
   "timezone": "browser",
   "schemaVersion": 39,
   "refresh": "30s",
@@ -131,10 +129,7 @@
       "options": {
         "legend": {
           "displayMode": "table",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ],
+          "calcs": ["lastNotNull", "max"],
           "placement": "right"
         }
       },
@@ -421,9 +416,7 @@
         "graphMode": "area",
         "colorMode": "value",
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         }
@@ -461,9 +454,7 @@
         "graphMode": "area",
         "colorMode": "value",
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         }
@@ -500,9 +491,7 @@
         "graphMode": "area",
         "colorMode": "value",
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         }
@@ -539,9 +528,7 @@
         "graphMode": "area",
         "colorMode": "value",
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         }
@@ -578,9 +565,7 @@
         "graphMode": "area",
         "colorMode": "value",
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         }
@@ -617,9 +602,7 @@
         "graphMode": "area",
         "colorMode": "value",
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         }

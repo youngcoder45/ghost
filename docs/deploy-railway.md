@@ -3,12 +3,12 @@
 Ghost is a Bun/Turborepo monorepo with two long-running services plus two pieces
 of infrastructure:
 
-| Piece            | What it is                   | On Railway                              |
-| ---------------- | ---------------------------- | --------------------------------------- |
-| `apps/api`       | NestJS + git smart-HTTP      | Service, `apps/api/Dockerfile`          |
-| `apps/web`       | Next.js                      | Service, `apps/web/Dockerfile`          |
-| Postgres         | Everything except git objects | Railway Postgres database              |
-| S3 bucket        | The git object log (WAL)      | External: Cloudflare R2, Tigris, MinIO  |
+| Piece      | What it is                    | On Railway                             |
+| ---------- | ----------------------------- | -------------------------------------- |
+| `apps/api` | NestJS + git smart-HTTP       | Service, `apps/api/Dockerfile`         |
+| `apps/web` | Next.js                       | Service, `apps/web/Dockerfile`         |
+| Postgres   | Everything except git objects | Railway Postgres database              |
+| S3 bucket  | The git object log (WAL)      | External: Cloudflare R2, Tigris, MinIO |
 
 All of it is declared in `.railway/railway.ts`.
 
@@ -33,7 +33,7 @@ const api = service("api", {
   preDeploy: "node packages/db/dist/migrate.js",
   healthcheck: "/api",
   domains: [API_DOMAIN],
-  env: { DATABASE_URL: db.env.DATABASE_URL, /* … */ },
+  env: { DATABASE_URL: db.env.DATABASE_URL /* … */ },
 });
 ```
 
@@ -63,8 +63,8 @@ railway variables --service api \
 ```
 
 Custom domains are the one thing configuration cannot create — `railway config
-apply` rejects them with *"Custom-domain registration is not supported by
-Railway configuration"*. Add both in the dashboard, then pull what Railway now
+apply` rejects them with _"Custom-domain registration is not supported by
+Railway configuration"_. Add both in the dashboard, then pull what Railway now
 knows:
 
 ```sh
@@ -77,14 +77,14 @@ railway config pull
 
 ### `api`
 
-| Variable                | Source                                                  |
-| ----------------------- | ------------------------------------------------------- |
-| `DATABASE_URL`          | referenced from the Postgres resource                    |
-| `BETTER_AUTH_URL`       | `https://<API_DOMAIN>`                                   |
-| `AUTH_TRUSTED_ORIGINS`  | `https://<WEB_DOMAIN>`                                   |
-| `AUTH_COOKIE_DOMAIN`    | `.<ROOT_DOMAIN>` — see *Cookies* below                   |
-| `S3_BUCKET`             | `ghost` — **create the bucket yourself**, the app does not |
-| `BETTER_AUTH_SECRET`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `preserve()`: set by hand |
+| Variable                                                                        | Source                                                     |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `DATABASE_URL`                                                                  | referenced from the Postgres resource                      |
+| `BETTER_AUTH_URL`                                                               | `https://<API_DOMAIN>`                                     |
+| `AUTH_TRUSTED_ORIGINS`                                                          | `https://<WEB_DOMAIN>`                                     |
+| `AUTH_COOKIE_DOMAIN`                                                            | `.<ROOT_DOMAIN>` — see _Cookies_ below                     |
+| `S3_BUCKET`                                                                     | `ghost` — **create the bucket yourself**, the app does not |
+| `BETTER_AUTH_SECRET`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `preserve()`: set by hand                                  |
 
 `PORT` is injected by Railway and the server prefers it over `API_PORT`.
 
@@ -140,15 +140,15 @@ there, what one release asset may be, and what pull requests may copy into a
 base repository. A `storage_limit` row overrides the first three for one
 account. Sizes are bytes or binary units (`1073741824`, `1gb`, `500mb`):
 
-| Variable                  | Effect                                                              |
-| ------------------------- | ------------------------------------------------------------------- |
-| `STORAGE_QUOTA_BYTES`     | Most each account may store outside forks, Git LFS objects and release assets aside: a user, or an organization for its repositories. Empty (the default) means unlimited. |
-| `FORK_STORAGE_QUOTA_BYTES` | Most each account may store in forks, their Git LFS objects and release assets included. Empty means unlimited. |
-| `LFS_STORAGE_QUOTA_BYTES` | Most each account may store in Git LFS objects outside forks. Empty means unlimited. |
-| `ASSET_STORAGE_QUOTA_BYTES` | Most each account may store in release assets outside forks, plus, for a user, the files they attach to issues and comments. Empty means unlimited. |
-| `RELEASE_ASSET_MAX_BYTES` | Largest single asset. `2gb` unless set, and never above `5gb`.       |
-| `PULL_REF_MAX_BYTES`      | Most one update of a pull request's `refs/pull/<n>/head` may copy into the base repository. Empty means unlimited. |
-| `PULL_REF_UNMERGED_MAX_BYTES` | Most one author's unmerged pull requests may hold in base repositories altogether. Empty means unlimited. |
+| Variable                      | Effect                                                                                                                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STORAGE_QUOTA_BYTES`         | Most each account may store outside forks, Git LFS objects and release assets aside: a user, or an organization for its repositories. Empty (the default) means unlimited. |
+| `FORK_STORAGE_QUOTA_BYTES`    | Most each account may store in forks, their Git LFS objects and release assets included. Empty means unlimited.                                                            |
+| `LFS_STORAGE_QUOTA_BYTES`     | Most each account may store in Git LFS objects outside forks. Empty means unlimited.                                                                                       |
+| `ASSET_STORAGE_QUOTA_BYTES`   | Most each account may store in release assets outside forks, plus, for a user, the files they attach to issues and comments. Empty means unlimited.                        |
+| `RELEASE_ASSET_MAX_BYTES`     | Largest single asset. `2gb` unless set, and never above `5gb`.                                                                                                             |
+| `PULL_REF_MAX_BYTES`          | Most one update of a pull request's `refs/pull/<n>/head` may copy into the base repository. Empty means unlimited.                                                         |
+| `PULL_REF_UNMERGED_MAX_BYTES` | Most one author's unmerged pull requests may hold in base repositories altogether. Empty means unlimited.                                                                  |
 
 A value the server cannot read stops it at boot rather than silently lifting
 the limit. Lowering the quota deletes nothing: an account over it can still
@@ -157,9 +157,9 @@ read and delete its files, and cannot upload until it is back under. See
 
 ### `web`
 
-| Variable                | Source                          |
-| ----------------------- | ------------------------------- |
-| `NEXT_PUBLIC_API_URL`   | `https://<API_DOMAIN>`          |
+| Variable              | Source                 |
+| --------------------- | ---------------------- |
+| `NEXT_PUBLIC_API_URL` | `https://<API_DOMAIN>` |
 
 `NEXT_PUBLIC_*` is inlined at **build** time. Railway exposes service variables
 to Dockerfile builds only through `ARG`, which `apps/web/Dockerfile` declares —

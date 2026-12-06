@@ -7,6 +7,7 @@
 **Goal:** Every Ghost App can sign Ghost users in, the way a GitHub App does. Its website gets `ghu_`/`ghr_` tokens that act as the user, limited to what both the app and the user may do, on repositories the app is installed on. The work is labelled "via app" and can be listed, checked and revoked.
 
 **Architecture:**
+
 - **One OAuth path for both kinds of app.** Each Ghost App gets an `oauth_client` row from the oauth-provider plugin, linked by `app.oauth_client_id`. It is registered as a public client (`token_endpoint_auth_method: 'none'`, `require_pkce: false`). `/login/oauth/authorize`, `/login/device/code` and `/login/oauth/access_token` then serve Ghost Apps with no new routes.
   - Ghost checks the app's own client secrets (`app_client_secret`, sha256) before it calls the plugin.
   - `findOauthApp` gains `ghostAppId`, and `OauthService.mint` mints a `ghu_` token instead of an API key when it is set.
@@ -50,36 +51,38 @@
 
 ## File Structure
 
-| Path | Responsibility |
-|---|---|
-| `packages/db/src/schema/apps.ts` | `app.oauthClientId`, `app.requestOauthOnInstall`; `app_client_secret`; `app_user_token` |
-| `packages/db/src/schema/{issues,pull-requests,commit-statuses}.ts` | `viaAppId` columns |
-| `apps/api/src/lib/apps/user-token.ts` | `USER_TOKEN`, `generateUserToken`, `generateUserRefreshToken`, `hashUserToken` (pure) |
-| `apps/api/src/lib/apps/user-token-context.ts` | `userToServerCaller` AsyncLocalStorage, `UserToServerCaller` type |
-| `apps/api/src/lib/github/refresh-tokens.ts` | `issueRefreshToken` takes the token to store |
-| `apps/api/src/lib/github/oauth-apps.ts` | `OauthApp.ghostAppId` |
-| `apps/api/src/services/apps/app-clients.service.ts` | Creates the app's `oauth_client`, client secrets, Basic-auth check |
-| `apps/api/src/services/apps/user-tokens.service.ts` | Mint, verify, revoke `ghu_` tokens |
-| `apps/api/src/github/oauth/oauth.service.ts` | Ghost App branch in secret check, mint and refresh |
-| `apps/api/src/github/auth/github-auth.middleware.ts`, `git/middleware/git-basic-auth/*` | Recognise `ghu_` |
-| `apps/api/src/auth/app-permission.guard.ts` | User-to-server branch |
-| `apps/api/src/github/rest/app/user-installations.controller.ts` | `GET /user/installations[/:id/repositories]` |
-| `apps/api/src/github/rest/app/applications.controller.ts` | `POST/DELETE /applications/:client_id/token`, `DELETE .../grant` |
-| `apps/api/src/resources/apps/*` | Client secrets, callback URLs, switches |
-| `apps/api/src/resources/oauth-apps/oauth-apps.service.ts` | Authorized apps include Ghost Apps |
-| `apps/web/src/components/apps/*`, `components/users/user-link.tsx`, authorized-apps page | Settings, "via" label |
+| Path                                                                                     | Responsibility                                                                          |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `packages/db/src/schema/apps.ts`                                                         | `app.oauthClientId`, `app.requestOauthOnInstall`; `app_client_secret`; `app_user_token` |
+| `packages/db/src/schema/{issues,pull-requests,commit-statuses}.ts`                       | `viaAppId` columns                                                                      |
+| `apps/api/src/lib/apps/user-token.ts`                                                    | `USER_TOKEN`, `generateUserToken`, `generateUserRefreshToken`, `hashUserToken` (pure)   |
+| `apps/api/src/lib/apps/user-token-context.ts`                                            | `userToServerCaller` AsyncLocalStorage, `UserToServerCaller` type                       |
+| `apps/api/src/lib/github/refresh-tokens.ts`                                              | `issueRefreshToken` takes the token to store                                            |
+| `apps/api/src/lib/github/oauth-apps.ts`                                                  | `OauthApp.ghostAppId`                                                                   |
+| `apps/api/src/services/apps/app-clients.service.ts`                                      | Creates the app's `oauth_client`, client secrets, Basic-auth check                      |
+| `apps/api/src/services/apps/user-tokens.service.ts`                                      | Mint, verify, revoke `ghu_` tokens                                                      |
+| `apps/api/src/github/oauth/oauth.service.ts`                                             | Ghost App branch in secret check, mint and refresh                                      |
+| `apps/api/src/github/auth/github-auth.middleware.ts`, `git/middleware/git-basic-auth/*`  | Recognise `ghu_`                                                                        |
+| `apps/api/src/auth/app-permission.guard.ts`                                              | User-to-server branch                                                                   |
+| `apps/api/src/github/rest/app/user-installations.controller.ts`                          | `GET /user/installations[/:id/repositories]`                                            |
+| `apps/api/src/github/rest/app/applications.controller.ts`                                | `POST/DELETE /applications/:client_id/token`, `DELETE .../grant`                        |
+| `apps/api/src/resources/apps/*`                                                          | Client secrets, callback URLs, switches                                                 |
+| `apps/api/src/resources/oauth-apps/oauth-apps.service.ts`                                | Authorized apps include Ghost Apps                                                      |
+| `apps/web/src/components/apps/*`, `components/users/user-link.tsx`, authorized-apps page | Settings, "via" label                                                                   |
 
 ---
 
 ### Task 1: Each app gets a client: schema, client secrets, settings
 
 **Files:**
+
 - Modify: `packages/db/src/schema/apps.ts` and the generated migration
 - Create: `apps/api/src/services/apps/app-clients.service.ts`
 - Modify: `apps/api/src/resources/apps/{apps.service.ts,apps.controller.ts,dto/app.dto.ts,apps.module.ts}`, `apps/api/src/lib/apps/{apps.errors.ts,delete-apps.ts}`
 - Test: `apps/api/test/apps.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - Schema:
     - `app.oauthClientId: text references oauth_client.client_id unique, nullable`
@@ -87,7 +90,7 @@
     - `app_client_secret(id 'acs_', appId cascade, secretHash unique, lastEight, createdAt)`
     - `app_user_token(id 'aut_', tokenHash unique, appId cascade, userId cascade, expiresAt nullable, createdAt)`, indexed on `(appId, userId)`
     - `viaAppId: text references app.id on delete set null` on `issue`, `issue_comment`, `pull_request_review`, `pull_request_review_comment` and `commit_status`
-    All in one migration.
+      All in one migration.
   - `AppClientsService.clientOf(appId: string): Promise<string>`: the app's client id, creating the public `oauth_client` row on first call. Its name, URI, callbacks, `metadata.appId`, `metadata.expireUserTokens` and `metadata.deviceFlow` come from the app.
   - `AppClientsService.authenticate(clientId: string, secret: string): Promise<{ appId: string } | null>`.
   - `AppClientsService.createSecret(appId) → { id, clientSecret, lastEight, createdAt }` and `removeSecret(appId, id)`.
@@ -115,11 +118,13 @@
 ### Task 2: `ghu_`/`ghr_` tokens from the web flow, device flow and refresh
 
 **Files:**
+
 - Create: `apps/api/src/lib/apps/user-token.ts` (+ `user-token.spec.ts`), `apps/api/src/services/apps/user-tokens.service.ts`
 - Modify: `apps/api/src/lib/github/{oauth-apps.ts,refresh-tokens.ts}`, `apps/api/src/github/oauth/oauth.service.ts`
 - Test: `apps/api/test/github-app-user-tokens.e2e-spec.ts`. Copy the authorize→consent→code helpers from `github-oauth-web.e2e-spec.ts` and the device helpers from `github-oauth.e2e-spec.ts`.
 
 **Interfaces:**
+
 - Consumes: Task 1's `clientOf`, `authenticate`, `app_user_token`.
 - Produces:
   - `USER_TOKEN = /^ghu_[A-Za-z0-9]{36}$/`, `generateUserToken()`, `generateUserRefreshToken()`, `hashUserToken(token)`.
@@ -152,11 +157,13 @@
 ### Task 3: What a `ghu_` token may reach
 
 **Files:**
+
 - Create: `apps/api/src/lib/apps/user-token-context.ts`
 - Modify: `apps/api/src/github/auth/{github-auth.middleware.ts,github-request.ts}`, `apps/api/src/git/middleware/git-basic-auth/git-basic-auth.middleware.ts`, `apps/api/src/auth/app-permission.guard.ts`, `apps/api/src/services/apps/installation-access.service.ts`, `apps/api/src/auth/api-key-auth.guard.ts` (refuse `ghu_` on Ghost's own API)
 - Test: `apps/api/test/app-user-permissions.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: `UserTokensService.verify`, `installationCovers`, `grants`.
 - Produces:
   - `userToServerCaller: AsyncLocalStorage<UserToServerCaller>`.
@@ -185,11 +192,13 @@
 ### Task 4: `/user/installations`, checking and revoking
 
 **Files:**
+
 - Create: `apps/api/src/github/rest/app/{user-installations.controller.ts,applications.controller.ts}` and their services/DTOs, following `installations.controller.ts`
 - Modify: `apps/api/src/resources/oauth-apps/oauth-apps.service.ts` (`listAuthorized`, `revokeAuthorized`), `apps/api/src/services/apps/user-tokens.service.ts`
 - Test: `apps/api/test/github-app-user-tokens.e2e-spec.ts`, `apps/api/test/oauth-app-access.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - `GET /api/v3/user/installations` → `{ total_count, installations: [GitHub installation object] }`.
   - `GET /api/v3/user/installations/:installation_id/repositories` → `{ total_count, repository_selection, repositories: [GitHub repository] }`.
@@ -216,10 +225,12 @@
 ### Task 5: "via app" attribution
 
 **Files:**
+
 - Modify: `apps/api/src/resources/issues/issues.service.ts`, `apps/api/src/resources/pull-requests/reviews.service.ts`, `apps/api/src/resources/commit-statuses/commit-statuses.service.ts`, the native DTOs/selects for issues, comments, reviews, review comments and statuses, and the GitHub REST serializers for issues and issue comments (`performed_via_github_app`)
 - Test: `apps/api/test/app-attribution.e2e-spec.ts`, `apps/api/test/app-rulesets.e2e-spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - `viaApp: { slug: string; name: string; logoUrl: string | null } | null` on the native issue, comment, review, review comment and status DTOs.
   - `performed_via_github_app: GitHub app object | null` on REST issues and issue comments.
@@ -239,10 +250,12 @@
 ### Task 6: User authorization during installation
 
 **Files:**
+
 - Modify: `apps/api/src/resources/installations/installations.service.ts` (`redirectUrl`)
 - Test: `apps/api/test/apps-installations.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1's `requestOauthOnInstall`, `clientOf` and callback URLs.
 - Produces: when `requestOauthOnInstall` is on, `InstallationDTO.redirectUrl` is `${api}/login/oauth/authorize?client_id=<clientId>&redirect_uri=<first callback with installation_id=<numericId>&setup_action=install appended>`. Otherwise it is today's setup-URL or settings redirect. `callbackMatches` must accept the appended query; check `lib/github/callback.ts`, and widen it only to ignore a query the registered callback lacks, as GitHub does.
 
@@ -258,6 +271,7 @@
 ### Task 7: Web
 
 **Files:**
+
 - Modify: `apps/web/src/components/apps/{app-fields.tsx,app-detail.tsx,actions.ts}` and create `app-client-secrets.tsx` (shaped like `app-private-keys.tsx`)
 - Modify: `apps/web/src/components/users/user-link.tsx` (`via?: { slug: string; name: string }` renders "via <name>", linking to `/apps/<slug>`), plus the issue, comment, review and status components that render an author
 - Modify: `apps/web/src/app/settings/authorized-apps/*` (Ghost Apps listed alongside OAuth apps)

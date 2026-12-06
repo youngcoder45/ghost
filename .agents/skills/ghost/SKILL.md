@@ -1,4 +1,5 @@
 ---
+
 name: ghost
 description: Ghost is a GitHub-compatible code host. Use when a URL, git remote or host contains `ghost.procrastinator.fyi` (or another Ghost instance's `web.`/`api.` hosts), when the user mentions Ghost as where their code lives, or before cloning, reading or changing a repository, issue, pull request or release hosted on Ghost.
 ---
@@ -11,11 +12,11 @@ Ghost is a code host that speaks GitHub's API. Treat a Ghost repository like a G
 
 The hosted instance lives under `ghost.procrastinator.fyi`. Each subdomain has one job:
 
-| Host | For |
-|---|---|
-| `web.ghost.procrastinator.fyi` | People in a browser. Pages are HTML for humans. |
-| `api.ghost.procrastinator.fyi` | Every tool: `git` clone/fetch/push, `gh`, REST at `/api/v3`, GraphQL at `/api/graphql`. |
-| `docs.ghost.procrastinator.fyi` | Reference for using Ghost. |
+| Host                             | For                                                                                            |
+| -------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `web.ghost.procrastinator.fyi`   | People in a browser. Pages are HTML for humans.                                                |
+| `api.ghost.procrastinator.fyi`   | Every tool: `git` clone/fetch/push, `gh`, REST at `/api/v3`, GraphQL at `/api/graphql`.        |
+| `docs.ghost.procrastinator.fyi`  | Reference for using Ghost.                                                                     |
 | `learn.ghost.procrastinator.fyi` | Guides for contributing to Ghost's own source code. Read it only when working on Ghost itself. |
 
 Self-hosted instances follow the same pattern: `web.<domain>` for people, `api.<domain>` for tools. Wherever this skill says `api.ghost.procrastinator.fyi`, use the instance's `api.` host.
@@ -24,12 +25,12 @@ Self-hosted instances follow the same pattern: `web.<domain>` for people, `api.<
 
 A link the user pastes is usually a web URL. Translate it to the API host and act through tools:
 
-| Web URL | Tool form |
-|---|---|
+| Web URL                                           | Tool form                                                                                                                     |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `https://web.ghost.procrastinator.fyi/owner/repo` | `git clone https://api.ghost.procrastinator.fyi/owner/repo.git`, or `gh repo view -R api.ghost.procrastinator.fyi/owner/repo` |
-| `…/owner/repo/issues/12` | `gh issue view 12 -R api.ghost.procrastinator.fyi/owner/repo` |
-| `…/owner/repo/pull/34` | `gh pr view 34 -R api.ghost.procrastinator.fyi/owner/repo`; `gh pr diff 34 -R …` for the changes |
-| `…/owner/repo/blob/main/path` | clone, then read the file (the REST contents route is not served) |
+| `…/owner/repo/issues/12`                          | `gh issue view 12 -R api.ghost.procrastinator.fyi/owner/repo`                                                                 |
+| `…/owner/repo/pull/34`                            | `gh pr view 34 -R api.ghost.procrastinator.fyi/owner/repo`; `gh pr diff 34 -R …` for the changes                              |
+| `…/owner/repo/blob/main/path`                     | clone, then read the file (the REST contents route is not served)                                                             |
 
 Get repository content through `git` and `gh`. Fetching `web.` pages yields rendered HTML, so a repository rebuilt from it is incomplete and wrong; clone it instead. If a tool call fails, fix the tool call (host, auth, flags) rather than switching to the web pages.
 

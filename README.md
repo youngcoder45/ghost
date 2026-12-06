@@ -55,14 +55,14 @@ Not built yet: webhooks (in progress), Git LFS, CI.
 
 ## Stack
 
-| Layer    | Choice                                                |
-| -------- | ----------------------------------------------------- |
-| Web      | Next.js 16, React 19, Tailwind, shadcn/ui             |
-| API      | NestJS 12, OpenAPI client generated for the web       |
-| Database | Postgres, Drizzle                                     |
-| Storage  | S3-compatible bucket (RustFS locally)                 |
-| Search   | Zoekt                                                 |
-| Runtime  | Bun, Turborepo workspace                              |
+| Layer    | Choice                                          |
+| -------- | ----------------------------------------------- |
+| Web      | Next.js 16, React 19, Tailwind, shadcn/ui       |
+| API      | NestJS 12, OpenAPI client generated for the web |
+| Database | Postgres, Drizzle                               |
+| Storage  | S3-compatible bucket (RustFS locally)           |
+| Search   | Zoekt                                           |
+| Runtime  | Bun, Turborepo workspace                        |
 
 ## Self-hosting
 

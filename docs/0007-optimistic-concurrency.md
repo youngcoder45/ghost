@@ -31,7 +31,7 @@ under concurrency.
 ## Git supplies the precondition
 
 This is not an invented protocol. `receive-pack` sends `<old-oid> <new-oid>
-<ref>` per command. That `old-oid` *is* the compare. The design relocates git's
+<ref>` per command. That `old-oid` _is_ the compare. The design relocates git's
 own compare-and-swap from a local file lock to object storage; it does not add
 new semantics.
 

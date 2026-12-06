@@ -8,12 +8,18 @@ import { FlaggedRefs } from "@/components/syncs/flagged-refs.tsx";
 import { RepositoryPair } from "@/components/syncs/repository-pair.tsx";
 import { SyncControls } from "@/components/syncs/sync-controls.tsx";
 import { SyncHealth } from "@/components/syncs/sync-health.tsx";
-import { SyncStats, SyncStatsSkeleton } from "@/components/syncs/sync-stats.tsx";
+import {
+  SyncStats,
+  SyncStatsSkeleton,
+} from "@/components/syncs/sync-stats.tsx";
 import { Callout } from "@/components/ui/callout.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { api, type SyncDetail } from "@/lib/api.ts";
 
-export const Route = createFileRoute("/syncs/$id")({ ssr: false, component: SyncPage });
+export const Route = createFileRoute("/syncs/$id")({
+  ssr: false,
+  component: SyncPage,
+});
 
 /** A backfill or a fresh webhook changes the page while it is open. */
 const REFRESH_MS = 10_000;
@@ -31,9 +37,18 @@ function SyncPage() {
 }
 
 function SyncView({ id }: { id: string }) {
-  const detail = useQuery({ queryKey: ["sync", id], queryFn: () => api<SyncDetail>(`/api/syncs/${id}`), refetchInterval: REFRESH_MS });
+  const detail = useQuery({
+    queryKey: ["sync", id],
+    queryFn: () => api<SyncDetail>(`/api/syncs/${id}`),
+    refetchInterval: REFRESH_MS,
+  });
 
-  if (detail.error) return <Callout tone="danger" title="This sync could not be loaded">{detail.error.message}</Callout>;
+  if (detail.error)
+    return (
+      <Callout tone="danger" title="This sync could not be loaded">
+        {detail.error.message}
+      </Callout>
+    );
   if (!detail.data) return <SyncViewSkeleton />;
 
   const { sync, flagged, counts, activity, installUrl, webUrl } = detail.data;
@@ -41,7 +56,12 @@ function SyncView({ id }: { id: string }) {
     <div className="flex flex-col gap-10">
       <header className="flex flex-col gap-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <RepositoryPair ghost={sync.ghostFullName} github={sync.githubFullName} webUrl={webUrl} size="lg" />
+          <RepositoryPair
+            ghost={sync.ghostFullName}
+            github={sync.githubFullName}
+            webUrl={webUrl}
+            size="lg"
+          />
           <SyncControls sync={sync} />
         </div>
         <SyncHealth sync={sync} installUrl={installUrl} />
