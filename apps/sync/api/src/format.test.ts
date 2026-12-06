@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mergedText, readMarker, verdictText, withMarker } from "./format.ts";
+import { mergedText, readMarker, syncedFromText, verdictText, withMarker } from "./format.ts";
 
 test("marker and attribution", () => {
   expect(withMarker("hi", "github", "coderabbitai")).toBe("<!-- ghost-sync:from=github author=coderabbitai -->\n**@coderabbitai** on GitHub:\n\nhi");
@@ -47,4 +47,9 @@ test("verdict", () => {
 test("merged", () => {
   expect(mergedText("ghost")).toBe("Merged on Ghost");
   expect(mergedText("github")).toBe("Merged on GitHub");
+});
+
+test("synced from", () => {
+  expect(syncedFromText("github", "acme/app", 5, "https://github.com/acme/app/issues/5")).toBe("Synced from [GitHub:acme/app#5](https://github.com/acme/app/issues/5)");
+  expect(syncedFromText("ghost", "acme/app", 3, "https://web.ghost.example/acme/app/pull/3")).toBe("Synced from [Ghost:acme/app#3](https://web.ghost.example/acme/app/pull/3)");
 });

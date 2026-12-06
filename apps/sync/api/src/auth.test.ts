@@ -3,21 +3,34 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
-import { createAuth, userToken } from "./auth.ts";
+import { createAuth, createUserTokens } from "./auth.ts";
 import { loadConfig } from "./config.ts";
 import * as schema from "./db/schema.ts";
 
 const url = process.env.TEST_DATABASE_URL;
 
-/** Ghost's OAuth endpoints and `/api/v3/user`, as a sign-in sees them. */
+/** Ghost's OAuth endpoints and `/api/v3/user`, as a sign-in sees them. A refresh token is spent by its first use, and a spent one is refused with a 200, as Ghost and GitHub both do. */
 function fakeGhost() {
   const seen: { tokenRequests: URLSearchParams[] } = { tokenRequests: [] };
+  const live = new Set<string>();
+  let minted = 0;
   const server = Bun.serve({
     port: 0,
     async fetch(request) {
       const path = new URL(request.url).pathname;
       if (path === "/login/oauth/access_token") {
-        seen.tokenRequests.push(new URLSearchParams(await request.text()));
+        const body = new URLSearchParams(await request.text());
+        seen.tokenRequests.push(body);
+        if (body.get("grant_type") === "refresh_token") {
+          // Ghost holds a lock on the grant while it mints, so a second refresh of the same token is refused only after the first one has its answer.
+          const spent = !live.delete(body.get("refresh_token") ?? "");
+          await Bun.sleep(spent ? 40 : 20);
+          if (spent) return Response.json({ error: "bad_refresh_token" });
+          minted++;
+          live.add(`ghr_${minted}`);
+          return Response.json({ access_token: `ghu_${minted}`, refresh_token: `ghr_${minted}`, token_type: "bearer", expires_in: 28800, scope: "" });
+        }
+        live.add("ghr_signin");
         return Response.json({ access_token: "ghu_signin", refresh_token: "ghr_signin", token_type: "bearer", expires_in: 28800, scope: "" });
       }
       if (path === "/api/v3/user") {
@@ -27,7 +40,12 @@ function fakeGhost() {
       return new Response(null, { status: 404 });
     },
   });
-  return { server, seen };
+  const reset = () => {
+    seen.tokenRequests.length = 0;
+    live.clear();
+    minted = 0;
+  };
+  return { server, seen, reset, revoke: () => live.clear() };
 }
 
 describe.skipIf(!url)("sign in with Ghost", () => {
@@ -55,13 +73,14 @@ describe.skipIf(!url)("sign in with Ghost", () => {
     GITHUB_APP_WEBHOOK_SECRET: "w",
   });
   const auth = createAuth(db, config);
+  const userToken = createUserTokens(auth, db);
 
   beforeAll(async () => {
     await migrate(db, { migrationsFolder: `${import.meta.dir}/../drizzle` });
   });
   beforeEach(async () => {
     for (const table of [schema.session, schema.account, schema.verification, schema.user]) await db.delete(table);
-    ghost.seen.tokenRequests.length = 0;
+    ghost.reset();
   });
   afterAll(async () => {
     ghost.server.stop(true);
@@ -108,13 +127,43 @@ describe.skipIf(!url)("sign in with Ghost", () => {
     expect(stored?.accountId).toBe("7");
     expect(stored?.accessToken).not.toContain("ghu_signin");
     expect(stored?.refreshToken).not.toContain("ghr_signin");
-    expect(await userToken(auth, db, user?.id ?? "", "ghost")).toBe("ghu_signin");
+    expect(await userToken(user?.id ?? "", "ghost")).toBe("ghu_signin");
+  });
+
+  /** Signs in and ages the Ghost access token past its expiry; returns the user's id. */
+  async function signInExpired() {
+    await signIn();
+    const [user] = await db.select().from(schema.user);
+    await expire();
+    return user?.id ?? "";
+  }
+  const expire = () => db.update(schema.account).set({ accessTokenExpiresAt: new Date(Date.now() - 60_000) }).where(eq(schema.account.providerId, "ghost"));
+
+  test("an expired token is refreshed, and the next expiry refreshes with the rotated refresh token", async () => {
+    const userId = await signInExpired();
+    expect(await userToken(userId, "ghost")).toBe("ghu_1");
+    await expire();
+    expect(await userToken(userId, "ghost")).toBe("ghu_2");
+  });
+
+  test("callers asking at once for an expired token share one refresh, and the link survives the next expiry", async () => {
+    const userId = await signInExpired();
+    expect(await Promise.all([1, 2, 3].map(() => userToken(userId, "ghost")))).toEqual(["ghu_1", "ghu_1", "ghu_1"]);
+    expect(ghost.seen.tokenRequests.filter((r) => r.get("grant_type") === "refresh_token")).toHaveLength(1);
+    await expire();
+    expect(await userToken(userId, "ghost")).toBe("ghu_2");
+  });
+
+  test("an expired token whose refresh Ghost refuses is null, not the expired token", async () => {
+    const userId = await signInExpired();
+    ghost.revoke();
+    expect(await userToken(userId, "ghost")).toBeNull();
   });
 
   test("userToken is null for a side the user has not linked", async () => {
     await signIn();
     const [user] = await db.select().from(schema.user);
-    expect(await userToken(auth, db, user?.id ?? "", "github")).toBeNull();
+    expect(await userToken(user?.id ?? "", "github")).toBeNull();
   });
 
   test("a Ghost account without an email cannot sign in", async () => {

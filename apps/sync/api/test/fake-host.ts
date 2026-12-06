@@ -152,6 +152,7 @@ export function createFakeHost(opts: { side: Side; origin: string; root: string;
     user: { login: item.author, id: userIdOf(item.author) },
     labels: item.labels.map((name) => labelJson(repo, name)),
     updated_at: item.updatedAt.toISOString(),
+    html_url: `${origin}/${repo.fullName}/${item.pull ? "pull" : "issues"}/${item.number}`,
     ...(item.pull ? { pull_request: { url: `${origin}/${repo.fullName}/pull/${item.number}` } } : {}),
   });
   const pullJson = (repo: Repo, item: Item) => {

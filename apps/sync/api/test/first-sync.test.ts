@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { withMarker } from "../src/format.ts";
+import { syncedFromText, withMarker } from "../src/format.ts";
 import { git } from "./fake-host.ts";
 import { BOTS, databaseUrl, startWorld, twoRepositories, type World } from "./harness.ts";
 
@@ -43,11 +43,16 @@ describe.skipIf(!databaseUrl)("pairing and the first sync", () => {
     const crash = githubItems.find((item) => item.title === "Crash on save");
     expect(crash).toMatchObject({ author: BOTS.github, body: withMarker("Steps", "ghost", "alice"), labels: ["bug"], state: "open" });
     expect(githubRepo.labels.get("bug")).toEqual({ name: "bug", color: "d73a4a", description: "Broken" });
-    expect(githubRepo.comments.find((comment) => comment.number === crash?.number)?.body).toBe(withMarker("Same here", "ghost", "carol"));
+    expect(githubRepo.comments.filter((comment) => comment.number === crash?.number).map((comment) => comment.body)).toEqual([
+      syncedFromText("ghost", "acme/app", 1, `${world.ghost.origin}/acme/app/issues/1`),
+      withMarker("Same here", "ghost", "carol"),
+    ]);
+    expect(ghostRepo.comments.filter((comment) => comment.number === 1).map((comment) => comment.body)).toEqual(["Same here"]);
     expect(githubItems.find((item) => item.title === "Old")?.state).toBe("closed");
 
     const pull = githubItems.find((item) => item.title === "Add feature");
     expect(pull?.pull).toMatchObject({ head: { ref: "feat" }, base: "main", draft: false });
+    expect(githubRepo.comments.filter((comment) => comment.number === pull?.number).map((comment) => comment.body)).toEqual([syncedFromText("ghost", "acme/app", 3, `${world.ghost.origin}/acme/app/pull/3`)]);
     const review = githubRepo.reviews.find((each) => each.number === pull?.number && each.author === BOTS.github && each.body.includes("Approved"));
     expect(review?.state).toBe("COMMENTED");
     expect(review?.body).toBe(withMarker("Approved on Ghost by @carol\n\nLGTM", "ghost", "carol"));
@@ -55,6 +60,8 @@ describe.skipIf(!databaseUrl)("pairing and the first sync", () => {
 
     const fromGithub = [...ghostRepo.items.values()].find((item) => item.title === "From GitHub");
     expect(fromGithub).toMatchObject({ author: BOTS.ghost, body: withMarker("Hello", "github", "dave") });
+    expect(ghostRepo.comments.filter((comment) => comment.number === fromGithub?.number).map((comment) => comment.body)).toEqual([syncedFromText("github", "acme-gh/app", 1, `${world.github.origin}/acme-gh/app/issues/1`)]);
+    expect(githubRepo.comments.filter((comment) => comment.number === 1)).toEqual([]);
 
     const sync = await world.store.getSync(id);
     expect(sync).toMatchObject({ status: "active", lastError: null });
@@ -123,7 +130,10 @@ describe.skipIf(!databaseUrl)("pairing and the first sync", () => {
     expect(githubRepo.reviews).toEqual([]);
     expect(githubRepo.reviewComments).toEqual([]);
     const crash = [...githubRepo.items.values()].find((item) => item.title === "Crash on save");
-    expect(githubRepo.comments.filter((comment) => comment.number === crash?.number).map((comment) => comment.body)).toEqual([withMarker("Still broken", "ghost", "carol")]);
+    expect(githubRepo.comments.filter((comment) => comment.number === crash?.number).map((comment) => comment.body)).toEqual([
+      syncedFromText("ghost", "acme/app", 1, `${world.ghost.origin}/acme/app/issues/1`),
+      withMarker("Still broken", "ghost", "carol"),
+    ]);
     // main comes across as the copied pull request's base; a branch no one touched stays behind.
     expect(world.github.sha("acme-gh/app", "refs/heads/feat")).toBe(feat);
     expect(world.github.sha("acme-gh/app", "refs/heads/main")).toBe(main);

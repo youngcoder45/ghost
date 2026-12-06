@@ -94,11 +94,11 @@ describe("syncReview", () => {
         "GET /repos/acme-gh/app/pulls/8/reviews/77": { id: 77, state: "COMMENTED", body: "hm", user: bot, commit_id: "h1" },
         "GET /repos/acme-gh/app/pulls/8/reviews/77/comments": [],
       },
-      ghost: { "POST /repos/acme/app/pulls": { number: 3 }, "POST /repos/acme/app/pulls/3/reviews": { id: 900, node_id: ghostNodeId("PRR", reviewUuid) }, "GET /repos/acme/app/pulls/3/reviews/900/comments": [] },
+      ghost: { "POST /repos/acme/app/pulls": { number: 3 }, "POST /repos/acme/app/issues/3/comments": {}, "POST /repos/acme/app/pulls/3/reviews": { id: 900, node_id: ghostNodeId("PRR", reviewUuid) }, "GET /repos/acme/app/pulls/3/reviews/900/comments": [] },
     });
     await ctx.store.setBase(ctx.sync.id, "refs/heads/main", "m1");
     await syncReview(ctx, "github", 8, "77");
-    expect(writes(ctx.ghost).map((c) => c.path)).toEqual(["/repos/acme/app/pulls", "/repos/acme/app/pulls/3/reviews"]);
+    expect(writes(ctx.ghost).map((c) => c.path)).toEqual(["/repos/acme/app/pulls", "/repos/acme/app/issues/3/comments", "/repos/acme/app/pulls/3/reviews"]);
   });
 });
 
