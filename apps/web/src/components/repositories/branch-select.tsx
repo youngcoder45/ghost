@@ -78,8 +78,7 @@ export function BranchSelect({
       inputValue={query}
       onInputValueChange={setQuery}
       onItemHighlighted={(branch, { reason, index }) => {
-        // "none" is the selected branch being highlighted as the list opens;
-        // wait a tick so the freshly mounted list can be scrolled
+        // "none" is the selected branch being highlighted as the list opens; wait a tick so the freshly mounted list can be scrolled
         if (branch && (reason === "keyboard" || reason === "none")) {
           queueMicrotask(() => virtualizer.scrollToIndex(index));
         }

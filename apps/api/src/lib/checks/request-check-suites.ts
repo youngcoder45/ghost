@@ -22,6 +22,7 @@ export async function requestCheckSuites(
   }: { attempts?: number; backoffMs?: number } = {},
 ) {
   // The push has already landed, outside any transaction, so a failed request is retried rather than lost. Each try is idempotent: it creates only missing suites and requests only what it created.
+
   // ponytail: a crash between the push and the request still loses it, as it loses `push` events; a reconciler over recent WAL entries if apps come to depend on it.
   for (let attempt = 1; ; attempt++) {
     try {

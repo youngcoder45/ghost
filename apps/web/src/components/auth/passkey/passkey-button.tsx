@@ -53,8 +53,7 @@ export function PasskeyButton({ view }: PasskeyButtonProps) {
   const { mutate: signInPasskey, isPending: passkeyPending } =
     useSignInPasskey(authClient);
 
-  // Surface passkeys in the browser's autofill dropdown on every view where
-  // this button is shown.
+  // Surface passkeys in the browser's autofill dropdown on every view where this button is shown.
   usePasskeyAutoFill(authClient, {
     enabled: view !== "signUp",
     fetchOptions,

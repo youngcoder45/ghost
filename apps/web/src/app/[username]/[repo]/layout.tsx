@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { type ComponentProps, Suspense } from "react";
+import { Suspense } from "react";
 
 import { LatestRelease, LatestReleaseSkeleton } from "./latest-release";
 import { RepositoryAbout } from "./repository-about";
@@ -71,11 +71,20 @@ export default async function RepositoryLayout({
     );
   }
 
-  // Only the branches hold up the frame: the header needs them to read the revision out of the path. Everything else streams in behind its own boundary, so the file listing never waits on a count.
-  const branches = await client.GET(
-    "/api/repositories/{username}/{slug}/branches",
-    { params: { path: { username, slug: repo } } },
-  );
+  // Only the branches hold up the frame: the header needs them to read the revision out of the path. Everything else streams in behind its own boundary, so the file listing never waits on a count. The import status, one row, comes alongside them so its banner never pushes the page down.
+  const [branches, importStatus] = await Promise.all([
+    client.GET("/api/repositories/{username}/{slug}/branches", {
+      params: { path: { username, slug: repo } },
+    }),
+    client.GET("/api/repositories/{username}/{repo}/import", {
+      params: { path: { username, repo } },
+    }),
+  ]);
+  // Most repositories were never imported; a finished import leaves nothing to show either.
+  const runningImport =
+    importStatus.data && importStatus.data.status !== "succeeded"
+      ? importStatus.data
+      : null;
   const openPullRequestCount = client
     .GET("/api/repositories/{username}/{repo}/pulls", {
       params: { path: { username, repo }, query: { state: "open", limit: 1 } },
@@ -140,42 +149,15 @@ export default async function RepositoryLayout({
         </>
       }
     >
-      <Suspense fallback={null}>
-        <ImportStatus
+      {runningImport && (
+        <ImportBanner
           username={username}
           repo={repository.data.slug}
           viewerRole={repository.data.viewerRole}
+          initial={runningImport}
         />
-      </Suspense>
+      )}
       {children}
     </RepositoryFrame>
-  );
-}
-
-/** The banner for an import still running or failed; most repositories were never imported, so this usually renders nothing. */
-async function ImportStatus({
-  username,
-  repo,
-  viewerRole,
-}: {
-  username: string;
-  repo: string;
-  viewerRole: ComponentProps<typeof ImportBanner>["viewerRole"];
-}) {
-  const client = await createServerClient();
-  const { data } = await client.GET(
-    "/api/repositories/{username}/{repo}/import",
-    {
-      params: { path: { username, repo } },
-    },
-  );
-  if (!data || data.status === "succeeded") return null;
-  return (
-    <ImportBanner
-      username={username}
-      repo={repo}
-      viewerRole={viewerRole}
-      initial={data}
-    />
   );
 }
