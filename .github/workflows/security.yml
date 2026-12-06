@@ -11,8 +11,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: security-${{ github.ref }}
-  # Only a newer push to the same pull request supersedes a run. On main, a merge must not cancel the weekly scan or the previous commit's uploads.
+  # A group holds one pending run, so only pull request runs share a group; every other run gets its own and no push to main goes unscanned.
+  group: security-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -67,7 +67,27 @@ jobs:
         with:
           fail-on-severity: high
 
-  # Report-only: Dockerfile and compose misconfigurations go to the Security tab without failing the run.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      # The dependency graph does not read bun.lock, so transitive versions it pins are compared here: fail only on high or critical advisories the base branch does not already have.
+      - name: Audit bun.lock against the base branch
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --depth=1 origin "$BASE_SHA"
+          git worktree add "$RUNNER_TEMP/base" "$BASE_SHA"
+          bun audit --json > "$RUNNER_TEMP/head.json" || [ $? -eq 1 ]
+          (cd "$RUNNER_TEMP/base" && bun audit --json) > "$RUNNER_TEMP/base.json" || [ $? -eq 1 ]
+          added=$(jq -rn --slurpfile head "$RUNNER_TEMP/head.json" --slurpfile base "$RUNNER_TEMP/base.json" 'def severe: [to_entries[] | .key as $package | .value[] | select(.severity == "high" or .severity == "critical") | "\($package) \(.severity) \(.url) \(.title)"]; ($head[0] | severe) - ($base[0] | severe) | .[]')
+          if [ -n "$added" ]; then
+            echo "::error::This pull request adds high or critical advisories through bun.lock"
+            echo "$added"
+            exit 1
+          fi
+
+  # Report-only: Dockerfile misconfigurations go to the Security tab without failing the run. Trivy does not check compose files.
   trivy-config:
     runs-on: ubuntu-latest
     timeout-minutes: 10
