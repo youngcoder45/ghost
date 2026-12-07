@@ -3,7 +3,7 @@
 #   docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL=... \
 #     --build-arg NEXT_PUBLIC_DOCS_URL=... .
 
-FROM oven/bun:1.4.4 AS deps
+FROM oven/bun:1.4.5 AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY apps/api/package.json apps/api/package.json

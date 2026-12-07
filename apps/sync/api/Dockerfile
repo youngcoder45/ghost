@@ -2,7 +2,7 @@
 # Built from the repository root, like the other services:
 #   docker build -f apps/sync/api/Dockerfile .
 
-FROM oven/bun:1.4.4-slim
+FROM oven/bun:1.4.5-slim
 # Ghost Sync shells out to git to mirror and push refs between the two hosts.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git ca-certificates \

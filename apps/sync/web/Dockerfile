@@ -2,7 +2,7 @@
 # Built from the repository root:
 #   docker build -f apps/sync/web/Dockerfile --build-arg VITE_SYNC_API_URL=... .
 
-FROM oven/bun:1.4.4 AS build
+FROM oven/bun:1.4.5 AS build
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY apps/sync/web/package.json apps/sync/web/package.json
