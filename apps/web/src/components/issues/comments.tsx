@@ -28,6 +28,7 @@ import {
   updateReviewSummary,
 } from "@/components/pull-requests/actions";
 import { MarkdownEditor } from "@/components/markdown-editor/markdown-editor";
+import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -37,6 +38,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
 import { useCopy } from "@/lib/use-copy";
+import { toggleMarkdownTask } from "@/lib/toggle-markdown-task";
 
 export function CommentBox({
   username,
@@ -183,7 +185,6 @@ export function CommentItem({
   viewer,
   canModerate,
   header,
-  children,
 }: {
   kind?: keyof typeof commentActions;
   username: string;
@@ -195,7 +196,6 @@ export function CommentItem({
   viewer?: string | null;
   canModerate: boolean;
   header: ReactNode;
-  children: ReactNode;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -214,6 +214,14 @@ export function CommentItem({
     onError: ({ error }) =>
       toast.error(error.serverError ?? "Could not save this comment."),
   });
+
+  const toggleTask = canEdit
+    ? (offset: number, checked: boolean) => {
+        const nextBody = toggleMarkdownTask(body, offset, checked);
+        if (nextBody !== null)
+          update.execute({ username, repo, number, commentId, body: nextBody });
+      }
+    : undefined;
 
   const remove = useAction(actions.remove ?? deleteIssueComment, {
     onSuccess: () => router.refresh(),
@@ -334,7 +342,11 @@ export function CommentItem({
             </div>
           </form>
         ) : (
-          <div className="text-sm">{children}</div>
+          <div className="text-sm">
+            <Markdown repository={{ username, repo }} onTaskToggle={toggleTask}>
+              {body}
+            </Markdown>
+          </div>
         )}
       </div>
     </>

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { FromNowHoverCard } from "@/components/from-now-card";
 import { CommentItem } from "@/components/issues/comments";
 import { commitRunAt, eventDescription } from "@/components/issues/common";
-import { Markdown } from "@/components/markdown";
 import { ThreadStateIcon } from "@/components/thread-state";
 import { UserLink } from "@/components/users/user-link";
 import { ReviewItem } from "@/components/pull-requests/review";
@@ -75,9 +74,7 @@ export function Timeline({
               commented <FromNowHoverCard date={item.createdAt} />
             </>
           }
-        >
-          <Markdown repository={{ username, repo }}>{item.body}</Markdown>
-        </CommentItem>
+        />
       );
     }
 

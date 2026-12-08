@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { MarkdownEditor } from "@/components/markdown-editor/markdown-editor";
+import { Markdown } from "@/components/markdown";
+import { toggleMarkdownTask } from "@/lib/toggle-markdown-task";
 
 /** Read view until Edit is clicked, then a single field editing the title or description of an issue or pull request. With a `header`, the field renders as a card and Edit sits in its top bar. */
 export function EditableField({
@@ -51,6 +53,14 @@ export function EditableField({
           "Could not save this change.",
       ),
   });
+
+  const toggleTask = canEdit && field === "body"
+    ? (offset: number, checked: boolean) => {
+        const body = toggleMarkdownTask(value, offset, checked);
+        if (body !== null)
+          update.execute({ username, repo, number, body });
+      }
+    : undefined;
 
   const edit = canEdit && !editing && (
     <Button
@@ -120,7 +130,17 @@ export function EditableField({
       </div>
     </form>
   ) : (
-    children
+    field === "body" ? (
+      value ? (
+        <Markdown repository={{ username, repo }} onTaskToggle={toggleTask}>
+          {value}
+        </Markdown>
+      ) : (
+        children
+      )
+    ) : (
+      children
+    )
   );
 
   if (header) {

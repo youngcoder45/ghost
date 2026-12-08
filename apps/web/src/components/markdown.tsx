@@ -76,6 +76,7 @@ export function Markdown({
   resolveUrl,
   repository,
   inline = false,
+  onTaskToggle,
 }: {
   children: string;
   className?: string;
@@ -84,6 +85,7 @@ export function Markdown({
   repository?: { username: string; repo: string };
   /** One line of text inside other phrasing, such as a label: no paragraph wraps it. */
   inline?: boolean;
+  onTaskToggle?: (offset: number, checked: boolean) => void;
 }) {
   const Root = inline ? "span" : "div";
   return (
@@ -109,6 +111,21 @@ export function Markdown({
                 {...props}
                 target={target}
                 rel={target === "_blank" ? noopener(rel) : rel}
+              />
+            );
+          },
+          input({ node, checked, ...props }) {
+            if (props.type !== "checkbox") return <input {...props} />;
+            const offset = node?.position?.start.offset;
+            return (
+              <input
+                {...props}
+                checked={checked}
+                disabled={!onTaskToggle}
+                onChange={(event) => {
+                  if (offset !== undefined)
+                    onTaskToggle?.(offset, event.currentTarget.checked);
+                }}
               />
             );
           },
