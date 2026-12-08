@@ -106,6 +106,7 @@ export function Markdown({
         rehypePlugins={[rehypeRaw, [rehypeSanitize, SCHEMA]]}
         components={{
           a({ node, target, rel, ...props }) {
+            void node;
             return (
               <a
                 {...props}
@@ -130,6 +131,7 @@ export function Markdown({
             );
           },
           code({ node, className, children, ...props }) {
+            void node;
             // only a fenced block names its language; inline code and unlabelled blocks stay as written
             const language = /^language-(\S+)/.exec(className ?? "")?.[1];
             return language && typeof children === "string" ? (
@@ -144,6 +146,7 @@ export function Markdown({
             );
           },
           p({ node, className, children, ...props }) {
+            void node;
             if (inline) return children;
             const Icon =
               className === "markdown-alert-title" &&

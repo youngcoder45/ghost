@@ -186,7 +186,7 @@ export function ReviewThread({
   /** The thread is on the head as it stands and the viewer may push to it, so its suggestions can be applied. */
   canApply?: boolean;
 }) {
-  const { username, repo, viewer } = viewing;
+  const { viewer } = viewing;
   const canResolve = viewing.canResolve ?? viewing.canModerate;
 
   const comments = (
