@@ -13,6 +13,7 @@ import remarkGemoji from "remark-gemoji";
 import remarkGfm from "remark-gfm";
 
 import { HighlightedCode } from "@/components/highlighted-code";
+import { rehypeTaskList } from "@/lib/rehype-task-list";
 import { ALERTS, remarkAlerts, remarkBreaks } from "@/lib/remark-github";
 import { remarkReferences } from "@/lib/remark-references";
 import { cn } from "@/lib/utils";
@@ -103,7 +104,7 @@ export function Markdown({
               ]
             : [remarkGfm, remarkGemoji, remarkAlerts]
         }
-        rehypePlugins={[rehypeRaw, [rehypeSanitize, SCHEMA]]}
+        rehypePlugins={[rehypeRaw, [rehypeSanitize, SCHEMA], rehypeTaskList]}
         components={{
           a({ node, target, rel, ...props }) {
             void node;
@@ -117,12 +118,12 @@ export function Markdown({
           },
           input({ node, checked, ...props }) {
             if (props.type !== "checkbox") return <input {...props} />;
-            const offset = node?.position?.start.offset;
+            const offset = node?.data?.taskOffset;
             return (
               <input
                 {...props}
                 checked={checked}
-                disabled={!onTaskToggle}
+                disabled={!onTaskToggle || offset === undefined}
                 onChange={(event) => {
                   if (offset !== undefined)
                     onTaskToggle?.(offset, event.currentTarget.checked);

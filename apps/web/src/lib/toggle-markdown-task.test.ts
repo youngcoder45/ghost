@@ -20,6 +20,16 @@ describe("toggleMarkdownTask", () => {
     );
   });
 
+  it("toggles a task inside a blockquote, keeping the quote markers", () => {
+    const body = "> - [ ] first\n> > 1. [x] nested";
+    expect(toggleMarkdownTask(body, body.indexOf("first"), true)).toBe(
+      "> - [x] first\n> > 1. [x] nested",
+    );
+    expect(toggleMarkdownTask(body, body.indexOf("nested"), false)).toBe(
+      "> - [ ] first\n> > 1. [ ] nested",
+    );
+  });
+
   it("returns null when the offset is not on a task item", () => {
     expect(toggleMarkdownTask("- ordinary list item", 3, true)).toBeNull();
   });
