@@ -31,27 +31,27 @@ function checkboxes(markdown: string) {
 
 describe("rehypeTaskList", () => {
   it("gives each rendered checkbox an offset that toggles its own task", () => {
+    const tasks = [
+      ["- [ ] first", "first"],
+      ["- [x] loose *one*", "loose one"],
+      ["- [ ] nested", "nested"],
+      ["- [ ] quoted", "quoted"],
+      ["- [ ] inner", "inner"],
+      ["-\n  [ ] below", "below"],
+      ["- [ ] footnote", "footnote"],
+    ] as const;
     const body =
-      "- [ ] first\n\n- [x] loose *one*\n  - [ ] nested\n> - [ ] quoted";
+      "- [ ] first\n\n- [x] loose *one*\n  - [ ] nested\n\n> - [ ] quoted\n\n- - [ ] inner\n\n-\n  [ ] below\n\nx[^1]\n\n[^1]: - [ ] footnote";
     const found = checkboxes(body);
-    expect(found.map((box) => box.label)).toEqual([
-      "first",
-      "loose one",
-      "nested",
-      "quoted",
-    ]);
-    expect(toggleMarkdownTask(body, found[0]!.offset!, true)).toBe(
-      body.replace("- [ ] first", "- [x] first"),
+    expect(found.map((box) => box.label)).toEqual(
+      tasks.map(([, label]) => label),
     );
-    expect(toggleMarkdownTask(body, found[1]!.offset!, false)).toBe(
-      body.replace("- [x] loose", "- [ ] loose"),
-    );
-    expect(toggleMarkdownTask(body, found[2]!.offset!, true)).toBe(
-      body.replace("- [ ] nested", "- [x] nested"),
-    );
-    expect(toggleMarkdownTask(body, found[3]!.offset!, true)).toBe(
-      body.replace("> - [ ] quoted", "> - [x] quoted"),
-    );
+    tasks.forEach(([task], index) => {
+      const checked = task.includes("[x]");
+      expect(toggleMarkdownTask(body, found[index]!.offset!, !checked)).toBe(
+        body.replace(task, task.replace(/\[[ x]\]/, checked ? "[ ]" : "[x]")),
+      );
+    });
   });
 
   it("leaves a checkbox outside a task list item alone", () => {

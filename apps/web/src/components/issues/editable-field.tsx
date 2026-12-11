@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { MarkdownEditor } from "@/components/markdown-editor/markdown-editor";
 import { Markdown } from "@/components/markdown";
-import { toggleMarkdownTask } from "@/lib/toggle-markdown-task";
+import { useTaskToggle } from "@/lib/use-task-toggle";
 
 /** Read view until Edit is clicked, then a single field editing the title or description of an issue or pull request. With a `header`, the field renders as a card and Edit sits in its top bar. */
 export function EditableField({
@@ -35,7 +35,8 @@ export function EditableField({
   value: string;
   canEdit: boolean;
   header?: ReactNode;
-  children: ReactNode;
+  /** The title as read; a body renders itself as Markdown. */
+  children?: ReactNode;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -54,13 +55,10 @@ export function EditableField({
       ),
   });
 
-  const toggleTask = canEdit && field === "body"
-    ? (offset: number, checked: boolean) => {
-        const body = toggleMarkdownTask(value, offset, checked);
-        if (body !== null)
-          update.execute({ username, repo, number, body });
-      }
-    : undefined;
+  const task = useTaskToggle(value, async (body) => {
+    const result = await update.executeAsync({ username, repo, number, body });
+    return !result?.serverError && !result?.validationErrors;
+  });
 
   const edit = canEdit && !editing && (
     <Button
@@ -129,18 +127,17 @@ export function EditableField({
         </Button>
       </div>
     </form>
+  ) : field === "title" ? (
+    children
+  ) : task.body ? (
+    <Markdown
+      repository={{ username, repo }}
+      onTaskToggle={canEdit ? task.toggle : undefined}
+    >
+      {task.body}
+    </Markdown>
   ) : (
-    field === "body" ? (
-      value ? (
-        <Markdown repository={{ username, repo }} onTaskToggle={toggleTask}>
-          {value}
-        </Markdown>
-      ) : (
-        children
-      )
-    ) : (
-      children
-    )
+    <p className="text-muted-foreground">No description provided.</p>
   );
 
   if (header) {

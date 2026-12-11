@@ -6,6 +6,7 @@ import {
   OctagonAlert,
   TriangleAlert,
 } from "lucide-react";
+import type { ChangeEvent } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
@@ -16,6 +17,7 @@ import { HighlightedCode } from "@/components/highlighted-code";
 import { rehypeTaskList } from "@/lib/rehype-task-list";
 import { ALERTS, remarkAlerts, remarkBreaks } from "@/lib/remark-github";
 import { remarkReferences } from "@/lib/remark-references";
+import { toggleMarkdownTask } from "@/lib/toggle-markdown-task";
 import { cn } from "@/lib/utils";
 
 const SCHEMA = {
@@ -119,15 +121,20 @@ export function Markdown({
           input({ node, checked, ...props }) {
             if (props.type !== "checkbox") return <input {...props} />;
             const offset = node?.data?.taskOffset;
+            // Only a box whose task can be found at its offset is live; a server render passes no handler and must not carry a function.
+            const toggle =
+              onTaskToggle &&
+              offset !== undefined &&
+              toggleMarkdownTask(children, offset, true) !== null
+                ? (event: ChangeEvent<HTMLInputElement>) =>
+                    onTaskToggle(offset, event.currentTarget.checked)
+                : undefined;
             return (
               <input
                 {...props}
                 checked={checked}
-                disabled={!onTaskToggle || offset === undefined}
-                onChange={(event) => {
-                  if (offset !== undefined)
-                    onTaskToggle?.(offset, event.currentTarget.checked);
-                }}
+                disabled={!toggle}
+                onChange={toggle}
               />
             );
           },

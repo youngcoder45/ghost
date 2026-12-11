@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
 import { useCopy } from "@/lib/use-copy";
-import { toggleMarkdownTask } from "@/lib/toggle-markdown-task";
+import { useTaskToggle } from "@/lib/use-task-toggle";
 
 export function CommentBox({
   username,
@@ -215,13 +215,16 @@ export function CommentItem({
       toast.error(error.serverError ?? "Could not save this comment."),
   });
 
-  const toggleTask = canEdit
-    ? (offset: number, checked: boolean) => {
-        const nextBody = toggleMarkdownTask(body, offset, checked);
-        if (nextBody !== null)
-          update.execute({ username, repo, number, commentId, body: nextBody });
-      }
-    : undefined;
+  const task = useTaskToggle(body, async (nextBody) => {
+    const result = await update.executeAsync({
+      username,
+      repo,
+      number,
+      commentId,
+      body: nextBody,
+    });
+    return !result?.serverError && !result?.validationErrors;
+  });
 
   const remove = useAction(actions.remove ?? deleteIssueComment, {
     onSuccess: () => router.refresh(),
@@ -343,8 +346,11 @@ export function CommentItem({
           </form>
         ) : (
           <div className="text-sm">
-            <Markdown repository={{ username, repo }} onTaskToggle={toggleTask}>
-              {body}
+            <Markdown
+              repository={{ username, repo }}
+              onTaskToggle={canEdit ? task.toggle : undefined}
+            >
+              {task.body}
             </Markdown>
           </div>
         )}

@@ -1,13 +1,12 @@
+/** `body` with the checkbox of the task list item starting at `offset` set to `checked`, or null when no task item starts there. */
 export function toggleMarkdownTask(
   body: string,
   offset: number,
   checked: boolean,
 ) {
-  const start = body.lastIndexOf("\n", offset - 1) + 1;
-  const lineEnd = body.indexOf("\n", offset);
-  const end = lineEnd === -1 ? body.length : lineEnd;
-  const line = body.slice(start, end);
-  const task = /^((?:\s*>)*\s*(?:[-+*]|\d+[.)])\s+\[)[ xX](\])/;
-  if (!task.test(line)) return null;
-  return `${body.slice(0, start)}${line.replace(task, `$1${checked ? "x" : " "}$2`)}${body.slice(end)}`;
+  const task = /(?:[-+*]|\d+[.)])\s+\[[ xX]\]/y;
+  task.lastIndex = offset;
+  if (!task.test(body)) return null;
+  const state = task.lastIndex - 2;
+  return `${body.slice(0, state)}${checked ? "x" : " "}${body.slice(state + 1)}`;
 }

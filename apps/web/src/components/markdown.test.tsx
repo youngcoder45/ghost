@@ -167,3 +167,25 @@ describe("Markdown", () => {
     );
   });
 });
+
+describe("Markdown task lists", () => {
+  function boxes(markdown: string, onTaskToggle?: () => void) {
+    const html = renderToStaticMarkup(
+      <Markdown onTaskToggle={onTaskToggle}>{markdown}</Markdown>,
+    );
+    return [...html.matchAll(/<input[^>]*>/g)].map(([box]) =>
+      box.includes("disabled") ? "disabled" : "live",
+    );
+  }
+
+  it("keeps every box disabled without a handler", () => {
+    expect(boxes("- [ ] one\n- [x] two")).toEqual(["disabled", "disabled"]);
+  });
+
+  it("enables only the boxes whose task can be toggled", () => {
+    expect(boxes("- [ ] one\n\n- [\n  ] split", () => {})).toEqual([
+      "live",
+      "disabled",
+    ]);
+  });
+});

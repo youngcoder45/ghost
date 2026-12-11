@@ -4,7 +4,6 @@ import { DiffsProvider } from "@/components/diffs/diffs-provider";
 import { CommentBox } from "@/components/issues/comments";
 import { EditableField } from "@/components/issues/editable-field";
 import { Timeline } from "@/components/issues/timeline";
-import { Markdown } from "@/components/markdown";
 import {
   createServerClient,
   getServerSession,
@@ -86,15 +85,7 @@ export default async function PullRequestPage({
               commented
             </>
           }
-        >
-          {pull.data.body ? (
-            <Markdown repository={{ username, repo }}>
-              {pull.data.body}
-            </Markdown>
-          ) : (
-            <p className="text-muted-foreground">No description provided.</p>
-          )}
-        </EditableField>
+        />
 
         <DiffsProvider>
           <Timeline

@@ -3,7 +3,6 @@ import { UserLink } from "@/components/users/user-link";
 import { CommentBox } from "@/components/issues/comments";
 import { EditableField } from "@/components/issues/editable-field";
 import { Timeline } from "@/components/issues/timeline";
-import { Markdown } from "@/components/markdown";
 import {
   createServerClient,
   getServerSession,
@@ -75,15 +74,7 @@ export default async function IssuePage({
               via={issue.data.viaApp}
             />
           }
-        >
-          {issue.data.body ? (
-            <Markdown repository={{ username, repo }}>
-              {issue.data.body}
-            </Markdown>
-          ) : (
-            <p className="text-muted-foreground">No description provided.</p>
-          )}
-        </EditableField>
+        />
 
         <Timeline
           username={username}
